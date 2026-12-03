@@ -1,0 +1,337 @@
+"""Modelo de datos de TERRASCOPE.
+
+Las geometrías se guardan como GeoJSON (WGS 84, EPSG:4326) en una columna JSON
+portable. En PostgreSQL la migración añade una columna PostGIS `geom` mantenida
+por trigger, con índice GIST, para consultas espaciales.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def utcnow() -> datetime:
+    """UTC sin tzinfo: se guarda igual en SQLite y PostgreSQL."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+ROLES = ("admin", "analista", "observador")
+DOMAINS = ("infraestructura", "geodinamica", "hidrologia", "riesgos", "agricultura", "urbano", "otro")
+OBS_KINDS = ("medicion", "imagen", "inspeccion", "geometria", "sensor")
+QUALITY = ("buena", "aceptable", "baja", "no_valida")
+NATURE = ("observacion_original", "medicion_calculada", "estimacion", "prediccion", "validado")
+ALERT_LEVELS = ("informativa", "preventiva", "alta", "critica")
+ALERT_STATUS = ("nueva", "en_revision", "confirmada", "descartada", "asignada", "en_intervencion", "resuelta")
+PLAN_STATUS = ("borrador", "propuesto", "aprobado", "en_ejecucion", "completado", "cancelado")
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(20), default="observador")
+    password_hash: Mapped[str] = mapped_column(String(300))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    organization: Mapped[Organization] = relationship()
+
+
+class DataSource(Base):
+    __tablename__ = "data_sources"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(60), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    adapter: Mapped[str] = mapped_column(String(60))
+    data_type: Mapped[str] = mapped_column(String(120))
+    coverage: Mapped[str] = mapped_column(String(200), default="")
+    period: Mapped[str] = mapped_column(String(120), default="")
+    spatial_resolution: Mapped[str] = mapped_column(String(120), default="")
+    update_frequency: Mapped[str] = mapped_column(String(120), default="")
+    auth_required: Mapped[str] = mapped_column(String(200), default="")
+    license: Mapped[str] = mapped_column(String(300), default="")
+    limitations: Mapped[str] = mapped_column(Text, default="")
+    last_check_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_status: Mapped[str] = mapped_column(String(30), default="sin_verificar")
+    last_status_detail: Mapped[str] = mapped_column(Text, default="")
+    last_acquisition_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Area(Base):
+    __tablename__ = "areas"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    domain: Mapped[str] = mapped_column(String(30), index=True)
+    observation_type: Mapped[str] = mapped_column(String(120), default="")
+    geometry: Mapped[dict] = mapped_column(JSON)
+    geometry_type: Mapped[str] = mapped_column(String(30))
+    crs: Mapped[str] = mapped_column(String(20), default="EPSG:4326")
+    metric_crs: Mapped[str] = mapped_column(String(200))
+    bbox: Mapped[list] = mapped_column(JSON)
+    country: Mapped[str] = mapped_column(String(120), default="")
+    admin_location: Mapped[str] = mapped_column(String(300), default="")
+    responsible: Mapped[str] = mapped_column(String(200), default="")
+    purpose: Mapped[str] = mapped_column(Text, default="")
+    periodicity_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    monitoring_start: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    monitoring_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    indicators: Mapped[list] = mapped_column(JSON, default=list)
+    source_codes: Mapped[list] = mapped_column(JSON, default=list)
+    baseline: Mapped[dict] = mapped_column(JSON, default=dict)  # variable -> observation_id
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    observations: Mapped[list["Observation"]] = relationship(back_populates="area", cascade="all, delete-orphan")
+
+
+class Observation(Base):
+    """Observación o medición. Nunca se sobrescribe: una corrección crea una versión nueva."""
+
+    __tablename__ = "observations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[str | None] = mapped_column(ForeignKey("data_sources.id", ondelete="SET NULL"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    variable: Mapped[str] = mapped_column(String(80), index=True)
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    unit: Mapped[str] = mapped_column(String(30), default="")
+    uncertainty: Mapped[float | None] = mapped_column(Float, nullable=True)
+    geometry: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    image_bounds: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)  # [oeste, sur, este, norte]
+    acquisition_date: Mapped[datetime] = mapped_column(DateTime, index=True)
+    processing_date: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    quality: Mapped[str] = mapped_column(String(20), default="aceptable")
+    cloud_cover_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    spatial_resolution_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nature: Mapped[str] = mapped_column(String(30), default="observacion_original")
+    method: Mapped[str] = mapped_column(String(200), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    supersedes_id: Mapped[str | None] = mapped_column(ForeignKey("observations.id", ondelete="SET NULL"), nullable=True)
+    superseded: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    area: Mapped[Area] = relationship(back_populates="observations")
+    source: Mapped[DataSource | None] = relationship()
+    evidence: Mapped[list["Evidence"]] = relationship(back_populates="observation")
+
+    __table_args__ = (Index("ix_obs_area_var_date", "area_id", "variable", "acquisition_date"),)
+
+
+class Evidence(Base):
+    __tablename__ = "evidence"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    observation_id: Mapped[str | None] = mapped_column(ForeignKey("observations.id", ondelete="CASCADE"), nullable=True)
+    filename: Mapped[str] = mapped_column(String(300))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    storage_path: Mapped[str] = mapped_column(String(500))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    observation: Mapped[Observation | None] = relationship(back_populates="evidence")
+
+
+class AnalysisRun(Base):
+    __tablename__ = "analysis_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    trigger: Mapped[str] = mapped_column(String(60))
+    engine_version: Mapped[str] = mapped_column(String(20))
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    results: Mapped[list["IndicatorResult"]] = relationship(back_populates="run", cascade="all, delete-orphan")
+
+
+class IndicatorResult(Base):
+    """Resultado de un indicador en una ejecución. Se conservan todas las ejecuciones."""
+
+    __tablename__ = "indicator_results"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(ForeignKey("analysis_runs.id", ondelete="CASCADE"), index=True)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    indicator_code: Mapped[str] = mapped_column(String(40), index=True)
+    status: Mapped[str] = mapped_column(String(30))  # ok | datos_insuficientes | requiere_validacion
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    unit: Mapped[str] = mapped_column(String(30), default="")
+    uncertainty: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nature: Mapped[str] = mapped_column(String(30), default="medicion_calculada")
+    method_version: Mapped[str] = mapped_column(String(40))
+    input_observation_ids: Mapped[list] = mapped_column(JSON, default=list)
+    reference_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    measured_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    computed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    run: Mapped[AnalysisRun] = relationship(back_populates="results")
+
+
+class AlertRule(Base):
+    __tablename__ = "alert_rules"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    indicator_code: Mapped[str] = mapped_column(String(40))
+    operator: Mapped[str] = mapped_column(String(10))  # gt gte lt lte abs_gt
+    threshold: Mapped[float] = mapped_column(Float)
+    level: Mapped[str] = mapped_column(String(20))
+    alert_type: Mapped[str] = mapped_column(String(60), default="umbral_superado")
+    recommended_action: Mapped[str] = mapped_column(Text, default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    rule_id: Mapped[str | None] = mapped_column(ForeignKey("alert_rules.id", ondelete="SET NULL"), nullable=True)
+    indicator_result_id: Mapped[str | None] = mapped_column(
+        ForeignKey("indicator_results.id", ondelete="SET NULL"), nullable=True
+    )
+    alert_type: Mapped[str] = mapped_column(String(60))
+    level: Mapped[str] = mapped_column(String(20), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="nueva", index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text)
+    indicator_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    observed_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    reference_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    previous_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    threshold: Mapped[float | None] = mapped_column(Float, nullable=True)
+    unit: Mapped[str] = mapped_column(String(30), default="")
+    location: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    confidence: Mapped[str] = mapped_column(String(20), default="media")
+    recommended_action: Mapped[str] = mapped_column(Text, default="")
+    assignee: Mapped[str] = mapped_column(String(200), default="")
+    evidence_observation_ids: Mapped[list] = mapped_column(JSON, default=list)
+    dedup_key: Mapped[str] = mapped_column(String(200), index=True)
+    occurrences: Mapped[int] = mapped_column(Integer, default=1)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    events: Mapped[list["AlertEvent"]] = relationship(
+        back_populates="alert", cascade="all, delete-orphan", order_by="AlertEvent.at"
+    )
+    area: Mapped[Area] = relationship()
+
+
+class AlertEvent(Base):
+    __tablename__ = "alert_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    alert_id: Mapped[str] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    user_name: Mapped[str] = mapped_column(String(200), default="sistema")
+    action: Mapped[str] = mapped_column(String(40))
+    from_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    comment: Mapped[str] = mapped_column(Text, default="")
+    alert: Mapped[Alert] = relationship(back_populates="events")
+
+
+class ActionPlan(Base):
+    __tablename__ = "action_plans"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    alert_id: Mapped[str | None] = mapped_column(ForeignKey("alerts.id", ondelete="SET NULL"), nullable=True)
+    alternative_of_id: Mapped[str | None] = mapped_column(ForeignKey("action_plans.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(300))
+    problem: Mapped[str] = mapped_column(Text, default="")
+    location: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    evidence_summary: Mapped[str] = mapped_column(Text, default="")
+    preliminary_diagnosis: Mapped[str] = mapped_column(Text, default="")
+    priority: Mapped[str] = mapped_column(String(20), default="preventiva")
+    recommended_actions: Mapped[str] = mapped_column(Text, default="")
+    intervention_type: Mapped[str] = mapped_column(String(60), default="inspeccion")
+    human_resources: Mapped[str] = mapped_column(Text, default="")
+    equipment: Mapped[str] = mapped_column(Text, default="")
+    estimated_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cost_currency: Mapped[str] = mapped_column(String(10), default="")
+    cost_origin: Mapped[str] = mapped_column(String(30), default="sin_dato")  # introducido | catalogo | estimacion | sin_dato
+    estimated_duration_days: Mapped[float | None] = mapped_column(Float, nullable=True)
+    responsible: Mapped[str] = mapped_column(String(200), default="")
+    start_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    due_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    dependencies: Mapped[str] = mapped_column(Text, default="")
+    tracking_indicators: Mapped[list] = mapped_column(JSON, default=list)
+    closure_criteria: Mapped[str] = mapped_column(Text, default="")
+    expected_impact: Mapped[str] = mapped_column(Text, default="")
+    residual_risk: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="borrador")
+    origin: Mapped[str] = mapped_column(String(40), default="recomendacion_automatica")
+    approved_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    tasks: Mapped[list["ActionTask"]] = relationship(
+        back_populates="plan", cascade="all, delete-orphan", order_by="ActionTask.created_at"
+    )
+
+
+class ActionTask(Base):
+    __tablename__ = "action_tasks"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("action_plans.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    responsible: Mapped[str] = mapped_column(String(200), default="")
+    due_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    plan: Mapped[ActionPlan] = relationship(back_populates="tasks")
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    area_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    user_name: Mapped[str] = mapped_column(String(200), default="sistema")
+    entity: Mapped[str] = mapped_column(String(40))
+    entity_id: Mapped[str] = mapped_column(String(36))
+    action: Mapped[str] = mapped_column(String(40))
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    __table_args__ = (UniqueConstraint("id"),)

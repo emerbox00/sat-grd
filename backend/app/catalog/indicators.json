@@ -1,0 +1,250 @@
+{
+  "version": "1.0.0",
+  "notes": "Catálogo inicial. Los indicadores con implemented=false documentan requisitos de fases posteriores; el motor no los calcula.",
+  "indicators": [
+    {
+      "code": "GEN-SUPERFICIE", "name": "Superficie del área monitoreada", "domain": "general", "category": "A",
+      "description": "Superficie geodésica del polígono del área.",
+      "variable": null, "algorithm": "area_geometry", "params": {}, "unit": "ha",
+      "formula": "A = |área elipsoidal WGS 84 del polígono| / 10 000",
+      "method": "pyproj.Geod.geometry_area_perimeter", "source": "Geometría del área",
+      "spatial_resolution": "Según precisión del trazado", "frequency": "Al editar la geometría",
+      "interpretation": "contextual", "uncertainty": "Depende de la precisión de los vértices; no se estima en esta versión.",
+      "validation_status": "método verificado con pruebas unitarias",
+      "limitations": "Solo aplica a polígonos. Mide la superficie del límite, no la superficie afectada.",
+      "visualization": "tarjeta", "requirements": "Geometría poligonal válida", "implemented": true
+    },
+    {
+      "code": "GEN-LONGITUD", "name": "Perímetro o longitud del corredor", "domain": "general", "category": "A",
+      "description": "Perímetro geodésico del polígono o longitud geodésica del corredor lineal.",
+      "variable": null, "algorithm": "length_geometry", "params": {}, "unit": "m",
+      "formula": "L = Σ distancias geodésicas entre vértices consecutivos",
+      "method": "pyproj.Geod", "source": "Geometría del área", "spatial_resolution": "Según trazado",
+      "frequency": "Al editar la geometría", "interpretation": "contextual",
+      "uncertainty": "Depende de la densidad y precisión de los vértices.",
+      "validation_status": "método verificado con pruebas unitarias",
+      "limitations": "Para puntos devuelve datos insuficientes.", "visualization": "tarjeta",
+      "requirements": "Geometría lineal o poligonal", "implemented": true
+    },
+    {
+      "code": "CAL-DIAS-ULTIMA-OBS", "name": "Días desde la última observación válida", "domain": "general", "category": "G",
+      "description": "Antigüedad de la observación válida más reciente de cualquier variable.",
+      "variable": null, "algorithm": "days_since_last", "params": {}, "unit": "días",
+      "formula": "fecha_análisis − max(fecha_adquisición de observaciones válidas)",
+      "method": "Diferencia de fechas (adquisición, no procesamiento)", "source": "Registro de observaciones",
+      "spatial_resolution": "No aplica", "frequency": "En cada análisis", "interpretation": "desfavorable_si_aumenta",
+      "uncertainty": "Exacto respecto de las fechas registradas.", "validation_status": "verificado",
+      "limitations": "Una observación se considera válida si no está reemplazada, su calidad no es 'no_valida' y su nubosidad no supera el máximo configurado.",
+      "visualization": "tarjeta", "requirements": "Al menos una observación válida", "implemented": true,
+      "suggested_rule": {"operator": "gt", "threshold": 90, "level": "preventiva", "alert_type": "falta_de_datos"}
+    },
+    {
+      "code": "CAL-PROPORCION-VALIDA", "name": "Proporción de observaciones válidas", "domain": "general", "category": "G",
+      "description": "Porcentaje de observaciones vigentes que superan los controles de calidad.",
+      "variable": null, "algorithm": "quality_ratio", "params": {}, "unit": "%",
+      "formula": "100 × válidas / vigentes", "method": "Conteo", "source": "Registro de observaciones",
+      "spatial_resolution": "No aplica", "frequency": "En cada análisis", "interpretation": "favorable_si_aumenta",
+      "uncertainty": "Exacto.", "validation_status": "verificado",
+      "limitations": "No evalúa la exactitud de cada valor, solo los controles registrados.",
+      "visualization": "tarjeta", "requirements": "Al menos una observación vigente", "implemented": true
+    },
+    {
+      "code": "GES-DIAS-INSPECCION", "name": "Días desde la última inspección validada", "domain": "infraestructura", "category": "H",
+      "description": "Tiempo transcurrido desde la última inspección registrada con naturaleza 'validado'.",
+      "variable": null, "algorithm": "days_since_inspection", "params": {}, "unit": "días",
+      "formula": "fecha_análisis − max(fecha de inspecciones validadas)", "method": "Diferencia de fechas",
+      "source": "Inspecciones registradas", "spatial_resolution": "No aplica", "frequency": "En cada análisis",
+      "interpretation": "desfavorable_si_aumenta", "uncertainty": "Exacto respecto de las fechas registradas.",
+      "validation_status": "verificado", "limitations": "Solo cuenta observaciones de tipo 'inspeccion' validadas por un especialista.",
+      "visualization": "tarjeta", "requirements": "Al menos una inspección validada", "implemented": true,
+      "suggested_rule": {"operator": "gt", "threshold": 365, "level": "preventiva", "alert_type": "inspeccion_pendiente"}
+    },
+    {
+      "code": "INF-CONDICION-INSPECCION", "name": "Índice de condición por inspección", "domain": "infraestructura", "category": "A",
+      "description": "Calificación de condición (1 = muy buena … 5 = muy deficiente) asignada en la última inspección validada.",
+      "variable": "condicion_inspeccion", "algorithm": "last_value", "params": {"require_nature": "validado"}, "unit": "1-5",
+      "formula": "Valor registrado por el inspector en la última inspección validada",
+      "method": "Escala ordinal definida por la organización", "source": "Inspecciones profesionales",
+      "spatial_resolution": "Elemento inspeccionado", "frequency": "Según plan de inspección",
+      "interpretation": "desfavorable_si_aumenta", "uncertainty": "Subjetividad del inspector; no cuantificada.",
+      "validation_status": "requiere protocolo de inspección de la organización",
+      "limitations": "No se deriva de imágenes. Es una escala ordinal: no se promedia con otros indicadores.",
+      "visualization": "serie temporal escalonada", "requirements": "Inspección con naturaleza 'validado'", "implemented": true,
+      "suggested_rule": {"operator": "gte", "threshold": 4, "level": "alta", "alert_type": "revision_profesional"}
+    },
+    {
+      "code": "INF-DESPL-VERTICAL", "name": "Desplazamiento vertical acumulado respecto de la línea base", "domain": "geodinamica", "category": "B",
+      "description": "Diferencia entre el último desplazamiento vertical medido y el valor de la línea base.",
+      "variable": "desplazamiento_vertical_mm", "algorithm": "delta_baseline", "params": {}, "unit": "mm",
+      "formula": "Δ = v_último − v_base;  u(Δ) = √(u_último² + u_base²)",
+      "method": "Diferencia simple sobre mediciones GNSS, nivelación o InSAR introducidas", "source": "Topografía, GNSS o InSAR procesado externamente",
+      "spatial_resolution": "Punto de control o píxel de la fuente", "frequency": "Según campaña",
+      "interpretation": "dependiente_del_contexto", "uncertainty": "Propagación cuadrática de las incertidumbres declaradas.",
+      "validation_status": "método verificado; datos según fuente",
+      "limitations": "No mide desplazamientos con imágenes ópticas convencionales. Valores negativos indican descenso si la fuente usa esa convención.",
+      "visualization": "curva de desplazamiento", "requirements": "Línea base y al menos una medición posterior", "implemented": true,
+      "suggested_rule": {"operator": "abs_gt", "threshold": 20, "level": "alta", "alert_type": "umbral_superado"}
+    },
+    {
+      "code": "GEO-VEL-DESPL", "name": "Velocidad de desplazamiento vertical", "domain": "geodinamica", "category": "C",
+      "description": "Pendiente de la regresión lineal de mínimos cuadrados del desplazamiento frente al tiempo.",
+      "variable": "desplazamiento_vertical_mm", "algorithm": "linear_rate", "params": {"min_obs": 3, "min_span_days": 30}, "unit": "mm/año",
+      "formula": "v = β₁ de y = β₀ + β₁·t (t en años);  u(v) = error estándar de β₁",
+      "method": "Mínimos cuadrados ordinarios (numpy)", "source": "Serie de desplazamiento registrada",
+      "spatial_resolution": "Según fuente", "frequency": "En cada análisis", "interpretation": "dependiente_del_contexto",
+      "uncertainty": "Error estándar de la pendiente.", "validation_status": "método verificado con pruebas unitarias",
+      "limitations": "Supone tendencia lineal en la ventana; no separa estacionalidad.",
+      "visualization": "serie con recta ajustada", "requirements": "≥ 3 mediciones en ≥ 30 días", "implemented": true,
+      "suggested_rule": {"operator": "abs_gt", "threshold": 10, "level": "preventiva", "alert_type": "tendencia_anormal"}
+    },
+    {
+      "code": "GEO-ACEL-DESPL", "name": "Aceleración del desplazamiento vertical", "domain": "geodinamica", "category": "C",
+      "description": "Segunda derivada de un ajuste cuadrático del desplazamiento.",
+      "variable": "desplazamiento_vertical_mm", "algorithm": "quadratic_accel", "params": {"min_obs": 5, "min_span_days": 90}, "unit": "mm/año²",
+      "formula": "a = 2·β₂ de y = β₀ + β₁·t + β₂·t²;  u(a) = 2·EE(β₂)",
+      "method": "Mínimos cuadrados ordinarios", "source": "Serie de desplazamiento registrada",
+      "spatial_resolution": "Según fuente", "frequency": "En cada análisis", "interpretation": "desfavorable_si_aumenta",
+      "uncertainty": "Error estándar del coeficiente cuadrático.", "validation_status": "método verificado con pruebas unitarias",
+      "limitations": "Sensible a valores atípicos y a series cortas. Requiere revisión profesional antes de interpretarse.",
+      "visualization": "serie con curva ajustada", "requirements": "≥ 5 mediciones en ≥ 90 días", "implemented": true,
+      "suggested_rule": {"operator": "abs_gt", "threshold": 20, "level": "alta", "alert_type": "aceleracion_desplazamiento"}
+    },
+    {
+      "code": "HID-DESPL-COSTA", "name": "Desplazamiento medio de la línea de costa o margen", "domain": "hidrologia", "category": "B",
+      "description": "Distancia media entre la línea de la línea base y la última línea registrada.",
+      "variable": "linea_costa", "algorithm": "line_displacement", "params": {"reference": "baseline"}, "unit": "m",
+      "formula": "d̄ = (1/n) Σ dist(pᵢ, L_base), con pᵢ puntos equiespaciados sobre L_actual, en CRS métrico local",
+      "method": "Muestreo de 101 puntos y distancia mínima (Shapely) en UTM/LAEA", "source": "Líneas digitalizadas o extraídas de imágenes",
+      "spatial_resolution": "Según imagen de origen", "frequency": "Por fecha de observación", "interpretation": "dependiente_del_contexto",
+      "uncertainty": "√(r_base² + r_actual²) con r = resolución espacial declarada.",
+      "validation_status": "requiere validación: no corrige marea ni estacionalidad",
+      "limitations": "No distingue erosión de acreción (sin signo) ni separa variaciones de marea, oleaje o estacionales.",
+      "visualization": "superposición de líneas por fecha", "requirements": "Línea base y una línea posterior", "implemented": true,
+      "suggested_rule": {"operator": "gt", "threshold": 15, "level": "preventiva", "alert_type": "cambio_fisico"}
+    },
+    {
+      "code": "HID-TASA-COSTA", "name": "Tasa de desplazamiento de la línea de costa o margen", "domain": "hidrologia", "category": "C",
+      "description": "Desplazamiento medio dividido por el tiempo transcurrido entre la línea base y la última línea.",
+      "variable": "linea_costa", "algorithm": "line_rate", "params": {"min_span_days": 180}, "unit": "m/año",
+      "formula": "τ = d̄ / Δt (años)", "method": "End Point Rate simplificado", "source": "Líneas digitalizadas",
+      "spatial_resolution": "Según imagen", "frequency": "Por fecha", "interpretation": "dependiente_del_contexto",
+      "uncertainty": "u(d̄)/Δt", "validation_status": "requiere validación: no corrige marea",
+      "limitations": "Dos fechas no describen una tendencia. Use series largas antes de concluir.",
+      "visualization": "tarjeta", "requirements": "Dos líneas separadas ≥ 180 días", "implemented": true
+    },
+    {
+      "code": "RIE-SUP-AFECTADA", "name": "Superficie afectada registrada", "domain": "riesgos", "category": "A",
+      "description": "Superficie del último polígono de zona afectada, recortado al área monitoreada.",
+      "variable": "zona_afectada", "algorithm": "polygon_area", "params": {"clip_to_area": true}, "unit": "ha",
+      "formula": "A = área geodésica(P_último ∩ Área)", "method": "Intersección Shapely + área geodésica",
+      "source": "Polígonos digitalizados o clasificados", "spatial_resolution": "Según fuente", "frequency": "Por evento",
+      "interpretation": "desfavorable_si_aumenta", "uncertainty": "Perímetro × resolución declarada (aproximación de banda).",
+      "validation_status": "método verificado; delimitación según fuente",
+      "limitations": "La delimitación es tan buena como la fuente: no se clasifican imágenes en esta versión.",
+      "visualization": "polígonos por fecha", "requirements": "Al menos un polígono 'zona_afectada'", "implemented": true
+    },
+    {
+      "code": "RIE-CAMBIO-SUP-AFECTADA", "name": "Cambio de superficie afectada respecto de la observación anterior", "domain": "riesgos", "category": "B",
+      "description": "Diferencia de superficie afectada entre las dos últimas observaciones poligonales.",
+      "variable": "zona_afectada", "algorithm": "polygon_area_delta", "params": {"reference": "previous", "clip_to_area": true}, "unit": "ha",
+      "formula": "ΔA = A_último − A_anterior", "method": "Área geodésica", "source": "Polígonos registrados",
+      "spatial_resolution": "Según fuente", "frequency": "Por evento", "interpretation": "desfavorable_si_aumenta",
+      "uncertainty": "√(u_último² + u_anterior²)", "validation_status": "método verificado",
+      "limitations": "Sensible a diferencias de criterio de delimitación entre fechas.",
+      "visualization": "barras por fecha", "requirements": "Dos polígonos 'zona_afectada'", "implemented": true,
+      "suggested_rule": {"operator": "gt", "threshold": 1, "level": "alta", "alert_type": "nueva_zona_afectada"}
+    },
+    {
+      "code": "HID-CAMBIO-SUP-AGUA", "name": "Cambio de superficie de agua respecto de la línea base", "domain": "hidrologia", "category": "B",
+      "description": "Variación de la superficie del polígono de agua (embalse, laguna, humedal, inundación) frente a la línea base.",
+      "variable": "superficie_agua", "algorithm": "polygon_area_delta", "params": {"reference": "baseline", "clip_to_area": true}, "unit": "ha",
+      "formula": "ΔA = A_último − A_base", "method": "Área geodésica", "source": "Polígonos de agua digitalizados o clasificados",
+      "spatial_resolution": "Según fuente", "frequency": "Por fecha", "interpretation": "dependiente_del_contexto",
+      "uncertainty": "√(u_último² + u_base²)", "validation_status": "método verificado",
+      "limitations": "No separa variación estacional del nivel de agua.", "visualization": "polígonos por fecha",
+      "requirements": "Línea base y polígono posterior", "implemented": true
+    },
+    {
+      "code": "AGR-NDVI", "name": "NDVI medio de la parcela", "domain": "agricultura", "category": "A",
+      "description": "Último valor medio de NDVI registrado para el área.",
+      "variable": "ndvi_medio", "algorithm": "last_value", "params": {}, "unit": "adimensional",
+      "formula": "NDVI = (NIR − Rojo)/(NIR + Rojo), promediado en píxeles válidos del área (cálculo externo en Fase 1)",
+      "method": "Valor introducido o importado por CSV", "source": "Sentinel-2 L2A u otra fuente óptica",
+      "spatial_resolution": "10 m (Sentinel-2)", "frequency": "≈5 días sin nubes", "interpretation": "favorable_si_aumenta",
+      "uncertainty": "Declarada por el usuario.", "validation_status": "depende del procesamiento externo",
+      "limitations": "No equivale a rendimiento ni biomasa. Afectado por nubes, sombras y fenología.",
+      "visualization": "serie temporal", "requirements": "Una medición válida", "implemented": true
+    },
+    {
+      "code": "AGR-NDVI-DELTA", "name": "Cambio de NDVI respecto de la línea base", "domain": "agricultura", "category": "B",
+      "description": "Diferencia entre el NDVI medio más reciente y el de la línea base, con control de estacionalidad.",
+      "variable": "ndvi_medio", "algorithm": "delta_baseline", "params": {"season_window_days": 45}, "unit": "adimensional",
+      "formula": "Δ = NDVI_último − NDVI_base", "method": "Diferencia simple", "source": "Serie NDVI registrada",
+      "spatial_resolution": "10 m", "frequency": "En cada análisis", "interpretation": "favorable_si_aumenta",
+      "uncertainty": "√(u_último² + u_base²)", "validation_status": "método verificado",
+      "limitations": "Si las fechas no corresponden a la misma época del año (±45 días) el resultado queda como 'requiere validación'.",
+      "visualization": "serie con línea base", "requirements": "Línea base y medición posterior", "implemented": true,
+      "suggested_rule": {"operator": "lt", "threshold": -0.15, "level": "preventiva", "alert_type": "deterioro_persistente"}
+    },
+    {
+      "code": "URB-CAMBIO-SUP-EDIFICADA", "name": "Cambio de superficie edificada", "domain": "urbano", "category": "B",
+      "description": "Diferencia de superficie edificada (ha) entre la última medición y la línea base.",
+      "variable": "superficie_edificada_ha", "algorithm": "delta_baseline", "params": {}, "unit": "ha",
+      "formula": "Δ = S_último − S_base", "method": "Diferencia simple sobre mediciones registradas",
+      "source": "Clasificación de cobertura o catastro", "spatial_resolution": "Según fuente", "frequency": "Anual",
+      "interpretation": "dependiente_del_contexto", "uncertainty": "√(u_último² + u_base²)", "validation_status": "método verificado",
+      "limitations": "Mide expansión horizontal; no informa altura ni densificación vertical.",
+      "visualization": "barras por periodo", "requirements": "Línea base y medición posterior", "implemented": true
+    },
+    {
+      "code": "GEO-VEL-INSAR-LOS", "name": "Velocidad de deformación en línea de visión (InSAR)", "domain": "geodinamica", "category": "C",
+      "description": "Velocidad media LOS derivada de series Sentinel-1 procesadas (PS/SBAS).",
+      "variable": "velocidad_los_mm_anio", "algorithm": "not_implemented", "params": {}, "unit": "mm/año",
+      "formula": "Según cadena PS/SBAS", "method": "Procesamiento InSAR externo (Fase 3)", "source": "Sentinel-1 SLC",
+      "spatial_resolution": "≈ 5×20 m", "frequency": "6–12 días", "interpretation": "dependiente_del_contexto",
+      "uncertainty": "Coherencia y error de la cadena", "validation_status": "no implementado",
+      "limitations": "Mide en línea de visión, requiere coherencia y puntos de referencia estables.",
+      "visualization": "mapa de puntos", "requirements": "Pila de ≥ 20 escenas SLC y software InSAR", "implemented": false
+    },
+    {
+      "code": "RIE-AREA-QUEMADA", "name": "Área quemada (dNBR)", "domain": "riesgos", "category": "A",
+      "description": "Superficie con dNBR por encima de un umbral calibrado.",
+      "variable": null, "algorithm": "not_implemented", "params": {}, "unit": "ha",
+      "formula": "dNBR = NBR_pre − NBR_post; NBR = (NIR − SWIR2)/(NIR + SWIR2)", "method": "Fase 3",
+      "source": "Sentinel-2 L2A", "spatial_resolution": "20 m", "frequency": "Por evento",
+      "interpretation": "desfavorable_si_aumenta", "uncertainty": "Depende del umbral y la nubosidad",
+      "validation_status": "no implementado", "limitations": "Requiere imágenes pre y post sin nubes.",
+      "visualization": "mapa de severidad", "requirements": "Acceso a bandas Sentinel-2", "implemented": false
+    },
+    {
+      "code": "URB-ALTURA-EDIF", "name": "Altura estimada de edificaciones", "domain": "urbano", "category": "A",
+      "description": "Altura desde modelos de superficie (DSM − DTM) o LiDAR.",
+      "variable": null, "algorithm": "not_implemented", "params": {}, "unit": "m",
+      "formula": "h = DSM − DTM", "method": "Fase 3", "source": "LiDAR, fotogrametría o DSM estéreo",
+      "spatial_resolution": "≤ 1 m recomendado", "frequency": "Por campaña", "interpretation": "contextual",
+      "uncertainty": "Error vertical de los modelos", "validation_status": "no implementado",
+      "limitations": "No se deduce de una imagen óptica 2D.", "visualization": "extrusión 3D",
+      "requirements": "DSM y DTM comparables", "implemented": false
+    },
+    {
+      "code": "GEO-SUSCEPT-DESLIZ", "name": "Susceptibilidad a deslizamientos", "domain": "geodinamica", "category": "E",
+      "description": "Clase de susceptibilidad a partir de un modelo validado (pendiente, litología, precipitación, cobertura).",
+      "variable": null, "algorithm": "not_implemented", "params": {}, "unit": "clase",
+      "formula": "Modelo estadístico o físico calibrado", "method": "Fase 4", "source": "DEM, geología, lluvia, inventario de eventos",
+      "spatial_resolution": "Según DEM", "frequency": "Anual o por evento", "interpretation": "desfavorable_si_aumenta",
+      "uncertainty": "Métricas de validación del modelo (AUC, etc.)", "validation_status": "no implementado",
+      "limitations": "Susceptibilidad no es amenaza ni riesgo; pendiente o lluvia por sí solas no predicen un deslizamiento.",
+      "visualization": "mapa de clases", "requirements": "Inventario de eventos para validar", "implemented": false
+    },
+    {
+      "code": "EXP-ACTIVOS", "name": "Activos expuestos dentro de la zona afectada", "domain": "general", "category": "D",
+      "description": "Número de activos registrados que intersectan zonas afectadas.",
+      "variable": null, "algorithm": "not_implemented", "params": {}, "unit": "activos",
+      "formula": "count(Activo ∩ ZonaAfectada)", "method": "Fase 3 (consulta PostGIS)", "source": "Inventario de activos",
+      "spatial_resolution": "No aplica", "frequency": "En cada análisis", "interpretation": "desfavorable_si_aumenta",
+      "uncertainty": "Según calidad del inventario", "validation_status": "no implementado",
+      "limitations": "Requiere capa de activos autorizada.", "visualization": "mapa", "requirements": "Inventario de activos",
+      "implemented": false
+    }
+  ]
+}

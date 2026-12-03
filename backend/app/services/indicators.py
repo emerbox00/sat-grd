@@ -1,0 +1,411 @@
+"""Motor de indicadores.
+
+Cada indicador del catálogo declara un `algorithm`. Este módulo registra las
+funciones que implementan cada algoritmo. Añadir un indicador nuevo con un
+algoritmo existente solo requiere editar el catálogo JSON.
+
+Toda función devuelve un `Result` con estado explícito: `ok`,
+`datos_insuficientes` o `requiere_validacion`. Ninguna rellena huecos de datos.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import geo
+from ..config import settings
+from ..models import AnalysisRun, Area, IndicatorResult, Observation, utcnow
+
+ENGINE_VERSION = "1.0.0"
+CATALOG_PATH = Path(__file__).resolve().parent.parent / "catalog" / "indicators.json"
+DAYS_PER_YEAR = 365.25
+
+
+@lru_cache(maxsize=1)
+def load_catalog() -> dict:
+    data = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    codes = [i["code"] for i in data["indicators"]]
+    if len(codes) != len(set(codes)):
+        raise RuntimeError("Códigos de indicador duplicados en el catálogo")
+    return data
+
+
+def catalog_index() -> dict[str, dict]:
+    return {i["code"]: i for i in load_catalog()["indicators"]}
+
+
+@dataclass
+class Result:
+    status: str
+    value: float | None = None
+    unit: str = ""
+    uncertainty: float | None = None
+    reference_value: float | None = None
+    measured_at: datetime | None = None
+    inputs: list[str] = field(default_factory=list)
+    nature: str = "medicion_calculada"
+    details: dict = field(default_factory=dict)
+
+
+def insufficient(reason: str, **details) -> Result:
+    return Result(status="datos_insuficientes", details={"motivo": reason, **details})
+
+
+def is_valid(o: Observation) -> tuple[bool, str]:
+    if o.superseded:
+        return False, "reemplazada por una versión posterior"
+    if o.quality == "no_valida":
+        return False, "calidad marcada como no válida"
+    if o.cloud_cover_pct is not None and o.cloud_cover_pct > settings.max_cloud_cover_pct:
+        return False, f"nubosidad {o.cloud_cover_pct:.0f}% > máximo {settings.max_cloud_cover_pct:.0f}%"
+    return True, ""
+
+
+class Ctx:
+    """Datos de un área preparados una sola vez por ejecución."""
+
+    def __init__(self, db: Session, area: Area, now: datetime):
+        self.area = area
+        self.now = now
+        rows = db.scalars(
+            select(Observation).where(Observation.area_id == area.id).order_by(Observation.acquisition_date)
+        ).all()
+        self.current = [o for o in rows if not o.superseded]
+        self.valid: list[Observation] = []
+        self.excluded: list[dict] = []
+        for o in self.current:
+            ok, why = is_valid(o)
+            if ok:
+                self.valid.append(o)
+            else:
+                self.excluded.append({"id": o.id, "motivo": why})
+        self.area_geom = geo.parse_geometry(area.geometry)
+
+    def series(self, variable: str, numeric: bool = True) -> list[Observation]:
+        out = [o for o in self.valid if o.variable == variable]
+        if numeric:
+            out = [o for o in out if o.value is not None]
+        else:
+            out = [o for o in out if o.geometry is not None]
+        return out
+
+    def baseline(self, variable: str, series: list[Observation]) -> tuple[Observation | None, str]:
+        oid = (self.area.baseline or {}).get(variable)
+        if oid:
+            for o in series:
+                if o.id == oid:
+                    return o, "línea base fijada por el usuario"
+            return None, "la observación fijada como línea base ya no es válida"
+        return (series[0], "primera observación válida (línea base no fijada)") if series else (None, "")
+
+
+def _years(a: datetime, b: datetime) -> float:
+    return (b - a).total_seconds() / 86400 / DAYS_PER_YEAR
+
+
+def _quad(u1: float | None, u2: float | None) -> float | None:
+    if u1 is None or u2 is None:
+        return None
+    return float((u1**2 + u2**2) ** 0.5)
+
+
+# ---------------------------------------------------------------- algoritmos
+
+
+def alg_area_geometry(ctx: Ctx, ind: dict) -> Result:
+    m = geo.geodesic_metrics(ctx.area_geom)
+    if m["area_m2"] <= 0:
+        return insufficient("La geometría del área no es poligonal")
+    return Result("ok", m["area_m2"] / 10_000, "ha", details={"metodo": m["method"], "area_m2": m["area_m2"]})
+
+
+def alg_length_geometry(ctx: Ctx, ind: dict) -> Result:
+    m = geo.geodesic_metrics(ctx.area_geom)
+    val = m["length_m"] or m["perimeter_m"]
+    if val <= 0:
+        return insufficient("Un punto no tiene longitud ni perímetro")
+    kind = "longitud" if m["length_m"] else "perímetro"
+    return Result("ok", val, "m", details={"metodo": m["method"], "magnitud": kind})
+
+
+def alg_days_since_last(ctx: Ctx, ind: dict) -> Result:
+    if not ctx.valid:
+        return insufficient("No hay observaciones válidas", excluidas=ctx.excluded)
+    last = max(ctx.valid, key=lambda o: o.acquisition_date)
+    days = (ctx.now - last.acquisition_date).total_seconds() / 86400
+    return Result("ok", round(days, 2), "días", measured_at=last.acquisition_date, inputs=[last.id], nature="medicion_calculada")
+
+
+def alg_quality_ratio(ctx: Ctx, ind: dict) -> Result:
+    if not ctx.current:
+        return insufficient("No hay observaciones registradas")
+    pct = 100 * len(ctx.valid) / len(ctx.current)
+    return Result("ok", round(pct, 2), "%", details={"validas": len(ctx.valid), "vigentes": len(ctx.current), "excluidas": ctx.excluded})
+
+
+def alg_days_since_inspection(ctx: Ctx, ind: dict) -> Result:
+    insp = [o for o in ctx.valid if o.kind == "inspeccion" and o.nature == "validado"]
+    if not insp:
+        return insufficient("No hay inspecciones validadas registradas")
+    last = max(insp, key=lambda o: o.acquisition_date)
+    days = (ctx.now - last.acquisition_date).total_seconds() / 86400
+    return Result("ok", round(days, 2), "días", measured_at=last.acquisition_date, inputs=[last.id])
+
+
+def alg_last_value(ctx: Ctx, ind: dict) -> Result:
+    s = ctx.series(ind["variable"])
+    need = ind.get("params", {}).get("require_nature")
+    if need:
+        s = [o for o in s if o.nature == need]
+    if not s:
+        return insufficient(f"No hay mediciones válidas de '{ind['variable']}'" + (f" con naturaleza '{need}'" if need else ""))
+    o = s[-1]
+    return Result("ok", o.value, o.unit or ind["unit"], o.uncertainty, measured_at=o.acquisition_date, inputs=[o.id], nature=o.nature)
+
+
+def alg_delta_baseline(ctx: Ctx, ind: dict) -> Result:
+    s = ctx.series(ind["variable"])
+    base, rule = ctx.baseline(ind["variable"], s)
+    if base is None:
+        return insufficient(rule or f"No hay mediciones de '{ind['variable']}'")
+    later = [o for o in s if o.acquisition_date > base.acquisition_date]
+    if not later:
+        return insufficient("No hay mediciones posteriores a la línea base", linea_base=base.id)
+    last = later[-1]
+    delta = last.value - base.value
+    r = Result(
+        "ok", delta, last.unit or ind["unit"], _quad(last.uncertainty, base.uncertainty),
+        reference_value=base.value, measured_at=last.acquisition_date, inputs=[base.id, last.id],
+        details={"regla_linea_base": rule, "fecha_base": base.acquisition_date.isoformat(), "valor_ultimo": last.value},
+    )
+    win = ind.get("params", {}).get("season_window_days")
+    if win:
+        d1, d2 = base.acquisition_date.timetuple().tm_yday, last.acquisition_date.timetuple().tm_yday
+        gap = min(abs(d1 - d2), 366 - abs(d1 - d2))
+        if gap > win:
+            r.status = "requiere_validacion"
+            r.details["advertencia"] = (
+                f"Las fechas difieren {gap} días en el calendario anual (> {win}); "
+                "el cambio puede ser estacional"
+            )
+    return r
+
+
+def _fit(series: list[Observation], degree: int) -> tuple[np.ndarray, np.ndarray | None, float]:
+    t0 = series[0].acquisition_date
+    t = np.array([_years(t0, o.acquisition_date) for o in series])
+    y = np.array([o.value for o in series], dtype=float)
+    X = np.vander(t, degree + 1, increasing=True)
+    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+    dof = len(y) - (degree + 1)
+    cov = None
+    if dof > 0:
+        resid = y - X @ beta
+        s2 = float(resid @ resid) / dof
+        cov = s2 * np.linalg.inv(X.T @ X)
+    span_days = (series[-1].acquisition_date - t0).total_seconds() / 86400
+    return beta, cov, span_days
+
+
+def _series_req(ctx: Ctx, ind: dict) -> tuple[list[Observation], Result | None]:
+    s = ctx.series(ind["variable"])
+    p = ind.get("params", {})
+    n_min, span_min = p.get("min_obs", 2), p.get("min_span_days", 0)
+    if len(s) < n_min:
+        return s, insufficient(f"Se requieren ≥ {n_min} mediciones; hay {len(s)}")
+    span = (s[-1].acquisition_date - s[0].acquisition_date).days
+    if span < span_min:
+        return s, insufficient(f"La serie cubre {span} días; se requieren ≥ {span_min}")
+    return s, None
+
+
+def alg_linear_rate(ctx: Ctx, ind: dict) -> Result:
+    s, err = _series_req(ctx, ind)
+    if err:
+        return err
+    beta, cov, span = _fit(s, 1)
+    se = float(np.sqrt(cov[1, 1])) if cov is not None else None
+    return Result(
+        "ok", float(beta[1]), ind["unit"], se, measured_at=s[-1].acquisition_date, inputs=[o.id for o in s],
+        nature="estimacion", details={"n": len(s), "dias_serie": round(span, 1), "intercepto": float(beta[0])},
+    )
+
+
+def alg_quadratic_accel(ctx: Ctx, ind: dict) -> Result:
+    s, err = _series_req(ctx, ind)
+    if err:
+        return err
+    beta, cov, span = _fit(s, 2)
+    se = float(2 * np.sqrt(cov[2, 2])) if cov is not None else None
+    r = Result(
+        "requiere_validacion", float(2 * beta[2]), ind["unit"], se, measured_at=s[-1].acquisition_date,
+        inputs=[o.id for o in s], nature="estimacion",
+        details={"n": len(s), "dias_serie": round(span, 1), "advertencia": "La aceleración requiere revisión profesional"},
+    )
+    return r
+
+
+def _geom_series(ctx: Ctx, variable: str) -> list[Observation]:
+    return ctx.series(variable, numeric=False)
+
+
+def alg_line_displacement(ctx: Ctx, ind: dict) -> Result:
+    s = _geom_series(ctx, ind["variable"])
+    base, rule = ctx.baseline(ind["variable"], s)
+    if base is None:
+        return insufficient(rule or "No hay líneas registradas")
+    later = [o for o in s if o.acquisition_date > base.acquisition_date]
+    if not later:
+        return insufficient("No hay líneas posteriores a la línea base")
+    last = later[-1]
+    d = geo.line_displacement(geo.parse_geometry(base.geometry), geo.parse_geometry(last.geometry), ctx.area.metric_crs)
+    u = _quad(base.spatial_resolution_m, last.spatial_resolution_m)
+    return Result(
+        "requiere_validacion", d["mean_m"], "m", u, measured_at=last.acquisition_date, inputs=[base.id, last.id],
+        details={**d, "crs_metrico": ctx.area.metric_crs, "regla_linea_base": rule,
+                 "advertencia": "Sin corrección de marea ni estacionalidad; sin signo erosión/acreción"},
+    )
+
+
+def alg_line_rate(ctx: Ctx, ind: dict) -> Result:
+    r = alg_line_displacement(ctx, ind | {"variable": ind["variable"]})
+    if r.status == "datos_insuficientes":
+        return r
+    s = _geom_series(ctx, ind["variable"])
+    base = next(o for o in s if o.id == r.inputs[0])
+    last = next(o for o in s if o.id == r.inputs[1])
+    days = (last.acquisition_date - base.acquisition_date).days
+    need = ind.get("params", {}).get("min_span_days", 0)
+    if days < need:
+        return insufficient(f"Separación de {days} días; se requieren ≥ {need}")
+    yrs = days / DAYS_PER_YEAR
+    r.value = r.value / yrs
+    r.uncertainty = r.uncertainty / yrs if r.uncertainty is not None else None
+    r.unit = "m/año"
+    r.nature = "estimacion"
+    r.details["anios"] = round(yrs, 3)
+    return r
+
+
+def _poly_area_ha(ctx: Ctx, o: Observation, clip: bool) -> tuple[float, float | None]:
+    g = geo.parse_geometry(o.geometry)
+    if g.geom_type not in ("Polygon", "MultiPolygon"):
+        raise geo.GeometryError("La observación no es poligonal")
+    if clip and ctx.area_geom.geom_type in ("Polygon", "MultiPolygon"):
+        g = g.intersection(ctx.area_geom)
+    m = geo.geodesic_metrics(g) if not g.is_empty else {"area_m2": 0.0, "perimeter_m": 0.0}
+    u = (m["perimeter_m"] * o.spatial_resolution_m / 10_000) if o.spatial_resolution_m else None
+    return m["area_m2"] / 10_000, u
+
+
+def alg_polygon_area(ctx: Ctx, ind: dict) -> Result:
+    s = _geom_series(ctx, ind["variable"])
+    if not s:
+        return insufficient(f"No hay polígonos '{ind['variable']}'")
+    o = s[-1]
+    clip = ind.get("params", {}).get("clip_to_area", True)
+    a, u = _poly_area_ha(ctx, o, clip)
+    return Result("ok", a, "ha", u, measured_at=o.acquisition_date, inputs=[o.id], details={"recortado_al_area": clip})
+
+
+def alg_polygon_area_delta(ctx: Ctx, ind: dict) -> Result:
+    s = _geom_series(ctx, ind["variable"])
+    p = ind.get("params", {})
+    clip = p.get("clip_to_area", True)
+    if p.get("reference") == "baseline":
+        ref, rule = ctx.baseline(ind["variable"], s)
+        if ref is None:
+            return insufficient(rule or "No hay polígonos")
+        later = [o for o in s if o.acquisition_date > ref.acquisition_date]
+        if not later:
+            return insufficient("No hay polígonos posteriores a la línea base")
+        last = later[-1]
+    else:
+        if len(s) < 2:
+            return insufficient(f"Se requieren 2 polígonos; hay {len(s)}")
+        ref, last, rule = s[-2], s[-1], "observación anterior"
+    a1, u1 = _poly_area_ha(ctx, last, clip)
+    a0, u0 = _poly_area_ha(ctx, ref, clip)
+    return Result(
+        "ok", a1 - a0, "ha", _quad(u1, u0), reference_value=a0, measured_at=last.acquisition_date,
+        inputs=[ref.id, last.id], details={"referencia": rule, "area_ultima_ha": a1, "area_referencia_ha": a0},
+    )
+
+
+ALGORITHMS: dict[str, Callable[[Ctx, dict], Result]] = {
+    "area_geometry": alg_area_geometry,
+    "length_geometry": alg_length_geometry,
+    "days_since_last": alg_days_since_last,
+    "quality_ratio": alg_quality_ratio,
+    "days_since_inspection": alg_days_since_inspection,
+    "last_value": alg_last_value,
+    "delta_baseline": alg_delta_baseline,
+    "linear_rate": alg_linear_rate,
+    "quadratic_accel": alg_quadratic_accel,
+    "line_displacement": alg_line_displacement,
+    "line_rate": alg_line_rate,
+    "polygon_area": alg_polygon_area,
+    "polygon_area_delta": alg_polygon_area_delta,
+}
+
+
+def compute_indicator(ctx: Ctx, ind: dict) -> Result:
+    if not ind.get("implemented"):
+        return insufficient("Indicador no implementado en esta versión", requisitos=ind.get("requirements"))
+    fn = ALGORITHMS.get(ind["algorithm"])
+    if fn is None:
+        return insufficient(f"Algoritmo desconocido: {ind['algorithm']}")
+    try:
+        r = fn(ctx, ind)
+    except geo.GeometryError as exc:
+        return insufficient(f"Geometría no utilizable: {exc}")
+    if r.value is not None:
+        r.value = float(r.value)
+    return r
+
+
+def run_analysis(db: Session, area: Area, trigger: str, user_id: str | None = None, now: datetime | None = None) -> AnalysisRun:
+    """Calcula los indicadores aplicables del área y guarda una ejecución nueva."""
+    now = now or utcnow()
+    ctx = Ctx(db, area, now)
+    cat = catalog_index()
+    codes = [c for c in (area.indicators or []) if c in cat]
+    run = AnalysisRun(area_id=area.id, trigger=trigger, engine_version=ENGINE_VERSION, created_by=user_id, started_at=now)
+    db.add(run)
+    db.flush()
+    for code in codes:
+        ind = cat[code]
+        r = compute_indicator(ctx, ind)
+        db.add(
+            IndicatorResult(
+                run_id=run.id, area_id=area.id, indicator_code=code, status=r.status, value=r.value,
+                unit=r.unit or ind["unit"], uncertainty=r.uncertainty, nature=r.nature,
+                method_version=f"{ind['algorithm']}@{ENGINE_VERSION}", input_observation_ids=r.inputs,
+                reference_value=r.reference_value, measured_at=r.measured_at, details=r.details, computed_at=now,
+            )
+        )
+    db.flush()
+    return run
+
+
+def latest_results(db: Session, area_id: str) -> list[IndicatorResult]:
+    run = db.scalars(
+        select(AnalysisRun).where(AnalysisRun.area_id == area_id).order_by(AnalysisRun.started_at.desc()).limit(1)
+    ).first()
+    return list(run.results) if run else []
+
+
+def default_indicators_for(domain: str) -> list[str]:
+    base = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"]
+    extra = [i["code"] for i in load_catalog()["indicators"] if i["implemented"] and i["domain"] == domain]
+    if domain == "infraestructura":
+        extra += ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL"]
+    return list(dict.fromkeys(base + extra))

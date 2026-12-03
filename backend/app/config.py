@@ -1,0 +1,54 @@
+"""Configuración central. Todo valor sensible llega por variables de entorno."""
+from __future__ import annotations
+
+import os
+import warnings
+from dataclasses import dataclass, field
+from pathlib import Path
+
+_DEV_SECRET = "dev-insecure-secret-change-me"
+
+
+def _bool(name: str, default: bool) -> bool:
+    v = os.getenv(name)
+    if v is None:
+        return default
+    return v.strip().lower() in {"1", "true", "yes", "si", "sí"}
+
+
+@dataclass
+class Settings:
+    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./terrascope.db"))
+    secret_key: str = field(default_factory=lambda: os.getenv("SECRET_KEY", _DEV_SECRET))
+    token_ttl_hours: int = field(default_factory=lambda: int(os.getenv("TOKEN_TTL_HOURS", "12")))
+    storage_dir: Path = field(default_factory=lambda: Path(os.getenv("STORAGE_DIR", "./storage")))
+    max_upload_mb: int = field(default_factory=lambda: int(os.getenv("MAX_UPLOAD_MB", "25")))
+    cors_origins: list[str] = field(
+        default_factory=lambda: [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
+    )
+    nominatim_url: str = field(default_factory=lambda: os.getenv("NOMINATIM_URL", "https://nominatim.openstreetmap.org"))
+    nominatim_user_agent: str = field(
+        default_factory=lambda: os.getenv("NOMINATIM_USER_AGENT", "TERRASCOPE/0.1 (configure-un-contacto@ejemplo.org)")
+    )
+    copernicus_stac_url: str = field(
+        default_factory=lambda: os.getenv("COPERNICUS_STAC_URL", "https://stac.dataspace.copernicus.eu/v1")
+    )
+    cdse_client_id: str | None = field(default_factory=lambda: os.getenv("CDSE_CLIENT_ID") or None)
+    cdse_client_secret: str | None = field(default_factory=lambda: os.getenv("CDSE_CLIENT_SECRET") or None)
+    external_timeout_s: float = field(default_factory=lambda: float(os.getenv("EXTERNAL_TIMEOUT_S", "8")))
+    max_cloud_cover_pct: float = field(default_factory=lambda: float(os.getenv("MAX_CLOUD_COVER_PCT", "60")))
+    login_rate_per_min: int = field(default_factory=lambda: int(os.getenv("LOGIN_RATE_PER_MIN", "10")))
+    environment: str = field(default_factory=lambda: os.getenv("ENVIRONMENT", "development"))
+
+    def __post_init__(self) -> None:
+        if self.secret_key == _DEV_SECRET:
+            if self.environment == "production":
+                raise RuntimeError("SECRET_KEY debe definirse en producción")
+            warnings.warn("SECRET_KEY de desarrollo en uso; no apto para producción", stacklevel=2)
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+
+settings = Settings()

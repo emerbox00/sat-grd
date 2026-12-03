@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+*.db
+storage/
+node_modules/
+dist/
+e2e-capturas/
+.pytest_cache/
+frontend/tsconfig.tsbuildinfo
+.env.*
+!.env.example

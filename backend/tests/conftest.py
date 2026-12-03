@@ -1,0 +1,83 @@
+import os
+import tempfile
+from pathlib import Path
+
+import pytest
+
+_TMP = Path(tempfile.mkdtemp(prefix="terrascope-test-"))
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_TMP / 'test.db'}"
+os.environ["STORAGE_DIR"] = str(_TMP / "storage")
+os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ["LOGIN_RATE_PER_MIN"] = "1000"
+
+from alembic import command  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.db import SessionLocal, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.seed import seed_org, seed_sources  # noqa: E402
+
+BACKEND = Path(__file__).resolve().parents[1]
+PWD = "terrascope-demo"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def database():
+    url = os.environ["DATABASE_URL"]
+    if url.startswith("postgresql"):
+        from sqlalchemy import text
+
+        with engine.begin() as c:
+            c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
+    cfg = Config(str(BACKEND / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND / "alembic"))
+    command.upgrade(cfg, "head")
+    with SessionLocal() as db:
+        seed_sources(db)
+        seed_org(db)
+        db.commit()
+    yield
+
+
+@pytest.fixture(scope="session")
+def client():
+    return TestClient(app)
+
+
+def _login(client, email):
+    r = client.post("/api/auth/login", json={"email": email, "password": PWD})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+@pytest.fixture(scope="session")
+def analyst(client):
+    return _login(client, "analista@terrascope.local")
+
+
+@pytest.fixture(scope="session")
+def admin(client):
+    return _login(client, "admin@terrascope.local")
+
+
+@pytest.fixture(scope="session")
+def viewer(client):
+    return _login(client, "observador@terrascope.local")
+
+
+def square(lon, lat, d):
+    return {"type": "Polygon", "coordinates": [[[lon - d, lat - d], [lon + d, lat - d], [lon + d, lat + d],
+                                                 [lon - d, lat + d], [lon - d, lat - d]]]}
+
+
+@pytest.fixture
+def make_area(client, analyst):
+    def _make(domain="geodinamica", geometry=None, **kw):
+        body = {"name": kw.pop("name", "Área de prueba"), "domain": domain,
+                "geometry": geometry or square(-74.8, 11.0, 0.005), **kw}
+        r = client.post("/api/areas", json=body, headers=analyst)
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    return _make

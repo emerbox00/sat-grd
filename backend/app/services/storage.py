@@ -1,0 +1,60 @@
+"""Almacenamiento de evidencias en disco local (sustituible por S3/MinIO en fases posteriores)."""
+from __future__ import annotations
+
+import hashlib
+import re
+import uuid
+from pathlib import Path
+
+from ..config import settings
+
+ALLOWED = {
+    "image/png": (".png", b"\x89PNG"),
+    "image/jpeg": (".jpg", b"\xff\xd8\xff"),
+    "image/webp": (".webp", b"RIFF"),
+    "image/tiff": (".tif", None),
+    "application/pdf": (".pdf", b"%PDF"),
+    "text/csv": (".csv", None),
+    "application/geo+json": (".geojson", None),
+    "application/json": (".json", None),
+}
+
+
+class UploadError(ValueError):
+    pass
+
+
+def safe_name(name: str) -> str:
+    name = Path(name or "archivo").name
+    return re.sub(r"[^A-Za-z0-9._ -]", "_", name)[:200] or "archivo"
+
+
+def validate(content: bytes, content_type: str) -> str:
+    if not content:
+        raise UploadError("El archivo está vacío")
+    if len(content) > settings.max_upload_mb * 1024 * 1024:
+        raise UploadError(f"El archivo supera {settings.max_upload_mb} MB")
+    ctype = (content_type or "").split(";")[0].strip().lower()
+    if ctype not in ALLOWED:
+        raise UploadError(f"Tipo de archivo no permitido: {ctype or 'desconocido'}")
+    ext, magic = ALLOWED[ctype]
+    if magic and not content.startswith(magic):
+        raise UploadError("El contenido no coincide con el tipo declarado")
+    if ctype == "image/tiff" and content[:4] not in (b"II*\x00", b"MM\x00*"):
+        raise UploadError("El contenido no coincide con el tipo declarado")
+    return ext
+
+
+def save(org_id: str, area_id: str, content: bytes, ext: str) -> tuple[str, str]:
+    rel = Path(org_id) / area_id / f"{uuid.uuid4().hex}{ext}"
+    dest = settings.storage_dir / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(content)
+    return str(rel), hashlib.sha256(content).hexdigest()
+
+
+def path_for(rel: str) -> Path:
+    p = (settings.storage_dir / rel).resolve()
+    if settings.storage_dir.resolve() not in p.parents:
+        raise UploadError("Ruta de almacenamiento no válida")
+    return p

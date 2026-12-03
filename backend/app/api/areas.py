@@ -1,0 +1,202 @@
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import or_, select, text
+from sqlalchemy.orm import Session
+
+from .. import geo
+from ..db import get_db, is_postgres
+from ..models import Alert, Area, AuditLog, Observation, User
+from ..schemas import AreaIn, AreaOut, AreaUpdate
+from ..security import admin_only, current_user, writer
+from ..services.audit import audit
+from ..services.indicators import catalog_index, default_indicators_for, run_analysis
+from .common import area_out, get_area
+
+router = APIRouter(prefix="/areas", tags=["áreas"])
+
+
+def _apply_geometry(area: Area, geojson: dict) -> None:
+    try:
+        g = geo.parse_geometry(geojson)
+    except geo.GeometryError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    area.geometry = geojson.get("geometry", geojson) if geojson.get("type") == "Feature" else geojson
+    area.geometry_type = g.geom_type
+    area.metric_crs = geo.metric_crs_for(g)
+    area.bbox = geo.bbox(g)
+
+
+def _check_indicators(codes: list[str]) -> None:
+    cat = catalog_index()
+    bad = [c for c in codes if c not in cat]
+    if bad:
+        raise HTTPException(422, f"Indicadores desconocidos: {', '.join(bad)}")
+
+
+def create_area(db: Session, user: User, body: AreaIn, simulated: bool = False) -> Area:
+    area = Area(id=str(uuid.uuid4()), code=f"AR-{uuid.uuid4().hex[:8].upper()}", org_id=user.org_id,
+                created_by=user.id, is_simulated=simulated)
+    _apply_geometry(area, body.geometry)
+    data = body.model_dump(exclude={"geometry"})
+    if data["indicators"] is None:
+        data["indicators"] = default_indicators_for(body.domain)
+    _check_indicators(data["indicators"])
+    for k, v in data.items():
+        setattr(area, k, v)
+    db.add(area)
+    db.flush()
+    audit(db, user, "area", area.id, "creada", area_id=area.id, nombre=area.name)
+    run_analysis(db, area, "creacion_area", user.id)
+    return area
+
+
+@router.get("", response_model=list[AreaOut])
+def list_areas(
+    domain: str | None = None,
+    q: str | None = None,
+    bbox: str | None = Query(None, description="oeste,sur,este,norte en WGS 84"),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(Area).where(Area.org_id == user.org_id, Area.archived.is_(False))
+    if domain:
+        stmt = stmt.where(Area.domain == domain)
+    if q:
+        like = f"%{q.lower()}%"
+        stmt = stmt.where(or_(Area.name.ilike(like), Area.code.ilike(like), Area.admin_location.ilike(like)))
+    areas = db.scalars(stmt.order_by(Area.created_at.desc())).all()
+    if bbox:
+        try:
+            w, s, e, n = (float(x) for x in bbox.split(","))
+        except ValueError as exc:
+            raise HTTPException(422, "bbox debe tener 4 números: oeste,sur,este,norte") from exc
+        if is_postgres(db):
+            ids = set(db.execute(text(
+                "SELECT id FROM areas WHERE org_id = :o AND geom && ST_MakeEnvelope(:w,:s,:e,:n,4326) "
+                "AND ST_Intersects(geom, ST_MakeEnvelope(:w,:s,:e,:n,4326))"
+            ), {"o": user.org_id, "w": w, "s": s, "e": e, "n": n}).scalars())
+            areas = [a for a in areas if a.id in ids]
+        else:
+            from shapely.geometry import box
+
+            env = box(w, s, e, n)
+            areas = [a for a in areas if geo.parse_geometry(a.geometry).intersects(env)]
+    return [area_out(db, a) for a in areas]
+
+
+@router.post("", response_model=AreaOut, status_code=201)
+def post_area(body: AreaIn, user: User = Depends(writer), db: Session = Depends(get_db)):
+    area = create_area(db, user, body)
+    db.commit()
+    return area_out(db, area, detail=True)
+
+
+class ImportIn(BaseModel):
+    geojson: dict
+    domain: str = "otro"
+    name_property: str = "name"
+
+
+@router.post("/import", response_model=list[AreaOut], status_code=201)
+def import_geojson(body: ImportIn, user: User = Depends(writer), db: Session = Depends(get_db)):
+    gj = body.geojson
+    if gj.get("type") == "FeatureCollection":
+        feats = gj.get("features") or []
+    elif gj.get("type") == "Feature":
+        feats = [gj]
+    else:
+        feats = [{"type": "Feature", "geometry": gj, "properties": {}}]
+    if not feats:
+        raise HTTPException(422, "El GeoJSON no contiene entidades")
+    if len(feats) > 200:
+        raise HTTPException(422, "Máximo 200 entidades por importación")
+    created = []
+    for i, f in enumerate(feats, 1):
+        props = f.get("properties") or {}
+        name = str(props.get(body.name_property) or props.get("nombre") or f"Área importada {i}")
+        try:
+            area = create_area(db, user, AreaIn(name=name[:200], domain=props.get("domain", body.domain),
+                                                geometry=f.get("geometry") or {}))
+        except HTTPException as exc:
+            db.rollback()
+            raise HTTPException(422, f"Entidad {i}: {exc.detail}") from exc
+        created.append(area)
+    db.commit()
+    return [area_out(db, a) for a in created]
+
+
+@router.get("/{area_id}", response_model=AreaOut)
+def get_one(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return area_out(db, get_area(db, user, area_id), detail=True)
+
+
+@router.patch("/{area_id}", response_model=AreaOut)
+def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db: Session = Depends(get_db)):
+    area = get_area(db, user, area_id)
+    data = body.model_dump(exclude_unset=True)
+    changes = {}
+    if "geometry" in data:
+        changes["geometria_anterior"] = area.geometry
+        _apply_geometry(area, data.pop("geometry"))
+    if "indicators" in data and data["indicators"] is not None:
+        _check_indicators(data["indicators"])
+    for k, v in data.items():
+        changes[k] = {"antes": str(getattr(area, k)), "despues": str(v)}
+        setattr(area, k, v)
+    audit(db, user, "area", area.id, "editada", area_id=area.id, cambios=changes)
+    run_analysis(db, area, "edicion_area", user.id)
+    db.commit()
+    return area_out(db, area, detail=True)
+
+
+@router.delete("/{area_id}", status_code=204)
+def archive_area(area_id: str, user: User = Depends(admin_only), db: Session = Depends(get_db)):
+    area = get_area(db, user, area_id)
+    area.archived = True
+    audit(db, user, "area", area.id, "archivada", area_id=area.id)
+    db.commit()
+
+
+class BaselineIn(BaseModel):
+    variable: str
+    observation_id: str
+
+
+@router.put("/{area_id}/baseline", response_model=AreaOut)
+def set_baseline(area_id: str, body: BaselineIn, user: User = Depends(writer), db: Session = Depends(get_db)):
+    area = get_area(db, user, area_id)
+    obs = db.get(Observation, body.observation_id)
+    if obs is None or obs.area_id != area.id:
+        raise HTTPException(404, "Observación no encontrada en el área")
+    if obs.variable != body.variable:
+        raise HTTPException(422, f"La observación es de la variable '{obs.variable}', no '{body.variable}'")
+    if obs.superseded or obs.quality == "no_valida":
+        raise HTTPException(422, "La línea base debe ser una observación vigente y válida")
+    bl = dict(area.baseline or {})
+    previous = bl.get(body.variable)
+    bl[body.variable] = obs.id
+    area.baseline = bl
+    audit(db, user, "area", area.id, "linea_base", area_id=area.id, variable=body.variable,
+          anterior=previous, nueva=obs.id)
+    run_analysis(db, area, "cambio_linea_base", user.id)
+    db.commit()
+    return area_out(db, area, detail=True)
+
+
+@router.get("/{area_id}/history")
+def history(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    area = get_area(db, user, area_id)
+    logs = db.scalars(select(AuditLog).where(AuditLog.area_id == area.id).order_by(AuditLog.at.desc())).all()
+    alerts = db.scalars(select(Alert).where(Alert.area_id == area.id)).all()
+    events = [
+        {"at": e.at, "tipo": "alerta", "usuario": e.user_name, "accion": e.action, "entidad": a.code,
+         "detalle": e.comment or f"{e.from_status or ''} → {e.to_status or ''}"}
+        for a in alerts for e in a.events
+    ]
+    events += [{"at": l.at, "tipo": l.entity, "usuario": l.user_name, "accion": l.action, "entidad": l.entity_id,
+                "detalle": l.details} for l in logs]
+    return sorted(events, key=lambda x: x["at"], reverse=True)

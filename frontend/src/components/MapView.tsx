@@ -1,0 +1,198 @@
+import maplibregl, { GeoJSONSource, LngLatBoundsLike, Map as MLMap } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { useEffect, useRef, useState } from "react";
+import type { Alert, Area, Geometry } from "../types";
+
+export type DrawMode = "point" | "line" | "polygon" | "rectangle" | null;
+export interface Overlay { id: string; geometry: Geometry; color: string; label?: string }
+export interface ImageOverlay { id: string; url: string; bounds: number[]; opacity: number }
+
+const TILES = (import.meta.env.VITE_BASEMAP_TILES as string | undefined) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATTRIB = (import.meta.env.VITE_BASEMAP_ATTRIBUTION as string | undefined) || "© colaboradores de OpenStreetMap";
+export const DOMAIN_COLOR: Record<string, string> = {
+  infraestructura: "#6d4c9f", geodinamica: "#a5552a", hidrologia: "#1f6f8b", riesgos: "#b42318",
+  agricultura: "#3f7d3a", urbano: "#59636e", otro: "#7a6f2b",
+};
+const LEVEL_COLOR = ["match", ["get", "level"], "critica", "#7a0916", "alta", "#d92d20", "preventiva", "#dc6803", "#2e90fa"];
+
+const POLY = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]] as never;
+const PT = ["in", ["geometry-type"], ["literal", ["Point", "MultiPoint"]]] as never;
+const NOT_PT = ["!", ["in", ["geometry-type"], ["literal", ["Point", "MultiPoint"]]]] as never;
+const dedupe = (p: [number, number][]) => p.filter((q, i) => i === 0 || q[0] !== p[i - 1][0] || q[1] !== p[i - 1][1]);
+
+const fc = (features: unknown[]) => ({ type: "FeatureCollection", features }) as GeoJSON.FeatureCollection;
+
+interface Props {
+  areas?: Area[];
+  alerts?: Alert[];
+  overlays?: Overlay[];
+  images?: ImageOverlay[];
+  fitBbox?: number[] | null;
+  draw?: { mode: DrawMode; onComplete: (g: Geometry) => void; onCancel?: () => void };
+  onSelectArea?: (id: string) => void;
+  onSelectAlert?: (id: string) => void;
+  height?: number | string;
+  flyTo?: { lon: number; lat: number; bbox?: number[] | null } | null;
+}
+
+export default function MapView({ areas = [], alerts = [], overlays = [], images = [], fitBbox, draw, onSelectArea, onSelectAlert, height = 420, flyTo }: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<MLMap | null>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<[number, number] | null>(null);
+  const [base, setBase] = useState(true);
+  const [pts, setPts] = useState<[number, number][]>([]);
+  const ptsRef = useRef(pts); ptsRef.current = pts;
+  const drawRef = useRef(draw); drawRef.current = draw;
+  const cbRef = useRef({ onSelectArea, onSelectAlert }); cbRef.current = { onSelectArea, onSelectAlert };
+  const imgIds = useRef<string[]>([]);
+
+  useEffect(() => {
+    if (!el.current) return;
+    let m: MLMap;
+    try {
+      m = new maplibregl.Map({
+        container: el.current, center: [-74.8, 10.95], zoom: 2, attributionControl: false,
+        style: {
+          version: 8,
+          sources: { base: { type: "raster", tiles: [TILES], tileSize: 256, attribution: ATTRIB, maxzoom: 19 } },
+          layers: [{ id: "bg", type: "background", paint: { "background-color": "#dbe4e8" } }, { id: "base", type: "raster", source: "base" }],
+        },
+      });
+    } catch (e) {
+      setFailed(`El mapa no pudo iniciarse (¿WebGL desactivado?): ${(e as Error).message}`);
+      return;
+    }
+    map.current = m;
+    m.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
+    m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    m.on("load", () => {
+      for (const s of ["areas", "alerts", "overlays", "draft"]) m.addSource(s, { type: "geojson", data: fc([]) });
+      m.addLayer({ id: "areas-fill", type: "fill", source: "areas", filter: POLY, paint: { "fill-color": ["get", "color"], "fill-opacity": 0.18 } });
+      m.addLayer({ id: "areas-line", type: "line", source: "areas", filter: NOT_PT, paint: { "line-color": ["get", "color"], "line-width": ["case", ["in", ["geometry-type"], ["literal", ["LineString", "MultiLineString"]]], 4, 2] as never } });
+      m.addLayer({ id: "areas-pt", type: "circle", source: "areas", filter: PT, paint: { "circle-color": ["get", "color"], "circle-radius": 7, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "ov-fill", type: "fill", source: "overlays", filter: POLY, paint: { "fill-color": ["get", "color"], "fill-opacity": 0.25 } });
+      m.addLayer({ id: "ov-line", type: "line", source: "overlays", filter: NOT_PT, paint: { "line-color": ["get", "color"], "line-width": 3 } });
+      m.addLayer({ id: "ov-pt", type: "circle", source: "overlays", filter: PT, paint: { "circle-color": ["get", "color"], "circle-radius": 6 } });
+      m.addLayer({ id: "alerts-pt", type: "circle", source: "alerts", paint: { "circle-color": LEVEL_COLOR as never, "circle-radius": ["match", ["get", "level"], "critica", 11, "alta", 9, 7], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": "#0b5cad", "line-width": 2, "line-dasharray": [2, 1] } });
+      m.addLayer({ id: "draft-pt", type: "circle", source: "draft", filter: PT, paint: { "circle-color": "#0b5cad", "circle-radius": 5, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
+      setReady(true);
+    });
+    m.on("error", () => { /* teselas no disponibles: el fondo sigue visible */ });
+    m.on("mousemove", (e) => setCursor([e.lngLat.lng, e.lngLat.lat]));
+    const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false });
+    const hover = (layer: string, text: (p: Record<string, unknown>) => string) => {
+      m.on("mouseenter", layer, (e) => { m.getCanvas().style.cursor = "pointer"; const f = e.features?.[0]; if (f) popup.setLngLat(e.lngLat).setText(text(f.properties as Record<string, unknown>)).addTo(m); });
+      m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = ""; popup.remove(); });
+    };
+    hover("alerts-pt", (p) => `${p.code} · ${p.title}`);
+    for (const l of ["areas-fill", "areas-line", "areas-pt"]) hover(l, (p) => `${p.code} · ${p.name}`);
+    hover("ov-line", (p) => String(p.label ?? ""));
+    hover("ov-fill", (p) => String(p.label ?? ""));
+    m.on("click", (e) => {
+      const d = drawRef.current;
+      if (d?.mode) {
+        const p: [number, number] = [+e.lngLat.lng.toFixed(7), +e.lngLat.lat.toFixed(7)];
+        if (d.mode === "point") { d.onComplete({ type: "Point", coordinates: p }); setPts([]); return; }
+        const next = [...ptsRef.current, p];
+        if (d.mode === "rectangle" && next.length === 2) {
+          const [[x1, y1], [x2, y2]] = next;
+          const [w, e2, s, n] = [Math.min(x1, x2), Math.max(x1, x2), Math.min(y1, y2), Math.max(y1, y2)];
+          d.onComplete({ type: "Polygon", coordinates: [[[w, s], [e2, s], [e2, n], [w, n], [w, s]]] });
+          setPts([]); return;
+        }
+        setPts(next); return;
+      }
+      const hits = m.queryRenderedFeatures(e.point, { layers: ["alerts-pt", "areas-pt", "areas-line", "areas-fill"] });
+      const hit = hits[0];
+      if (!hit) return;
+      if (hit.layer.id === "alerts-pt") cbRef.current.onSelectAlert?.(String(hit.properties.id));
+      else cbRef.current.onSelectArea?.(String(hit.properties.id));
+    });
+    return () => { m.remove(); map.current = null; };
+  }, []);
+
+  // Datos
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    (m.getSource("areas") as GeoJSONSource).setData(fc(areas.map((a) => ({ type: "Feature", geometry: a.geometry, properties: { id: a.id, code: a.code, name: a.name, color: DOMAIN_COLOR[a.domain] ?? "#333" } }))));
+  }, [areas, ready]);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    (m.getSource("alerts") as GeoJSONSource).setData(fc(alerts.filter((a) => a.location).map((a) => ({ type: "Feature", geometry: a.location, properties: { id: a.id, code: a.code, title: a.title, level: a.level } }))));
+  }, [alerts, ready]);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    (m.getSource("overlays") as GeoJSONSource).setData(fc(overlays.map((o) => ({ type: "Feature", geometry: o.geometry, properties: { id: o.id, color: o.color, label: o.label ?? "" } }))));
+  }, [overlays, ready]);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const g = draw?.mode && pts.length ? (pts.length === 1 ? { type: "Point", coordinates: pts[0] } : { type: "LineString", coordinates: draw.mode === "polygon" && pts.length > 2 ? [...pts, pts[0]] : pts }) : null;
+    const vertices = pts.map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: p }, properties: {} }));
+    (m.getSource("draft") as GeoJSONSource).setData(fc(g ? [{ type: "Feature", geometry: g, properties: {} }, ...vertices] : []));
+    if (draw?.mode) m.doubleClickZoom.disable(); else m.doubleClickZoom.enable();
+    m.getCanvas().style.cursor = draw?.mode ? "crosshair" : "";
+  }, [pts, draw?.mode, ready]);
+  useEffect(() => { setPts([]); }, [draw?.mode]);
+
+  // Imágenes georreferenciadas
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    for (const id of imgIds.current) { if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(id)) m.removeSource(id); }
+    imgIds.current = [];
+    for (const im of images) {
+      const [w, s, e, n] = im.bounds;
+      const id = `img-${im.id}`;
+      m.addSource(id, { type: "image", url: im.url, coordinates: [[w, n], [e, n], [e, s], [w, s]] });
+      m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": im.opacity } }, "areas-fill");
+      imgIds.current.push(id);
+    }
+  }, [images, ready]);
+
+  useEffect(() => {
+    const m = map.current; if (!m || !ready || !fitBbox) return;
+    const [w, s, e, n] = fitBbox;
+    m.fitBounds([[w, s], [e, n]] as LngLatBoundsLike, { padding: 40, maxZoom: 16, duration: 0 });
+  }, [fitBbox?.join(","), ready]);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready || !flyTo) return;
+    if (flyTo.bbox) { const [w, s, e, n] = flyTo.bbox; m.fitBounds([[w, s], [e, n]], { padding: 30, maxZoom: 16 }); }
+    else m.flyTo({ center: [flyTo.lon, flyTo.lat], zoom: 14 });
+  }, [flyTo, ready]);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    m.setLayoutProperty("base", "visibility", base ? "visible" : "none");
+  }, [base, ready]);
+
+  const finish = () => {
+    const d = draw; if (!d?.mode) return;
+    const pts = dedupe(ptsRef.current);
+    if (d.mode === "line" && pts.length >= 2) d.onComplete({ type: "LineString", coordinates: pts });
+    else if (d.mode === "polygon" && pts.length >= 3) d.onComplete({ type: "Polygon", coordinates: [[...pts, pts[0]]] });
+    else return;
+    setPts([]);
+  };
+
+  return <div className="map-wrap" style={{ height }}>
+    {failed ? <div className="map-fail">{failed}</div> : <div ref={el} className="map" data-testid="map" onDoubleClick={finish} />}
+    <div className="map-tools">
+      <label className="chk"><input type="checkbox" checked={base} onChange={(e) => setBase(e.target.checked)} /> Mapa base</label>
+      {draw?.mode && <span className="draw-hint">
+        {draw.mode === "point" && "Haga clic para ubicar el punto"}
+        {draw.mode === "rectangle" && `Clic en dos esquinas opuestas (${pts.length}/2)`}
+        {(draw.mode === "line" || draw.mode === "polygon") && `Clic para añadir vértices (${pts.length}); doble clic o «Finalizar»`}
+        {(draw.mode === "line" || draw.mode === "polygon") && <button className="btn sm primary" onClick={finish} disabled={pts.length < (draw.mode === "line" ? 2 : 3)}>Finalizar</button>}
+        <button className="btn sm" onClick={() => setPts((p) => p.slice(0, -1))} disabled={!pts.length}>Deshacer</button>
+        <button className="btn sm" onClick={() => { setPts([]); draw.onCancel?.(); }}>Cancelar</button>
+      </span>}
+    </div>
+    <div className="map-coords" aria-live="off">{cursor ? `Lat ${cursor[1].toFixed(5)}  Lon ${cursor[0].toFixed(5)} · WGS 84` : "WGS 84 (EPSG:4326)"}</div>
+    <div className="map-legend">
+      {Object.entries(DOMAIN_COLOR).filter(([d]) => areas.some((a) => a.domain === d)).map(([d, c]) => <span key={d}><i style={{ background: c }} />{d}</span>)}
+      {alerts.length > 0 && <span><i className="dot crit" />alerta (tamaño = nivel)</span>}
+    </div>
+  </div>;
+}
