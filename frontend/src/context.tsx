@@ -1,26 +1,35 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
-import { api, setUnauthorizedHandler, token } from "./api";
+import { api, ApiError, setUnauthorizedHandler, token } from "./api";
 import type { User } from "./types";
 
 interface AuthState { user: User | null; org: string; ready: boolean; login: (e: string, p: string) => Promise<void>; logout: () => void; canWrite: boolean }
 const AuthCtx = createContext<AuthState>(null as never);
+const USER_KEY = "terrascope.user";
+const cache = {
+  get: (): { user: User; org: string } | null => { try { return JSON.parse(localStorage.getItem(USER_KEY) ?? "null"); } catch { return null; } },
+  set: (v: { user: User; org: string } | null) => { try { if (v) localStorage.setItem(USER_KEY, JSON.stringify(v)); else localStorage.removeItem(USER_KEY); } catch { /* sin almacenamiento */ } },
+};
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [org, setOrg] = useState("");
   const [ready, setReady] = useState(false);
-  const logout = useCallback(() => { token.clear(); setUser(null); }, []);
+  const logout = useCallback(() => { token.clear(); cache.set(null); setUser(null); }, []);
   useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
+    setUnauthorizedHandler(() => { cache.set(null); setUser(null); });
     if (!token.get()) { setReady(true); return; }
     api.get<{ user: User; organization: string }>("/auth/me")
-      .then((r) => { setUser(r.user); setOrg(r.organization); })
-      .catch(() => token.clear())
+      .then((r) => { setUser(r.user); setOrg(r.organization); cache.set({ user: r.user, org: r.organization }); })
+      .catch((e: ApiError) => {
+        // Sin conexión se mantiene la sesión guardada para poder capturar en campo.
+        const c = cache.get();
+        if (e.status === 0 && c) { setUser(c.user); setOrg(c.org); } else { token.clear(); cache.set(null); }
+      })
       .finally(() => setReady(true));
   }, []);
   const login = async (email: string, password: string) => {
     const r = await api.post<{ token: string; user: User; organization: string }>("/auth/login", { email, password });
-    token.set(r.token); setUser(r.user); setOrg(r.organization);
+    token.set(r.token); setUser(r.user); setOrg(r.organization); cache.set({ user: r.user, org: r.organization });
   };
   return <AuthCtx.Provider value={{ user, org, ready, login, logout, canWrite: !!user && user.role !== "observador" }}>{children}</AuthCtx.Provider>;
 }

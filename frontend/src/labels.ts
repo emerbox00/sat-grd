@@ -32,7 +32,9 @@ export const NATURE: Record<string, string> = {
   observacion_original: "Observación original", medicion_calculada: "Medición calculada", estimacion: "Estimación",
   prediccion: "Predicción", validado: "Validado por especialista",
 };
-export const OBS_KIND: Record<string, string> = { medicion: "Medición", imagen: "Imagen", inspeccion: "Inspección", geometria: "Geometría", sensor: "Sensor" };
+export const OBS_KIND: Record<string, string> = { medicion: "Medición", imagen: "Imagen", inspeccion: "Inspección", geometria: "Geometría", sensor: "Sensor", captura_campo: "Captura en campo" };
+export const ORIGIN: Record<string, string> = { web: "web", csv: "CSV", captura_campo: "teléfono en campo", demo: "demostración" };
+export const INTEGRITY: Record<string, string> = { hash_archivo_no_coincide: "el archivo recibido no coincide con el hash del teléfono", hash_registro_no_coincide: "los datos cambiaron entre el teléfono y el servidor", hora_dispositivo_en_el_futuro: "hora del teléfono adelantada", sin_precision_gps: "sin precisión GPS" };
 export const QUALITY: Record<string, string> = { buena: "Buena", aceptable: "Aceptable", baja: "Baja", no_valida: "No válida" };
 export const OPERATOR: Record<string, string> = { gt: ">", gte: "≥", lt: "<", lte: "≤", abs_gt: "|valor| >" };
 export const CATEGORY: Record<string, string> = {

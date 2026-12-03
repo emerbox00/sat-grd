@@ -136,3 +136,79 @@ def build_pdf(area, observations, results, alerts, plans, catalog, user_name) ->
     story.append(P(f"12. Generado el {now.isoformat(timespec='seconds')} UTC por {user_name}.", small))
     doc.build(story)
     return buf.getvalue()
+
+
+ORIGIN_LABEL = {"web": "aplicación web", "csv": "importación CSV", "captura_campo": "captura en campo (teléfono)",
+                "demo": "demostración (simulado)"}
+
+
+def build_expediente_pdf(doc: dict) -> bytes:
+    """Versión legible del expediente. La prueba es el JSON firmado; este PDF lo describe."""
+    from reportlab.lib.styles import ParagraphStyle as PS
+
+    buf = io.BytesIO()
+    pdf = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.6 * cm, rightMargin=1.6 * cm, topMargin=1.5 * cm,
+                            bottomMargin=1.5 * cm, title=f"Expediente {doc['area']['codigo']}")
+    ss = getSampleStyleSheet()
+    h1, h2 = ss["Heading1"], PS("h2", parent=ss["Heading2"], fontSize=11, spaceBefore=10)
+    body = PS("b", parent=ss["BodyText"], fontSize=8.5, leading=11)
+    small = PS("s", parent=body, fontSize=7.2, leading=9, textColor=colors.HexColor("#3d4f5c"))
+    mono = PS("m", parent=small, fontName="Courier", fontSize=6.6, leading=8)
+    esc = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")  # noqa: E731
+    P = lambda t, s=body: Paragraph(esc(t), s)  # noqa: E731
+    a, f, ch = doc["area"], doc["firma"], doc["cadena"]
+    st = [P("TERRASCOPE · Expediente verificable", small), Paragraph(esc(f"{a['nombre']} ({a['codigo']})"), h1)]
+    if a["simulada"]:
+        st.append(P("ATENCIÓN: área con DATOS SIMULADOS de demostración. No describe hechos reales.",
+                    PS("w", parent=body, textColor=colors.HexColor("#b42318"), fontName="Helvetica-Bold")))
+    st.append(_table([
+        ["Campo", "Valor"], ["Instancia emisora", P(f"{doc['instancia']['nombre']} — {doc['instancia']['url']}", small)],
+        ["Generado (UTC)", doc["generado_en"]], ["Identificador del área", P(a["id"], mono)],
+        ["Entradas en la cadena", str(ch["total"])], ["Hash cabeza de la cadena", P(ch["cabeza"], mono)],
+        ["Firma", f"{f['algoritmo']} · huella de la clave {f['huella']}"],
+        ["Verificador público", P(doc["verificador"], small)],
+    ], [4.2 * cm, 13.6 * cm]))
+    st.append(Paragraph("Cómo comprobar este expediente", h2))
+    st.append(P("Abra el verificador público y cargue el archivo expediente.json (o el ZIP completo) junto con las "
+                "fotografías. El verificador recalcula los hashes en su propio navegador, revisa que la cadena de "
+                "registros no tenga cortes y comprueba la firma. Compare la huella de la clave con la que publica la "
+                "organización emisora por otro medio."))
+    st.append(Paragraph("Observaciones registradas", h2))
+    rows = [["Captura (declarada)", "Recepción (servidor)", "Origen / variable", "Ubicación", "Versión", "SHA-256 de la evidencia"]]
+    for o in doc["observaciones"]:
+        loc = "—"
+        g = o.get("ubicacion")
+        if g and g.get("type") == "Point":
+            lon, lat = g["coordinates"]
+            loc = f"{lat:.6f}, {lon:.6f}" + (f" ±{o['gps_precision_m']:.0f} m" if o.get("gps_precision_m") else "")
+        elif g:
+            loc = g.get("type", "—")
+        hashes = "\n".join(
+            f"{e['sha256']}" + ("" if e["hash_coincide"] in (None, True) else "  ✗ NO COINCIDE con el del teléfono")
+            for e in o["evidencias"]) or "sin archivo"
+        ver = f"v{o['version']}" + (" (reemplazada)" if o["reemplazada"] else "") + (
+            f"\ncorrige {o['reemplaza_a'][:8]}" if o["reemplaza_a"] else "")
+        what = f"{ORIGIN_LABEL.get(o['origen'], o['origen'])}\n{o['variable']}" + (
+            f" = {o['valor']:g} {o['unidad']}" if o["valor"] is not None else "") + (" · SIMULADA" if o["simulada"] else "")
+        if o["marcas_integridad"]:
+            what += "\nMARCAS: " + ", ".join(o["marcas_integridad"])
+        if o.get("notas"):
+            what += f"\nNota: {o['notas'][:160]}"
+        rows.append([P(o["fecha_captura"], small), P(o["fecha_recepcion"] or "—", small), P(what, small),
+                     P(loc, small), P(ver, small), P(hashes, mono)])
+    if len(rows) == 1:
+        st.append(P("El área no tiene observaciones."))
+    else:
+        st.append(_table(rows, [2.6 * cm, 2.6 * cm, 4.3 * cm, 2.9 * cm, 1.7 * cm, 3.7 * cm]))
+    st.append(Paragraph("Qué prueba y qué no prueba este expediente", h2))
+    for lim in doc["limites"]:
+        st.append(P(f"• {lim}"))
+    st.append(Paragraph("Firma", h2))
+    st.append(P("Mensaje firmado:", small))
+    st.append(P(f["mensaje"], mono))
+    st.append(P(f"Clave pública (Ed25519, base64): {f['clave_publica']}", mono))
+    st.append(P(f"Firma (base64): {f['firma']}", mono))
+    st.append(Spacer(1, 6))
+    st.append(P(doc["licencia"], small))
+    pdf.build(st)
+    return buf.getvalue()

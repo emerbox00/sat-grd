@@ -196,3 +196,25 @@ progress { width: 70px; vertical-align: middle; }
   .dl { grid-template-columns: 1fr; }
   .tbl { display: block; overflow-x: auto; }
 }
+
+/* Captura en campo (móvil) */
+.cap { max-width: 560px; margin: 0 auto; padding: 0 14px 40px; }
+.cap-h { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; gap: 8px; flex-wrap: wrap; }
+.cap-brand { font-weight: 750; letter-spacing: .08em; color: var(--side); }
+.net { font-size: .8rem; padding: 3px 9px; border-radius: 12px; font-weight: 600; }
+.net.on { background: #e6f6ee; color: var(--ok); } .net.off { background: #fff4e5; color: var(--prev); border: 1px dashed #f7c98b; }
+.cap h1 { font-size: 1.3rem; margin: 4px 0 12px; }
+.cap h2 { font-size: 1rem; margin: 18px 0 8px; }
+.cap select, .cap textarea { width: 100%; font-size: 1rem; }
+.cap-photo { display: grid; place-items: center; min-height: 180px; border: 2px dashed #9fb7c2; border-radius: 12px; background: #fff; cursor: pointer; overflow: hidden; margin: 6px 0; font-size: 1.15rem; color: var(--ink2); }
+.cap-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.cap-photo img { width: 100%; max-height: 320px; object-fit: contain; }
+.gps { padding: 9px 12px; border-radius: 8px; background: #fff4e5; margin: 8px 0 12px; font-size: .9rem; }
+.gps.ok { background: #e6f6ee; }
+.btn.big { width: 100%; justify-content: center; padding: 13px; font-size: 1.05rem; }
+.mono { font-family: ui-monospace, monospace; word-break: break-all; }
+.cap-honest { margin: 14px 0; background: #f0f7fa; border-left: 3px solid var(--brand); padding: 9px 11px; font-size: .84rem; }
+.cap-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.cap-list li { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; }
+.cap-list li.pendiente { border-left: 4px solid var(--prev); } .cap-list li.enviada { border-left: 4px solid var(--ok); } .cap-list li.error { border-left: 4px solid var(--high); }
+.badge-int-ok { background: #e6f6ee; color: var(--ok); } .badge-int-bad { background: #fdecea; color: #b42318; }

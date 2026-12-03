@@ -13,6 +13,8 @@ ALLOWED = {
     "image/jpeg": (".jpg", b"\xff\xd8\xff"),
     "image/webp": (".webp", b"RIFF"),
     "image/tiff": (".tif", None),
+    "image/heic": (".heic", None),
+    "image/heif": (".heif", None),
     "application/pdf": (".pdf", b"%PDF"),
     "text/csv": (".csv", None),
     "application/geo+json": (".geojson", None),
@@ -41,6 +43,8 @@ def validate(content: bytes, content_type: str) -> str:
     if magic and not content.startswith(magic):
         raise UploadError("El contenido no coincide con el tipo declarado")
     if ctype == "image/tiff" and content[:4] not in (b"II*\x00", b"MM\x00*"):
+        raise UploadError("El contenido no coincide con el tipo declarado")
+    if ctype in ("image/heic", "image/heif") and content[4:8] != b"ftyp":
         raise UploadError("El contenido no coincide con el tipo declarado")
     return ext
 

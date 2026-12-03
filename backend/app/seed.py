@@ -109,7 +109,7 @@ def _demo_png(label: str, shift: int) -> bytes:
 def seed_demo(db: Session, users: dict[str, User]) -> None:
     from .api.areas import create_area
     from .api.observations import add_observation
-    from .services import storage
+    from .services import ledger, storage
     from .services.alerts import evaluate_rules
     from .services.indicators import run_analysis
 
@@ -124,7 +124,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
 
     def obs(area, **kw):
         kw.setdefault("source_code", "manual")
-        return add_observation(db, area, analyst, ObservationIn(**kw), simulated=True)
+        return add_observation(db, area, analyst, ObservationIn(**kw), simulated=True, origin="demo")
 
     # 1. Ladera con desplazamiento acelerado (GNSS)
     a1 = create_area(db, analyst, AreaIn(
@@ -160,9 +160,11 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
                 method="Digitalización sobre imagen (simulada)", notes="Marea no registrada")
         content = _demo_png(f"{(today - timedelta(days=days)).date()}", int(off * 100000))
         rel, digest = storage.save(a2.org_id, a2.id, content, ".png")
-        db.add(Evidence(area_id=a2.id, observation_id=o.id, filename=f"litoral_simulado_{k + 1}.png",
-                        content_type="image/png", size_bytes=len(content), sha256=digest, storage_path=rel,
-                        created_by=analyst.id))
+        ev = Evidence(area_id=a2.id, observation_id=o.id, filename=f"litoral_simulado_{k + 1}.png",
+                      content_type="image/png", size_bytes=len(content), sha256=digest, storage_path=rel,
+                      created_by=analyst.id)
+        db.add(ev)
+        ledger.record_evidence(db, ev)
     rule(a2, "HID-DESPL-COSTA", "gt", 15, "preventiva", "Desplazamiento medio de costa > 15 m", "cambio_fisico",
          "Contrastar con datos de marea y repetir la digitalización con imagen de alta resolución")
 
@@ -218,6 +220,11 @@ def main() -> None:
         if args.demo and not db.scalars(select(Area).where(Area.is_simulated.is_(True))).first():
             seed_demo(db, users)
             print("Datos de demostración SIMULADOS cargados.")
+        from .services.ledger import backfill
+
+        n = backfill(db)
+        if n:
+            print(f"Registro encadenado: {n} área(s) anteriores registradas de forma retroactiva.")
         db.commit()
     print("Semilla aplicada.")
 

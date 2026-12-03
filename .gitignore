@@ -10,3 +10,4 @@ e2e-capturas/
 frontend/tsconfig.tsbuildinfo
 .env.*
 !.env.example
+public/verificador.html

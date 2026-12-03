@@ -1,0 +1,81 @@
+/** Cola local de capturas en IndexedDB. Sobrevive a cierres de la app y a la falta de señal. */
+import { api, ApiError, token } from "../api";
+
+export interface Capture {
+  client_uuid: string; area_id: string; area_name: string; captured_at: string; lat: string; lon: string;
+  accuracy: string; note: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
+  record_hash: string; device_info: string; status: "pendiente" | "enviada" | "error";
+  error?: string; server?: { received_at?: string; hash_coincide?: boolean; marcas?: string[]; duplicado?: boolean; observation_id?: string };
+}
+
+const DB = "terrascope-captura";
+let dbp: Promise<IDBDatabase> | null = null;
+
+function db(): Promise<IDBDatabase> {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore("captures", { keyPath: "client_uuid" });
+      r.result.createObjectStore("kv");
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+
+function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return db().then((d) => new Promise<T>((res, rej) => {
+    const t = d.transaction(store, mode);
+    const req = fn(t.objectStore(store));
+    t.oncomplete = () => res(req.result);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error ?? new Error("Transacción abortada (¿almacenamiento lleno?)"));
+  }));
+}
+
+export const queue = {
+  put: (c: Capture) => tx("captures", "readwrite", (s) => s.put(c)),
+  all: () => tx<Capture[]>("captures", "readonly", (s) => s.getAll()),
+  remove: (id: string) => tx("captures", "readwrite", (s) => s.delete(id)),
+  setKV: (k: string, v: unknown) => tx("kv", "readwrite", (s) => s.put(v, k)),
+  getKV: <T>(k: string) => tx<T>("kv", "readonly", (s) => s.get(k) as IDBRequest<T>),
+};
+
+export type SyncResult = { sent: number; failed: number; stopped?: string };
+
+let running = false;
+/** Envía las capturas pendientes, una a una. Se detiene sin perder nada si no hay red o sesión. */
+export async function syncPending(onProgress?: () => void): Promise<SyncResult> {
+  if (running) return { sent: 0, failed: 0, stopped: "Ya hay una sincronización en curso" };
+  running = true;
+  let sent = 0, failed = 0;
+  try {
+    if (!navigator.onLine) return { sent, failed, stopped: "Sin conexión" };
+    if (!token.get()) return { sent, failed, stopped: "Inicie sesión para enviar" };
+    const pending = (await queue.all()).filter((c) => c.status !== "enviada").sort((a, b) => a.captured_at.localeCompare(b.captured_at));
+    for (const c of pending) {
+      const f = new FormData();
+      f.append("file", new File([c.photo], c.photo_name, { type: c.photo_type }));
+      for (const k of ["client_uuid", "captured_at", "lat", "lon", "accuracy", "note", "device_info"] as const) f.append(k, c[k]);
+      f.append("device_sha256", c.photo_sha256);
+      f.append("device_record_hash", c.record_hash);
+      try {
+        const r = await api.post<{ duplicado: boolean; hash_coincide?: boolean; marcas?: string[]; observation: { id: string; received_at: string; evidence: { hash_match: boolean | null }[]; integrity_flags: string[] } }>(`/areas/${c.area_id}/field-captures`, f);
+        c.status = "enviada";
+        c.error = undefined;
+        c.server = { received_at: r.observation.received_at, hash_coincide: r.hash_coincide ?? r.observation.evidence[0]?.hash_match ?? undefined,
+          marcas: r.marcas ?? r.observation.integrity_flags, duplicado: r.duplicado, observation_id: r.observation.id };
+        await queue.put(c);
+        sent++;
+      } catch (e) {
+        const err = e as ApiError;
+        if (err.status === 0) return { sent, failed, stopped: "Se perdió la conexión; se reintentará" };
+        if (err.status === 401) return { sent, failed, stopped: "La sesión expiró: inicie sesión para enviar (las capturas siguen guardadas)" };
+        c.status = "error"; c.error = err.message; await queue.put(c); failed++;
+      }
+      onProgress?.();
+    }
+    return { sent, failed };
+  } finally { running = false; }
+}

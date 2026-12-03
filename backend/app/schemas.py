@@ -15,7 +15,7 @@ def _naive_utc(v: datetime) -> datetime:
 UTCDateTime = Annotated[datetime, AfterValidator(_naive_utc)]
 
 Domain = Literal["infraestructura", "geodinamica", "hidrologia", "riesgos", "agricultura", "urbano", "otro"]
-ObsKind = Literal["medicion", "imagen", "inspeccion", "geometria", "sensor"]
+ObsKind = Literal["medicion", "imagen", "inspeccion", "geometria", "sensor", "captura_campo"]
 Quality = Literal["buena", "aceptable", "baja", "no_valida"]
 Nature = Literal["observacion_original", "medicion_calculada", "estimacion", "prediccion", "validado"]
 Level = Literal["informativa", "preventiva", "alta", "critica"]
@@ -153,6 +153,8 @@ class EvidenceOut(ORM):
     content_type: str
     size_bytes: int
     sha256: str
+    device_sha256: str | None = None
+    hash_match: bool | None = None
 
 
 class ObservationOut(ORM):
@@ -177,6 +179,10 @@ class ObservationOut(ORM):
     supersedes_id: str | None
     superseded: bool
     is_simulated: bool
+    origin: str = "web"
+    received_at: UTCDateTime | None = None
+    gps_accuracy_m: float | None = None
+    integrity_flags: list[str] = []
     source_code: str | None = None
     evidence: list[EvidenceOut] = []
     valid: bool | None = None

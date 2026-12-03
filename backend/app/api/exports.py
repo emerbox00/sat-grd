@@ -14,7 +14,8 @@ from ..models import ActionPlan, Alert, Area, Observation, User
 from ..security import current_user
 from ..services.audit import audit
 from ..services.indicators import catalog_index, latest_results
-from ..services.report import build_pdf
+from ..services import expediente as exp
+from ..services.report import build_expediente_pdf, build_pdf
 from .common import get_area
 
 router = APIRouter(tags=["informes y exportación"])
@@ -112,3 +113,34 @@ def all_areas(user: User = Depends(current_user), db: Session = Depends(get_db))
         for a in areas]}
     return Response(json.dumps(fc, ensure_ascii=False), media_type="application/geo+json",
                     headers={"Content-Disposition": 'attachment; filename="areas.geojson"'})
+
+
+@router.get("/areas/{area_id}/expediente.json")
+def expediente_json(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    area = get_area(db, user, area_id)
+    doc = exp.build(db, area, user.role)
+    audit(db, user, "exportacion", area.id, "expediente_json", area_id=area.id, cabeza=doc["cadena"]["cabeza"])
+    db.commit()
+    return Response(json.dumps(doc, ensure_ascii=False, indent=2), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{area.code}_expediente.json"'})
+
+
+@router.get("/areas/{area_id}/expediente.pdf")
+def expediente_pdf(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    area = get_area(db, user, area_id)
+    pdf = build_expediente_pdf(exp.build(db, area, user.role))
+    audit(db, user, "exportacion", area.id, "expediente_pdf", area_id=area.id)
+    db.commit()
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{area.code}_expediente.pdf"'})
+
+
+@router.get("/areas/{area_id}/expediente.zip")
+def expediente_zip(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    area = get_area(db, user, area_id)
+    pdf = build_expediente_pdf(exp.build(db, area, user.role))
+    data = exp.build_zip(db, area, user.role, pdf)
+    audit(db, user, "exportacion", area.id, "expediente_zip", area_id=area.id)
+    db.commit()
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{area.code}_expediente.zip"'})

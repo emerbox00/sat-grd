@@ -28,6 +28,15 @@ def health(db: Session = Depends(get_db)):
     return {"status": "ok", "database": db.get_bind().dialect.name}
 
 
+@router.get("/public/signing-key")
+def signing_key():
+    """Clave pública de firma de los expedientes (sin autenticación)."""
+    from ..services import signing
+
+    return {"algoritmo": "Ed25519", "clave_publica": signing.public_key_b64(), "huella": signing.fingerprint(),
+            "instancia": settings.instance_name, "url": settings.public_url}
+
+
 @router.get("/sources", response_model=list[SourceOut])
 def sources(_: User = Depends(current_user), db: Session = Depends(get_db)):
     return db.scalars(select(DataSource).order_by(DataSource.name)).all()

@@ -37,7 +37,7 @@ def utcnow() -> datetime:
 
 ROLES = ("admin", "analista", "observador")
 DOMAINS = ("infraestructura", "geodinamica", "hidrologia", "riesgos", "agricultura", "urbano", "otro")
-OBS_KINDS = ("medicion", "imagen", "inspeccion", "geometria", "sensor")
+OBS_KINDS = ("medicion", "imagen", "inspeccion", "geometria", "sensor", "captura_campo")
 QUALITY = ("buena", "aceptable", "baja", "no_valida")
 NATURE = ("observacion_original", "medicion_calculada", "estimacion", "prediccion", "validado")
 ALERT_LEVELS = ("informativa", "preventiva", "alta", "critica")
@@ -144,6 +144,13 @@ class Observation(Base):
     supersedes_id: Mapped[str | None] = mapped_column(ForeignKey("observations.id", ondelete="SET NULL"), nullable=True)
     superseded: Mapped[bool] = mapped_column(Boolean, default=False)
     is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    origin: Mapped[str] = mapped_column(String(30), default="web")  # web | csv | captura_campo | demo
+    received_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    client_uuid: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    gps_accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    device_info: Mapped[str] = mapped_column(String(300), default="")
+    device_record_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    integrity_flags: Mapped[list] = mapped_column(JSON, default=list)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
@@ -164,9 +171,33 @@ class Evidence(Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     sha256: Mapped[str] = mapped_column(String(64))
     storage_path: Mapped[str] = mapped_column(String(500))
+    device_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    hash_match: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     observation: Mapped[Observation | None] = relationship(back_populates="evidence")
+
+
+class LedgerEntry(Base):
+    """Registro encadenado por área: cada entrada incluye el hash de la anterior.
+
+    `payload` es el texto JSON canónico exacto que se resume; no se vuelve a
+    serializar al verificar, para que Python y JavaScript calculen lo mismo.
+    """
+
+    __tablename__ = "ledger_entries"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    entry_type: Mapped[str] = mapped_column(String(30))
+    observation_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    evidence_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    payload: Mapped[str] = mapped_column(Text)
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    entry_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    __table_args__ = (UniqueConstraint("area_id", "seq", name="uq_ledger_area_seq"),)
 
 
 class AnalysisRun(Base):

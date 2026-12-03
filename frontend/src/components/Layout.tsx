@@ -14,6 +14,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: "/areas?domain=riesgos", label: "Territorio y riesgos", icon: "⛰" },
   { to: "/areas?domain=agricultura", label: "Agricultura y ganadería", icon: "❦" },
   { to: "/areas?domain=urbano", label: "Ciudades", icon: "▦" },
+  { to: "/captura", label: "Captura en campo", icon: "◉" },
   { to: "/alertas", label: "Alertas", icon: "⚠" },
   { to: "/planes", label: "Planes de acción", icon: "☑" },
   { to: "/informes", label: "Informes", icon: "⎙" },
@@ -91,7 +92,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       {summary && <div className="side-sum">
         {Object.entries(summary.alertas_activas).reverse().map(([k, v]) => <div key={k}><span>{LEVEL[k]}</span><b>{v}</b></div>)}
       </div>}
-      <div className="side-foot">Fase 1 · v0.1.0</div>
+      <a href="/verificador.html" target="_blank" rel="noopener"><span aria-hidden>✓</span>Verificador público</a>
+      <div className="side-foot">Fase 1b · v0.2.0</div>
     </nav>
     <main className="content">{children}</main>
   </div>;

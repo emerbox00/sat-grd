@@ -7,7 +7,7 @@ import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
 import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, PlanStatusBadge, ResultBadge, SimBadge, Tabs, useNotice } from "../components/ui";
 import { useAuth, useRefresh, useTime } from "../context";
 import { useAsync } from "../hooks";
-import { ALERT_TYPE, CATEGORY, DOMAIN, LEVEL, NATURE, OBS_KIND, OPERATOR, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
+import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERATOR, ORIGIN, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
 import type { Alert, Area, Geometry, Indicator, IndicatorResult, Observation, Plan, Rule, VariableSeries } from "../types";
 
 const VARIABLES: [string, string, string][] = [
@@ -232,16 +232,19 @@ function Observations({ a, onChange }: { a: Area; onChange: () => void }) {
     </Card>}
     {obs.error ? <ErrorBox error={obs.error} onRetry={obs.reload} /> : obs.loading ? <Loading /> : list.length === 0 ? <Empty>Sin observaciones {obs.data?.length ? "en la ventana temporal seleccionada" : "registradas"}. Registre al menos dos con fechas distintas para comparar.</Empty> :
       <ol className="timeline">{list.slice().reverse().map((o) => <li key={o.id} className={`${o.superseded ? "superseded" : ""} ${o.valid ? "" : "invalid"}`}>
-        <div className="t-date">{fmtDate(o.acquisition_date, true)}<small>procesada {fmtDate(o.processing_date)}</small></div>
+        <div className="t-date">{fmtDate(o.acquisition_date, true)}<small>captura{o.origin === "captura_campo" ? " declarada por el teléfono" : ""}</small><small>recibida {fmtDate(o.received_at, true)}</small></div>
         <div className="t-body">
           <div className="row gap wrap"><b>{OBS_KIND[o.kind]}</b> · <code>{o.variable}</code>{o.value !== null && <> = <b>{fmtNum(o.value, 6)}</b> {o.unit}{o.uncertainty !== null && ` ± ${fmtNum(o.uncertainty)}`}</>}
             {o.geometry && <span className="badge">{o.geometry.type}</span>}<SimBadge show={o.is_simulated} />
             {a.baseline[o.variable] === o.id && <span className="badge badge-base">Línea base</span>}
             {o.superseded && <span className="badge">Reemplazada (v{o.version})</span>}
             {!o.valid && <span className="badge badge-rs-datos_insuficientes" title={o.invalid_reason ?? ""}>Excluida: {o.invalid_reason}</span>}</div>
-          <div className="small muted">Calidad {QUALITY[o.quality]} · {NATURE[o.nature]} · fuente {o.source_code}{o.cloud_cover_pct != null && ` · nubes ${o.cloud_cover_pct}%`}{o.spatial_resolution_m != null && ` · res. ${o.spatial_resolution_m} m`}{o.method && ` · ${o.method}`} · v{o.version}</div>
+          {o.integrity_flags?.length > 0 && <div className="small"><span className="badge badge-int-bad">✘ Integridad</span> {o.integrity_flags.map((f) => INTEGRITY[f] ?? f).join("; ")}</div>}
+          <div className="small muted">Origen {ORIGIN[o.origin] ?? o.origin}{o.gps_accuracy_m != null && ` · GPS ±${Math.round(o.gps_accuracy_m)} m`} · Calidad {QUALITY[o.quality]} · {NATURE[o.nature]} · fuente {o.source_code}{o.cloud_cover_pct != null && ` · nubes ${o.cloud_cover_pct}%`}{o.spatial_resolution_m != null && ` · res. ${o.spatial_resolution_m} m`}{o.method && ` · ${o.method}`} · v{o.version}</div>
           {o.notes && <div className="small">{o.notes}</div>}
-          {o.evidence.length > 0 && <div className="small">Evidencia: {o.evidence.map((e) => <EvidenceLink key={e.id} id={e.id} name={e.filename} />)}</div>}
+          {o.evidence.length > 0 && <div className="small">Evidencia: {o.evidence.map((e) => <span key={e.id}><EvidenceLink id={e.id} name={e.filename} /><code title={e.sha256}>{e.sha256.slice(0, 12)}…</code>{" "}
+            {e.hash_match === true && <span className="badge badge-int-ok" title="El servidor recalculó el hash y coincide con el del teléfono">✔ hash del teléfono</span>}
+            {e.hash_match === false && <span className="badge badge-int-bad">✘ hash distinto al del teléfono</span>} </span>)}</div>}
           {canWrite && !o.superseded && <div className="row gap">
             <button className="btn xs" onClick={() => startCorrect(o)}>Corregir</button>
             {a.baseline[o.variable] !== o.id && o.valid && <button className="btn xs" onClick={() => setBaseline(o)}>Fijar como línea base</button>}
@@ -270,7 +273,14 @@ function Compare({ a }: { a: Area }) {
   const [op, setOp] = useState(0.8);
   const [imgs, setImgs] = useState<ImageOverlay[]>([]);
   const list = obs.data ?? [];
-  useEffect(() => { if (list.length >= 2 && !ia) { setIa(list[0].id); setIb(list[list.length - 1].id); } }, [list.length]);
+  useEffect(() => {
+    if (list.length < 2 || ia) return;
+    // Por defecto se comparan la primera y la última observación de una misma variable.
+    const byVar = new Map<string, Observation[]>();
+    for (const o of list) byVar.set(o.variable, [...(byVar.get(o.variable) ?? []), o]);
+    const pair = [...byVar.values()].find((v) => v.length >= 2) ?? list;
+    setIa(pair[0].id); setIb(pair[pair.length - 1].id);
+  }, [list.length]);
   useEffect(() => {
     if (!ia || !ib || ia === ib) { setRes(null); return; }
     setErr(null);
@@ -468,6 +478,14 @@ export function Exports({ a }: { a: Area }) {
       <button className="btn" onClick={() => dl(`/areas/${a.id}/export/alerts.csv`, `${a.code}_alertas.csv`)}>Alertas (CSV)</button>
       <button className="btn" onClick={() => dl(`/areas/${a.id}/export/geojson`, `${a.code}.geojson`)}>Geometrías (GeoJSON)</button>
     </div>
+    <h4>Expediente verificable</h4>
+    <div className="row gap wrap">
+      <button className="btn primary" onClick={() => dl(`/areas/${a.id}/expediente.zip`, `${a.code}_expediente.zip`)}>Expediente completo (ZIP con evidencias)</button>
+      <button className="btn" onClick={() => dl(`/areas/${a.id}/expediente.json`, `${a.code}_expediente.json`)}>Expediente (JSON firmado)</button>
+      <button className="btn" onClick={() => dl(`/areas/${a.id}/expediente.pdf`, `${a.code}_expediente.pdf`)}>Expediente (PDF)</button>
+      <a className="btn" href="/verificador.html" target="_blank" rel="noopener">Abrir el verificador público</a>
+    </div>
+    <p className="small muted">El expediente incluye cada observación con su hash, origen, fecha de captura, fecha de recepción e historial de versiones, en una cadena de registros firmada. Cualquiera puede comprobarlo en el verificador público, sin cuenta.</p>
     <p className="small muted">El PDF incluye identificación, periodo, fuentes, indicadores, cambios, gráficos, alertas, limitaciones, recomendaciones y planes. Toda cifra del CSV de indicadores lleva los identificadores de sus observaciones de origen y la versión del método.</p>
   </Card>;
 }

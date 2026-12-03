@@ -12,6 +12,7 @@ from ..db import get_db, is_postgres
 from ..models import Alert, Area, AuditLog, Observation, User
 from ..schemas import AreaIn, AreaOut, AreaUpdate
 from ..security import admin_only, current_user, writer
+from ..services import ledger
 from ..services.audit import audit
 from ..services.indicators import catalog_index, default_indicators_for, run_analysis
 from .common import area_out, get_area
@@ -49,6 +50,7 @@ def create_area(db: Session, user: User, body: AreaIn, simulated: bool = False) 
         setattr(area, k, v)
     db.add(area)
     db.flush()
+    ledger.record_area(db, area)
     audit(db, user, "area", area.id, "creada", area_id=area.id, nombre=area.name)
     run_analysis(db, area, "creacion_area", user.id)
     return area
@@ -147,6 +149,8 @@ def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db:
     for k, v in data.items():
         changes[k] = {"antes": str(getattr(area, k)), "despues": str(v)}
         setattr(area, k, v)
+    if {"geometria_anterior", "name", "domain"} & changes.keys():
+        ledger.record_area(db, area, "area_editada")
     audit(db, user, "area", area.id, "editada", area_id=area.id, cambios=changes)
     run_analysis(db, area, "edicion_area", user.id)
     db.commit()

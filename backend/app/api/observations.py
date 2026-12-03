@@ -14,7 +14,7 @@ from ..db import get_db
 from ..models import Area, DataSource, Evidence, Observation, User, utcnow
 from ..schemas import ObservationIn, ObservationOut
 from ..security import current_user, writer
-from ..services import storage
+from ..services import ledger, storage
 from ..services.alerts import evaluate_rules
 from ..services.audit import audit
 from ..services.indicators import run_analysis
@@ -30,7 +30,7 @@ def _source(db: Session, code: str) -> DataSource:
     return src
 
 
-def _validate_obs(body: ObservationIn) -> None:
+def _validate_obs(body: ObservationIn, allow_future: bool = False) -> None:
     if body.geometry is not None:
         try:
             geo.parse_geometry(body.geometry)
@@ -40,7 +40,7 @@ def _validate_obs(body: ObservationIn) -> None:
         raise HTTPException(422, "Una medición, inspección o lectura de sensor necesita un valor o una geometría")
     if body.kind == "geometria" and body.geometry is None:
         raise HTTPException(422, "Una observación de tipo geometría necesita 'geometry'")
-    if body.acquisition_date > utcnow():
+    if not allow_future and body.acquisition_date > utcnow():
         raise HTTPException(422, "La fecha de adquisición no puede ser futura")
 
 
@@ -52,13 +52,15 @@ def _reanalyse(db: Session, area: Area, user: User, trigger: str) -> dict:
 
 
 def add_observation(db: Session, area: Area, user: User, body: ObservationIn, simulated: bool = False,
-                    supersedes: Observation | None = None) -> Observation:
-    _validate_obs(body)
+                    supersedes: Observation | None = None, origin: str = "web", allow_future: bool = False,
+                    **extra) -> Observation:
+    _validate_obs(body, allow_future)
     src = _source(db, body.source_code)
     data = body.model_dump(exclude={"source_code"})
     if data["geometry"] and data["geometry"].get("type") == "Feature":
         data["geometry"] = data["geometry"]["geometry"]
-    obs = Observation(area_id=area.id, source_id=src.id, created_by=user.id, is_simulated=simulated, **data)
+    obs = Observation(area_id=area.id, source_id=src.id, created_by=user.id, is_simulated=simulated, origin=origin,
+                      **data, **extra)
     if supersedes is not None:
         obs.version = supersedes.version + 1
         obs.supersedes_id = supersedes.id
@@ -67,6 +69,7 @@ def add_observation(db: Session, area: Area, user: User, body: ObservationIn, si
     db.flush()
     if src.last_acquisition_date is None or obs.acquisition_date > src.last_acquisition_date:
         src.last_acquisition_date = obs.acquisition_date
+    ledger.record_observation(db, obs)
     audit(db, user, "observacion", obs.id, "corregida" if supersedes else "registrada", area_id=area.id,
           variable=obs.variable, valor=obs.value, fecha_adquisicion=obs.acquisition_date,
           reemplaza=supersedes.id if supersedes else None)
@@ -104,7 +107,7 @@ def correct_obs(obs_id: str, body: ObservationIn, user: User = Depends(writer), 
     area = get_area(db, user, old.area_id)
     if old.superseded:
         raise HTTPException(409, "Esta versión ya fue reemplazada; corrija la versión vigente")
-    obs = add_observation(db, area, user, body, supersedes=old)
+    obs = add_observation(db, area, user, body, supersedes=old, origin=old.origin)
     bl = dict(area.baseline or {})
     if bl.get(old.variable) == old.id:
         bl[old.variable] = obs.id
@@ -133,6 +136,7 @@ async def upload_evidence(obs_id: str, file: UploadFile = File(...), user: User 
                   created_by=user.id)
     db.add(ev)
     db.flush()
+    ledger.record_evidence(db, ev)
     audit(db, user, "evidencia", ev.id, "cargada", area_id=area.id, archivo=ev.filename, sha256=digest)
     db.commit()
     return {"id": ev.id, "filename": ev.filename, "sha256": digest, "size_bytes": ev.size_bytes}
@@ -183,7 +187,7 @@ async def import_csv(area_id: str, file: UploadFile = File(...), user: User = De
                 nature=row.get("naturaleza") or "observacion_original", method=row.get("metodo") or "importación CSV",
                 notes=row.get("notas") or "", source_code=row.get("fuente") or "manual",
             )
-            created.append(add_observation(db, area, user, body))
+            created.append(add_observation(db, area, user, body, origin="csv"))
         except (ValueError, HTTPException) as exc:
             errors.append({"fila": i, "error": getattr(exc, "detail", None) or str(exc)})
     if errors:

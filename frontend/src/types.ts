@@ -13,7 +13,7 @@ export interface Area {
   stats?: { observaciones: number; primera_adquisicion: string | null; ultima_adquisicion: string | null; alertas_activas: number } | null;
 }
 
-export interface Evidence { id: string; filename: string; content_type: string; size_bytes: number; sha256: string }
+export interface Evidence { id: string; filename: string; content_type: string; size_bytes: number; sha256: string; device_sha256: string | null; hash_match: boolean | null }
 
 export interface Observation {
   id: string; area_id: string; kind: string; variable: string; value: number | null; unit: string;
@@ -22,6 +22,7 @@ export interface Observation {
   spatial_resolution_m: number | null; nature: string; method: string; notes: string; version: number;
   supersedes_id: string | null; superseded: boolean; is_simulated: boolean; source_code: string | null;
   evidence: Evidence[]; valid: boolean; invalid_reason: string | null;
+  origin: string; received_at: string | null; gps_accuracy_m: number | null; integrity_flags: string[];
 }
 
 export interface Indicator {

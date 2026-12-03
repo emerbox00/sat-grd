@@ -38,6 +38,11 @@ class Settings:
     external_timeout_s: float = field(default_factory=lambda: float(os.getenv("EXTERNAL_TIMEOUT_S", "8")))
     max_cloud_cover_pct: float = field(default_factory=lambda: float(os.getenv("MAX_CLOUD_COVER_PCT", "60")))
     login_rate_per_min: int = field(default_factory=lambda: int(os.getenv("LOGIN_RATE_PER_MIN", "10")))
+    instance_name: str = field(default_factory=lambda: os.getenv("INSTANCE_NAME", "TERRASCOPE (instancia de desarrollo)"))
+    public_url: str = field(default_factory=lambda: os.getenv("PUBLIC_URL", "http://localhost:8080"))
+    verifier_url: str = field(default_factory=lambda: os.getenv("VERIFIER_URL", "/verificador.html"))
+    signing_key_b64: str | None = field(default_factory=lambda: os.getenv("SIGNING_KEY_B64") or None)
+    clock_skew_tolerance_s: int = field(default_factory=lambda: int(os.getenv("CLOCK_SKEW_TOLERANCE_S", "300")))
     environment: str = field(default_factory=lambda: os.getenv("ENVIRONMENT", "development"))
 
     def __post_init__(self) -> None:

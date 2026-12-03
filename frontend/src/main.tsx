@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import { AuthProvider, RefreshProvider, TimeProvider, useAuth } from "./context";
@@ -9,6 +9,7 @@ import Alerts from "./pages/Alerts";
 import AreaDetail from "./pages/AreaDetail";
 import AreaNew from "./pages/AreaNew";
 import Areas from "./pages/Areas";
+import CapturePage from "./pages/Capture";
 import Catalog from "./pages/Catalog";
 import Dashboard from "./pages/Dashboard";
 import GlobalMap from "./pages/GlobalMap";
@@ -18,10 +19,15 @@ import Plans from "./pages/Plans";
 import Reports from "./pages/Reports";
 import Sources from "./pages/Sources";
 import "./styles.css";
+import { registerSW } from "virtual:pwa-register";
+
+registerSW({ immediate: true });
 
 function Gate() {
   const { user, ready } = useAuth();
+  const { pathname } = useLocation();
   if (!ready) return <Loading label="Iniciando TERRASCOPE…" />;
+  if (pathname.startsWith("/captura") && user) return <CapturePage />;
   if (!user) return <Login />;
   return <Layout>
     <Routes>

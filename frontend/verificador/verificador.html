@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verificador de expedientes · TERRASCOPE</title>
+  <meta name="description" content="Compruebe en su navegador que un expediente de TERRASCOPE y sus fotografías no fueron alterados." />
+</head>
+<body>
+  <header>
+    <p class="brand">◐ TERRASCOPE</p>
+    <h1>Verificador público de expedientes</h1>
+    <p class="lead">Cualquier persona puede comprobar aquí, sin cuenta y sin conexión con TERRASCOPE, que un expediente y sus fotografías son los mismos que se registraron. Los archivos se revisan en este navegador y no se envían a ningún servidor.</p>
+  </header>
+  <main>
+    <section class="card">
+      <h2>1. Cargue el expediente y las evidencias</h2>
+      <label id="drop" class="drop">
+        <input id="file" type="file" multiple accept=".zip,.json,image/*,application/pdf" />
+        <span>Arrastre aquí el ZIP del expediente, o <u>elija archivos</u>: <code>expediente.json</code> más las fotos que quiera comprobar.</span>
+      </label>
+      <div id="pending" aria-live="polite"></div>
+      <label class="fp">Huella de la clave publicada por la organización (opcional)
+        <input id="huella" placeholder="p. ej. 1A2B 3C4D 5E6F 7A8B 9C0D 1E2F 3A4B 5C6D" autocomplete="off" />
+      </label>
+      <div class="row">
+        <button id="run" class="primary" disabled>2. Verificar</button>
+        <button id="reset">Empezar de nuevo</button>
+        <button id="example" class="link">Probar con un expediente de ejemplo</button>
+      </div>
+    </section>
+    <div id="result"></div>
+    <section class="card how">
+      <h2>Cómo funciona</h2>
+      <p>Cada registro del expediente lleva un resumen SHA-256 que incluye el resumen del registro anterior, como los eslabones de una cadena. Si alguien cambia, borra o reordena un registro, la cadena se rompe. El servidor que emitió el expediente lo firma con una clave Ed25519. Para cada fotografía que usted cargue, este verificador calcula su SHA-256 y lo busca entre las evidencias registradas.</p>
+      <p>Código abierto: la lógica de esta página está en <code>frontend/src/verify/core.ts</code> del repositorio de TERRASCOPE y puede revisarse o reimplementarse con el formato documentado en <code>docs/FORMATO_EXPEDIENTE.md</code>.</p>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
