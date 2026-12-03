@@ -1,62 +1,68 @@
 # TERRASCOPE
 
-Plataforma web para monitorear cambios físicos en infraestructuras, laderas, costas, parcelas agrícolas y zonas urbanas. Esta entrega corresponde a la **Fase 1 (prototipo funcional)**: permite delimitar un área en cualquier parte del planeta, registrar observaciones fechadas, calcular indicadores con su método e incertidumbre, generar alertas por reglas, convertirlas en planes de acción y exportar informes.
+[English version](README.en.md)
 
-El sistema separa cuatro niveles: observación (lo que se registró), medición (lo que se calculó y cómo), interpretación (comparación con línea base y umbrales) y acción (planes, con distinción entre recomendación automática y decisión aprobada por un profesional).
+TERRASCOPE es una herramienta de código abierto para que las comunidades del Caribe colombiano vigilen por su cuenta su territorio y la infraestructura pública que las afecta: erosión costera, ciénagas, vías y canales sin mantenimiento. La comunidad registra fotos y mediciones, las conserva en un historial que no se puede reescribir en silencio y puede presentarlas ante una autoridad en un expediente que esa autoridad comprueba por sí misma, sin depender de quien lo produjo.
 
-## Puesta en marcha con Docker
+## Qué hace hoy
+
+- **Captura en campo desde el celular, sin señal.** Foto, posición GPS, fecha, hora y una nota corta, asociadas a un área. El teléfono calcula el SHA-256 de la foto en el momento de la captura. Todo queda guardado en el teléfono y se envía cuando vuelve la conexión. Es una aplicación web instalable (PWA), sin tiendas de aplicaciones.
+- **Historial verificable.** Cada área tiene una cadena de registros: cada uno incluye el hash del anterior. Las correcciones crean una versión nueva y la original se conserva. En PostgreSQL la base de datos rechaza cambios y borrados en esa cadena.
+- **Expediente por área.** Un ZIP con `expediente.json` firmado (Ed25519), las fotos y un PDF legible. Incluye cada observación con su hash, origen, fecha de captura, fecha de recepción e historial de versiones. El formato está documentado en [docs/FORMATO_EXPEDIENTE.md](docs/FORMATO_EXPEDIENTE.md).
+- **Verificador público.** Una página sin inicio de sesión donde cualquiera carga el expediente y las fotos. El verificador comprueba hashes, cadena y firma dentro del navegador, sin enviar nada a ningún servidor, y explica en lenguaje sencillo qué quedó verificado y qué no.
+- **Plataforma de monitoreo (Fase 1).** Mapa, áreas, indicadores con incertidumbre, comparación de fechas, alertas por reglas, planes de acción e informes.
+
+## Lo que el sistema no prueba
+
+Una foto cuyo hash coincide demuestra que el archivo no se alteró después de que se calculó ese hash. No demuestra que la ubicación GPS ni la hora del teléfono sean verdaderas, ni que la foto muestre lo que dice la nota. Quien controla el servidor podría, en teoría, rehacer toda la cadena antes de firmar. Para cubrir eso hace falta un sellado de tiempo de un tercero independiente, que todavía no está implementado. El verificador y el expediente dicen todo esto de forma explícita.
+
+## Qué está simulado
+
+Con `DEMO_SEED=true` la instalación crea tres usuarios de prueba y cuatro áreas cuyos nombres empiezan por **[SIMULADO]**. Sus mediciones, fotos y alertas son inventadas: la interfaz, los CSV, los PDF y los expedientes las marcan como simuladas. El expediente de ejemplo del verificador también es simulado y está firmado con una clave de demostración. Ningún dato simulado describe un lugar o un hecho real.
+
+Tampoco descarga ni procesa todavía imágenes satelitales: el catálogo de Copernicus se consulta en vivo, pero valores como el NDVI se cargan a mano o por CSV.
+
+## Instalación con Docker
 
 ```bash
-cp .env.example .env          # complete SECRET_KEY, POSTGRES_PASSWORD y DEMO_PASSWORD
+cp .env.example .env    # complete SECRET_KEY, POSTGRES_PASSWORD, DEMO_PASSWORD y SIGNING_KEY_B64
 docker compose up --build
 ```
 
-- Aplicación: http://localhost:8080
-- API y documentación interactiva (Swagger): http://localhost:8000/docs
+Aplicación en http://localhost:8080, verificador en http://localhost:8080/verificador.html y API en http://localhost:8000/docs.
 
-Con `DEMO_SEED=true` se crean tres usuarios (`admin@`, `analista@` y `observador@terrascope.local`, con la contraseña de `DEMO_PASSWORD`) y cuatro áreas **simuladas**, marcadas como tales en toda la interfaz y en los informes.
+La captura en campo necesita HTTPS para usar el GPS y la cámara en un celular. En `localhost` funciona para pruebas. Para un servidor público siga [deploy/DESPLIEGUE.md](deploy/DESPLIEGUE.md), que instala la aplicación con certificado automático.
 
-> La configuración de Docker no se pudo ejecutar en el entorno donde se desarrolló (no había demonio Docker). Los mismos pasos sí se ejecutaron fuera de contenedores, con PostgreSQL 16 + PostGIS 3. Ver `docs/ESTADO_FASE1.md`.
+## Instalación sin Docker
 
-## Puesta en marcha sin Docker
-
-Requisitos: Python 3.12 o superior, Node 20 o superior y, opcionalmente, PostgreSQL con PostGIS (sin él se usa SQLite).
+Requisitos: Python 3.12 o superior y Node 20 o superior. PostgreSQL con PostGIS es opcional; sin él se usa SQLite.
 
 ```bash
-# Backend
 cd backend
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
-export DATABASE_URL=sqlite:///./terrascope.db      # o postgresql+psycopg://usuario:clave@localhost/terrascope
 export SECRET_KEY=$(python -c "import secrets;print(secrets.token_urlsafe(48))")
 alembic upgrade head
-python -m app.seed --demo                          # sin --demo: solo fuentes y usuarios
-uvicorn app.main:app --reload --port 8000
+python -m app.seed --demo
+uvicorn app.main:app --port 8000
 
-# Frontend (otra terminal)
-cd frontend
-npm ci
-npm run dev                                        # http://localhost:5173 (proxy /api → :8000)
+cd ../frontend && npm ci && npm run dev    # http://localhost:5173
 ```
 
 ## Pruebas
 
 ```bash
-cd backend && pytest -q                                           # 28 pruebas, SQLite
-TEST_DATABASE_URL=postgresql+psycopg://...  pytest -q             # las mismas 28 contra PostGIS
-cd frontend && npm test && npm run build                          # unitarias + verificación de tipos
-python e2e/flujo_completo.py --url http://localhost:4173          # navegador real (Playwright + Chrome)
+cd backend && pytest -q                                   # 36 pruebas (una se omite en SQLite)
+TEST_DATABASE_URL=postgresql+psycopg://... pytest -q       # las mismas contra PostGIS
+cd frontend && npm test && npm run build                  # unitarias, verificación cruzada Python/JS, tipos
+python e2e/flujo_completo.py                              # flujo de monitoreo completo en Chrome
+python e2e/captura_y_verificador.py                       # captura sin conexión en móvil emulado y verificador
 ```
 
-La prueba E2E recorre los 16 criterios de aceptación en un navegador: inicia sesión, dibuja un polígono con el ratón, crea el área, configura un umbral, registra dos observaciones, verifica la alerta, la confirma, crea y cambia de estado un plan, consulta el historial, descarga PDF y CSV y recarga la página.
+## Licencia
 
-## Estructura
+El código se publica bajo la [GNU Affero General Public License 3.0](LICENSE): cualquiera puede usarlo, estudiarlo y modificarlo, y quien ofrezca una versión modificada como servicio en línea debe publicar sus cambios. La documentación y el formato del expediente se publican bajo [CC BY 4.0](docs/LICENSE-CC-BY-4.0.txt), para que otros puedan escribir verificadores compatibles.
 
-```
-backend/   FastAPI, SQLAlchemy, Alembic, motor de indicadores y alertas, informes PDF
-frontend/  React + TypeScript + MapLibre GL + Recharts
-e2e/       prueba de extremo a extremo en navegador
-docs/      arquitectura, API, estado de la fase y OpenAPI
-```
+## Estado
 
-Documentación detallada: `docs/ARQUITECTURA.md`, `docs/API.md` y `docs/ESTADO_FASE1.md`.
+El detalle de lo implementado, lo verificado y lo pendiente está en [docs/ESTADO_FASE1B.md](docs/ESTADO_FASE1B.md).

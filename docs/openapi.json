@@ -843,6 +843,61 @@
     }
    }
   },
+  "/api/areas/{area_id}/field-captures": {
+   "post": {
+    "tags": [
+     "captura en campo"
+    ],
+    "summary": "Receive Capture",
+    "operationId": "receive_capture_api_areas__area_id__field_captures_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_receive_capture_api_areas__area_id__field_captures_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/catalog/indicators": {
    "get": {
     "tags": [
@@ -2380,6 +2435,141 @@
     ]
    }
   },
+  "/api/areas/{area_id}/expediente.json": {
+   "get": {
+    "tags": [
+     "informes y exportación"
+    ],
+    "summary": "Expediente Json",
+    "operationId": "expediente_json_api_areas__area_id__expediente_json_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/expediente.pdf": {
+   "get": {
+    "tags": [
+     "informes y exportación"
+    ],
+    "summary": "Expediente Pdf",
+    "operationId": "expediente_pdf_api_areas__area_id__expediente_pdf_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/expediente.zip": {
+   "get": {
+    "tags": [
+     "informes y exportación"
+    ],
+    "summary": "Expediente Zip",
+    "operationId": "expediente_zip_api_areas__area_id__expediente_zip_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/health": {
    "get": {
     "tags": [
@@ -2387,6 +2577,26 @@
     ],
     "summary": "Health",
     "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/signing-key": {
+   "get": {
+    "tags": [
+     "general"
+    ],
+    "summary": "Signing Key",
+    "description": "Clave pública de firma de los expedientes (sin autenticación).",
+    "operationId": "signing_key_api_public_signing_key_get",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -3473,6 +3683,65 @@
     ],
     "title": "Body_import_csv_api_areas__area_id__observations_import_csv_post"
    },
+   "Body_receive_capture_api_areas__area_id__field_captures_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "client_uuid": {
+      "type": "string",
+      "title": "Client Uuid"
+     },
+     "captured_at": {
+      "type": "string",
+      "title": "Captured At"
+     },
+     "lat": {
+      "type": "string",
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "string",
+      "title": "Lon"
+     },
+     "accuracy": {
+      "type": "string",
+      "title": "Accuracy",
+      "default": ""
+     },
+     "note": {
+      "type": "string",
+      "title": "Note",
+      "default": ""
+     },
+     "device_sha256": {
+      "type": "string",
+      "title": "Device Sha256"
+     },
+     "device_record_hash": {
+      "type": "string",
+      "title": "Device Record Hash"
+     },
+     "device_info": {
+      "type": "string",
+      "title": "Device Info",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "client_uuid",
+     "captured_at",
+     "lat",
+     "lon",
+     "device_sha256",
+     "device_record_hash"
+    ],
+    "title": "Body_receive_capture_api_areas__area_id__field_captures_post"
+   },
    "Body_upload_evidence_api_observations__obs_id__evidence_post": {
     "properties": {
      "file": {
@@ -3523,6 +3792,28 @@
      "sha256": {
       "type": "string",
       "title": "Sha256"
+     },
+     "device_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Sha256"
+     },
+     "hash_match": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hash Match"
      }
     },
     "type": "object",
@@ -3711,7 +4002,8 @@
        "imagen",
        "inspeccion",
        "geometria",
-       "sensor"
+       "sensor",
+       "captura_campo"
       ],
       "title": "Kind"
      },
@@ -3993,6 +4285,42 @@
      "is_simulated": {
       "type": "boolean",
       "title": "Is Simulated"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin",
+      "default": "web"
+     },
+     "received_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Received At"
+     },
+     "gps_accuracy_m": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gps Accuracy M"
+     },
+     "integrity_flags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Integrity Flags",
+      "default": []
      },
      "source_code": {
       "anyOf": [

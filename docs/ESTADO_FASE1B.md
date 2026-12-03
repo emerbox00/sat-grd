@@ -1,0 +1,83 @@
+# Estado de la Fase 1b: evidencia verificable para la convocatoria Mozilla 2027
+
+Fecha: 3 de diciembre de 2026 · versión 0.2.0 · parte de la Fase 1 (ver `ESTADO_FASE1.md`), cuyas funciones siguen igual.
+
+## Verificación realizada
+
+| Prueba | Resultado |
+|---|---|
+| Backend con `pytest` sobre SQLite | 35 superadas y 1 omitida (la del trigger, que solo existe en PostgreSQL) |
+| Backend con `pytest` sobre PostgreSQL 16 + PostGIS 3 | 36 de 36 superadas |
+| Migración 0003 en SQLite y PostgreSQL | subida, bajada y nueva subida sin errores |
+| Frontend: tipos estrictos y `vite build` (aplicación, verificador y service worker) | sin errores |
+| Frontend: `vitest` | 10 de 10 superadas, 6 de ellas comprueban en JavaScript un expediente generado por el backend en Python |
+| E2E de la Fase 1 (`e2e/flujo_completo.py`) en Chrome | 19 pasos superados después de los cambios |
+| E2E de la Fase 1b (`e2e/captura_y_verificador.py`) en Chrome con emulación de Pixel 7 | 10 pasos superados |
+| Búsqueda de secretos en todo el historial de git con detect-secrets, más patrones manuales | sin secretos reales; 13 falsos positivos revisados y aceptados en `.secrets.baseline` |
+
+Las 28 pruebas originales del backend siguen pasando sin cambios.
+
+### Qué cubre el E2E de captura
+
+Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwright:
+
+1. Se inicia sesión con conexión y el service worker toma control de la página.
+2. Se corta la red y se recarga: la aplicación abre desde el teléfono y conserva la sesión y el área elegida.
+3. Se capturan dos fotos sin señal. Se comprueba que el hash mostrado es exactamente el SHA-256 del archivo y que las capturas quedan en IndexedDB.
+4. Se recarga otra vez sin red: las capturas siguen ahí.
+5. Vuelve la red: se sincronizan solas.
+6. El servidor tiene hora de captura y de recepción distintas, y el hash coincide.
+7. En el escritorio se descargan el expediente ZIP y el PDF.
+8. En una sesión sin login, el verificador da por bueno el expediente íntegro.
+9. El verificador rechaza una foto con un solo bit cambiado.
+10. El verificador detecta un registro editado dentro del JSON.
+
+### Qué no se probó
+
+- Un celular real con cámara y GPS reales. La prueba en emulación usa archivos y coordenadas inyectados. Falta probar en Android con Chrome y en iPhone con Safari, incluida la instalación como aplicación.
+- iOS: Safari borra los datos guardados de un sitio que no se abre en 7 días si no está instalado en la pantalla de inicio. Si se cumple, las capturas pendientes se perderían. Hay que recomendar instalarla y medirlo en un iPhone.
+- Fotos HEIC de iPhone: el servidor las acepta, pero la vista previa en navegadores que no leen HEIC no se probó.
+- El despliegue en un servidor real con HTTPS, la publicación en GitHub Pages y la ejecución de los flujos de GitHub Actions. Los archivos existen; no se pudieron ejecutar desde el entorno de desarrollo.
+
+## Implementado
+
+1. **Registro encadenado por área** (`ledger_entries`). Cada creación o edición de área, observación o evidencia añade una entrada con `SHA-256(hash_anterior + "\n" + contenido)`. En PostgreSQL un trigger impide modificar o borrar entradas. Los datos anteriores a la cadena se incorporan marcados como retroactivos.
+2. **Firma Ed25519** de cada expediente, con clave tomada de `SIGNING_KEY_B64` y huella publicada en `/api/public/signing-key` sin autenticación.
+3. **Expediente por área** en JSON, PDF y ZIP con las evidencias. Contiene cada observación con hash, origen, fecha de captura, fecha de recepción, versiones, marcas de integridad y una sección de límites. El formato está documentado en `docs/FORMATO_EXPEDIENTE.md`.
+4. **Verificador público estático** (`/verificador.html`, 39 kB, sin dependencias externas). Comprueba cadena, firma y fotos en el navegador y admite la huella publicada para compararla. Explica en lenguaje sencillo qué quedó verificado y qué no, y trae un expediente de ejemplo simulado.
+5. **Captura en campo** (`/captura`, PWA instalable):
+   - Foto, GPS con precisión, hora y nota.
+   - SHA-256 de la foto y del registro calculados en el teléfono antes de cualquier envío.
+   - Cola en IndexedDB y sincronización automática al volver la señal, con reintentos sin duplicados por `client_uuid`.
+   - La sesión se mantiene sin conexión.
+6. **Recepción en el servidor**. Recalcula ambos hashes, guarda la hora de recepción y conserva la hora declarada sin alterarla. Nunca descarta la captura; marca `hash_archivo_no_coincide`, `hash_registro_no_coincide`, `hora_dispositivo_en_el_futuro` o `sin_precision_gps`.
+7. **Interfaz**. La línea de tiempo del área muestra origen, hora de recepción, hash y marcas. La pestaña de exportación ofrece el expediente y enlaza al verificador.
+8. **Repositorio**:
+   - README en español e inglés, licencia AGPL 3.0 para el código y CC BY 4.0 para documentación y formato.
+   - Historial de git limpio y revisado.
+   - Flujos de pruebas, búsqueda de secretos y publicación del verificador.
+   - Guía y scripts de despliegue con HTTPS automático.
+
+## Limitaciones conocidas
+
+- La hora y la ubicación las declara el teléfono y no quedan demostradas. Así lo dicen la captura, el expediente y el verificador.
+- Sin sellado de tiempo de un tercero, el administrador del servidor podría rehacer la cadena completa antes de firmar. Está previsto para el año de la beca (OpenTimestamps o RFC 3161).
+- La hora de captura es el momento en que la foto entra a la aplicación, no la de la cámara (no se leen datos EXIF). Si alguien elige una foto vieja de la galería, la hora registrada será la de la selección. La fecha de modificación del archivo queda anotada en `device_info`.
+- Corregir una captura crea una versión nueva sin foto adjunta; la foto queda en la versión original.
+- El token de sesión dura 12 horas (`TOKEN_TTL_HOURS`). Si expira en campo, las capturas siguen guardadas y se envían después de volver a iniciar sesión.
+- La demo pública usa contraseñas conocidas. El script de reinicio diario restablece sus datos.
+
+## Fuera de alcance (trabajo del año de la beca)
+
+- Descarga y procesamiento automático de Sentinel-2.
+- Espacios por comunidad con control de quién publica qué.
+- Notificaciones.
+- Sellado de tiempo independiente.
+
+## Pendiente antes del 17 de diciembre
+
+1. Crear el repositorio público y subir el historial.
+2. Contratar el servidor y ejecutar `deploy/instalar.sh`.
+3. Publicar la huella de la clave de firma en el README.
+4. Activar GitHub Pages.
+5. Probar la captura en un Android y un iPhone reales y anotar el resultado en este documento.

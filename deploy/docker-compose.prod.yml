@@ -1,0 +1,27 @@
+# Despliegue público con HTTPS automático (Caddy + Let's Encrypt).
+# Uso: docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+services:
+  backend:
+    ports: !reset []
+    environment:
+      ENVIRONMENT: production
+    restart: unless-stopped
+  frontend:
+    ports: !reset []
+    restart: unless-stopped
+  db:
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on: [frontend]
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO en .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  caddy_data:
+  caddy_config:

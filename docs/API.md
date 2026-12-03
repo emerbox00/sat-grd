@@ -50,6 +50,7 @@ curl -s -X POST localhost:8000/api/areas/$AREA/observations -H "$H" -H 'Content-
 | POST | `/api/observations/{obs_id}/evidence` | Upload Evidence | observaciones |
 | GET | `/api/evidence/{ev_id}/file` | Download Evidence | observaciones |
 | POST | `/api/areas/{area_id}/observations/import-csv` | Import Csv | observaciones |
+| POST | `/api/areas/{area_id}/field-captures` | Receive Capture | captura en campo |
 | GET | `/api/catalog/indicators` | Catalog | análisis |
 | POST | `/api/areas/{area_id}/analysis` | Run | análisis |
 | GET | `/api/areas/{area_id}/indicators` | Latest | análisis |
@@ -80,9 +81,15 @@ curl -s -X POST localhost:8000/api/areas/$AREA/observations -H "$H" -H 'Content-
 | GET | `/api/areas/{area_id}/export/geojson` | Area Geojson | informes y exportación |
 | GET | `/api/areas/{area_id}/report.pdf` | Report | informes y exportación |
 | GET | `/api/export/areas.geojson` | All Areas | informes y exportación |
+| GET | `/api/areas/{area_id}/expediente.json` | Expediente Json | informes y exportación |
+| GET | `/api/areas/{area_id}/expediente.pdf` | Expediente Pdf | informes y exportación |
+| GET | `/api/areas/{area_id}/expediente.zip` | Expediente Zip | informes y exportación |
 | GET | `/api/health` | Health | general |
+| GET | `/api/public/signing-key` | Signing Key | general |
 | GET | `/api/sources` | Sources | general |
 | POST | `/api/sources/{code}/check` | Check Source | general |
 | GET | `/api/sources/copernicus/search` | Copernicus Search | general |
 | GET | `/api/geocode` | Geocode | general |
 | GET | `/api/dashboard/summary` | Summary | general |
+
+Sin autenticación: `POST /api/auth/login`, `GET /api/health` y `GET /api/public/signing-key`.
