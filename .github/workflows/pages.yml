@@ -17,7 +17,7 @@ jobs:
       - run: |
           mkdir -p sitio/ejemplo
           cp frontend/public/verificador.html sitio/index.html
-          cp frontend/public/ejemplo/expediente-ejemplo.zip sitio/ejemplo/
+          cp -r frontend/public/ejemplo/. sitio/ejemplo/
       - uses: actions/upload-pages-artifact@v3
         with: { path: sitio }
       - id: deploy

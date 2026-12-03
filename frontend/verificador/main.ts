@@ -120,11 +120,21 @@ drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.ad
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));
 drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer?.files) readFiles(e.dataTransfer.files); });
 $("#example").addEventListener("click", async () => {
+  // Ejemplo con datos SIMULADOS: expediente.json y sus evidencias, publicados junto a esta página.
   try {
-    const r = await fetch("./ejemplo/expediente-ejemplo.zip");
+    const r = await fetch("./ejemplo/expediente.json");
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    pending = { doc: null, files: [] };
-    await readFiles([new File([await r.blob()], "expediente-ejemplo.zip")]);
+    const doc = (await r.json()) as Expediente;
+    const files: { name: string; data: Uint8Array }[] = [];
+    for (const e of doc.cadena.entradas) {
+      const c = JSON.parse(e.contenido);
+      if (c.tipo !== "evidencia") continue;
+      const name = `${c.evidencia.sha256.slice(0, 12)}_${c.evidencia.archivo}`;
+      const f = await fetch(`./ejemplo/evidencias/${encodeURIComponent(name)}`);
+      if (f.ok) files.push({ name, data: new Uint8Array(await f.arrayBuffer()) });
+    }
+    pending = { doc, files };
+    renderPending();
     await run();
   } catch (e) { $("#result").innerHTML = `<p>No hay un expediente de ejemplo en este sitio (${esc((e as Error).message)}).</p>`; }
 });

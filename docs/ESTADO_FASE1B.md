@@ -12,7 +12,7 @@ Fecha: 3 de diciembre de 2026 · versión 0.2.0 · parte de la Fase 1 (ver `ESTA
 | Frontend: tipos estrictos y `vite build` (aplicación, verificador y service worker) | sin errores |
 | Frontend: `vitest` | 10 de 10 superadas, 6 de ellas comprueban en JavaScript un expediente generado por el backend en Python |
 | E2E de la Fase 1 (`e2e/flujo_completo.py`) en Chrome | 19 pasos superados después de los cambios |
-| E2E de la Fase 1b (`e2e/captura_y_verificador.py`) en Chrome con emulación de Pixel 7 | 10 pasos superados |
+| E2E de la Fase 1b (`e2e/captura_y_verificador.py`) en Chrome con emulación de Pixel 7 | 11 pasos superados, incluido el expediente de ejemplo |
 | Búsqueda de secretos en todo el historial de git con detect-secrets, más patrones manuales | sin secretos reales; 13 falsos positivos revisados y aceptados en `.secrets.baseline` |
 
 Las 28 pruebas originales del backend siguen pasando sin cambios.

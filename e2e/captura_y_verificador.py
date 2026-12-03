@@ -192,6 +192,11 @@ with sync_playwright() as p:
         vp.locator("#file").set_input_files(str(SHOTS / "expediente_editado.json"))
         vp.get_by_role("button", name="2. Verificar").click()
         expect(vp.locator(".it.bad", has_text="La cadena de registros está alterada")).to_contain_text("fue modificado")
+
+        step(11, "Verificador: el expediente de ejemplo (simulado) carga y pasa")
+        vp.get_by_role("button", name="Probar con un expediente de ejemplo").click()
+        expect(vp.locator(".verdict.ok")).to_contain_text("DATOS SIMULADOS")
+        expect(vp.locator(".it.ok", has_text="es idéntico al registrado")).to_have_count(3)
     except Exception:
         vp.screenshot(path=SHOTS / "FALLO_verificador.png", full_page=True)
         raise

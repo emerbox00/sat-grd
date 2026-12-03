@@ -1,0 +1,223 @@
+{
+  "formato": "terrascope-expediente",
+  "version_formato": "1.0",
+  "generado_en": "2026-12-03T21:26:11.375Z",
+  "generado_por_rol": "analista",
+  "instancia": {
+    "nombre": "TERRASCOPE · expediente de EJEMPLO (datos simulados)",
+    "url": "https://ejemplo.invalid"
+  },
+  "verificador": "verificador.html",
+  "area": {
+    "id": "6d164b7d-ce7e-4925-8187-4290fb23595b",
+    "codigo": "AR-BAF78F5A",
+    "nombre": "[SIMULADO] Ciénaga de ejemplo",
+    "dominio": "hidrologia",
+    "geometria": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            -74.52,
+            10.95
+          ],
+          [
+            -74.5,
+            10.95
+          ],
+          [
+            -74.5,
+            10.97
+          ],
+          [
+            -74.52,
+            10.97
+          ],
+          [
+            -74.52,
+            10.95
+          ]
+        ]
+      ]
+    },
+    "crs": "EPSG:4326",
+    "simulada": true
+  },
+  "cadena": {
+    "algoritmo": "SHA-256",
+    "regla": "hash = SHA-256(hash_anterior + '\\n' + contenido); la primera entrada enlaza con 64 ceros",
+    "genesis": "0000000000000000000000000000000000000000000000000000000000000000",
+    "total": 7,
+    "cabeza": "bc50d9a9fbb6854b51440cccf190ee2b09b5b55112daf93d882f10e49fdbb3b1",
+    "entradas": [
+      {
+        "secuencia": 1,
+        "tipo": "area_creada",
+        "contenido": "{\"area\":{\"area_id\":\"6d164b7d-ce7e-4925-8187-4290fb23595b\",\"codigo\":\"AR-BAF78F5A\",\"crs\":\"EPSG:4326\",\"dominio\":\"hidrologia\",\"geometria\":{\"coordinates\":[[[-74.52,10.95],[-74.5,10.95],[-74.5,10.97],[-74.52,10.97],[-74.52,10.95]]],\"type\":\"Polygon\"},\"nombre\":\"[SIMULADO] Ciénaga de ejemplo\",\"simulada\":true},\"formato\":\"terrascope-registro/1\",\"secuencia\":1,\"tipo\":\"area_creada\"}",
+        "hash_anterior": "0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "98effd8e5a9f2658617e76e79adfa884d84b0d02dac31def5955837206db241c"
+      },
+      {
+        "secuencia": 2,
+        "tipo": "observacion",
+        "contenido": "{\"formato\":\"terrascope-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-09-14T15:20:00.000Z\",\"fecha_recepcion\":\"2026-09-14T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.5112345,10.9612345],\"type\":\"Point\"},\"gps_precision_m\":6.0,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"Orilla erosionada junto al muelle (ejemplo)\",\"observacion_id\":\"048087f6-636d-45f6-84a6-c82651b6b982\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":2,\"tipo\":\"observacion\"}",
+        "hash_anterior": "98effd8e5a9f2658617e76e79adfa884d84b0d02dac31def5955837206db241c",
+        "hash": "260352ea5c49cb10ec0b0c23b0ad0bdbd1fe1ace82f9fa26052052193ad60df6"
+      },
+      {
+        "secuencia": 3,
+        "tipo": "evidencia",
+        "contenido": "{\"evidencia\":{\"archivo\":\"captura_1.jpg\",\"bytes\":21267,\"evidencia_id\":\"c1c25390-7203-41fc-8bcb-b6ec2c8068b3\",\"fecha_recepcion\":\"2026-12-03T21:26:11.348Z\",\"hash_coincide\":true,\"observacion_id\":\"048087f6-636d-45f6-84a6-c82651b6b982\",\"sha256\":\"e127f4dcaad1b23e40028e3f7c70595c1194537c32af56d0a62458616888f583\",\"sha256_dispositivo\":\"e127f4dcaad1b23e40028e3f7c70595c1194537c32af56d0a62458616888f583\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"terrascope-registro/1\",\"secuencia\":3,\"tipo\":\"evidencia\"}",
+        "hash_anterior": "260352ea5c49cb10ec0b0c23b0ad0bdbd1fe1ace82f9fa26052052193ad60df6",
+        "hash": "62b1e6cee18caae5b9a09651554d9194e0098c5e579eceb5e001e7b80098f24e"
+      },
+      {
+        "secuencia": 4,
+        "tipo": "observacion",
+        "contenido": "{\"formato\":\"terrascope-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-11-13T15:20:00.000Z\",\"fecha_recepcion\":\"2026-11-13T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.511229,10.9612401],\"type\":\"Point\"},\"gps_precision_m\":8.5,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"La orilla avanzó hacia el camino (ejemplo)\",\"observacion_id\":\"4efc709e-1d95-4f7b-873c-587a49b28ad1\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":4,\"tipo\":\"observacion\"}",
+        "hash_anterior": "62b1e6cee18caae5b9a09651554d9194e0098c5e579eceb5e001e7b80098f24e",
+        "hash": "9d1413e6ed71030118f17073a8c4d6677ba9b1635434d80633343a7a23d28863"
+      },
+      {
+        "secuencia": 5,
+        "tipo": "evidencia",
+        "contenido": "{\"evidencia\":{\"archivo\":\"captura_2.jpg\",\"bytes\":20629,\"evidencia_id\":\"ae31b94f-2120-40ce-8f40-e545db0bdae2\",\"fecha_recepcion\":\"2026-12-03T21:26:11.352Z\",\"hash_coincide\":true,\"observacion_id\":\"4efc709e-1d95-4f7b-873c-587a49b28ad1\",\"sha256\":\"43f4624a070a95d21fdedba5f670f6d17b31c7ab80260ac56f58f35b99f766d5\",\"sha256_dispositivo\":\"43f4624a070a95d21fdedba5f670f6d17b31c7ab80260ac56f58f35b99f766d5\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"terrascope-registro/1\",\"secuencia\":5,\"tipo\":\"evidencia\"}",
+        "hash_anterior": "9d1413e6ed71030118f17073a8c4d6677ba9b1635434d80633343a7a23d28863",
+        "hash": "eba92beb920a34fb33633e9977757b5e5de3c37610b6daceeb7372c523af7ae9"
+      },
+      {
+        "secuencia": 6,
+        "tipo": "observacion",
+        "contenido": "{\"formato\":\"terrascope-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-11-14T15:20:00.000Z\",\"fecha_recepcion\":\"2026-11-14T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.5150222,10.9581111],\"type\":\"Point\"},\"gps_precision_m\":12.0,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"Canal tapado por sedimento (ejemplo)\",\"observacion_id\":\"a4dfb097-7878-409e-a8d7-e5549128b20a\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":6,\"tipo\":\"observacion\"}",
+        "hash_anterior": "eba92beb920a34fb33633e9977757b5e5de3c37610b6daceeb7372c523af7ae9",
+        "hash": "10e8ea48e3c99701e9e5139e9dcb06a04b509dbc571551a452a08e902ebeec38"
+      },
+      {
+        "secuencia": 7,
+        "tipo": "evidencia",
+        "contenido": "{\"evidencia\":{\"archivo\":\"captura_3.jpg\",\"bytes\":21745,\"evidencia_id\":\"e2eb423b-f2a5-4b90-aeff-0553a91acfd8\",\"fecha_recepcion\":\"2026-12-03T21:26:11.355Z\",\"hash_coincide\":true,\"observacion_id\":\"a4dfb097-7878-409e-a8d7-e5549128b20a\",\"sha256\":\"074dcdadba3fdcd3a47becf9eb3c896661cc39127556d0c15da62c7d273fc4d8\",\"sha256_dispositivo\":\"074dcdadba3fdcd3a47becf9eb3c896661cc39127556d0c15da62c7d273fc4d8\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"terrascope-registro/1\",\"secuencia\":7,\"tipo\":\"evidencia\"}",
+        "hash_anterior": "10e8ea48e3c99701e9e5139e9dcb06a04b509dbc571551a452a08e902ebeec38",
+        "hash": "bc50d9a9fbb6854b51440cccf190ee2b09b5b55112daf93d882f10e49fdbb3b1"
+      }
+    ]
+  },
+  "firma": {
+    "algoritmo": "Ed25519",
+    "clave_publica": "Pym1iuNQ6kraS/t7dFEr4a2Utz+aGWPHFi2lcZZx81A=",
+    "huella": "1DC0 0582 5645 6685 D578 4E32 4FCB DD5B",
+    "mensaje": "terrascope-expediente/1.0\narea:6d164b7d-ce7e-4925-8187-4290fb23595b\ngenerado:2026-12-03T21:26:11.375Z\nentradas:7\ncabeza:bc50d9a9fbb6854b51440cccf190ee2b09b5b55112daf93d882f10e49fdbb3b1",
+    "firma": "3E4xL9cEtFgbRyEgEIE8kHz5AqURoA5ZHF/51sqjVeJPdGKoNHdgbmxjpIaSCcRMovI3N2CY8JrwhuSP8rCgDQ=="
+  },
+  "observaciones": [
+    {
+      "observacion_id": "048087f6-636d-45f6-84a6-c82651b6b982",
+      "version": 1,
+      "reemplaza_a": null,
+      "reemplazada": false,
+      "tipo": "captura_campo",
+      "variable": "foto_campo",
+      "valor": null,
+      "unidad": "",
+      "origen": "captura_campo",
+      "fecha_captura": "2026-09-14T15:20:00.000Z",
+      "fecha_recepcion": "2026-09-14T18:32:00.000Z",
+      "ubicacion": {
+        "type": "Point",
+        "coordinates": [
+          -74.5112345,
+          10.9612345
+        ]
+      },
+      "gps_precision_m": 6.0,
+      "notas": "Orilla erosionada junto al muelle (ejemplo)",
+      "marcas_integridad": [],
+      "simulada": true,
+      "evidencias": [
+        {
+          "archivo": "captura_1.jpg",
+          "sha256": "e127f4dcaad1b23e40028e3f7c70595c1194537c32af56d0a62458616888f583",
+          "sha256_dispositivo": "e127f4dcaad1b23e40028e3f7c70595c1194537c32af56d0a62458616888f583",
+          "hash_coincide": true,
+          "bytes": 21267
+        }
+      ]
+    },
+    {
+      "observacion_id": "4efc709e-1d95-4f7b-873c-587a49b28ad1",
+      "version": 1,
+      "reemplaza_a": null,
+      "reemplazada": false,
+      "tipo": "captura_campo",
+      "variable": "foto_campo",
+      "valor": null,
+      "unidad": "",
+      "origen": "captura_campo",
+      "fecha_captura": "2026-11-13T15:20:00.000Z",
+      "fecha_recepcion": "2026-11-13T18:32:00.000Z",
+      "ubicacion": {
+        "type": "Point",
+        "coordinates": [
+          -74.511229,
+          10.9612401
+        ]
+      },
+      "gps_precision_m": 8.5,
+      "notas": "La orilla avanzó hacia el camino (ejemplo)",
+      "marcas_integridad": [],
+      "simulada": true,
+      "evidencias": [
+        {
+          "archivo": "captura_2.jpg",
+          "sha256": "43f4624a070a95d21fdedba5f670f6d17b31c7ab80260ac56f58f35b99f766d5",
+          "sha256_dispositivo": "43f4624a070a95d21fdedba5f670f6d17b31c7ab80260ac56f58f35b99f766d5",
+          "hash_coincide": true,
+          "bytes": 20629
+        }
+      ]
+    },
+    {
+      "observacion_id": "a4dfb097-7878-409e-a8d7-e5549128b20a",
+      "version": 1,
+      "reemplaza_a": null,
+      "reemplazada": false,
+      "tipo": "captura_campo",
+      "variable": "foto_campo",
+      "valor": null,
+      "unidad": "",
+      "origen": "captura_campo",
+      "fecha_captura": "2026-11-14T15:20:00.000Z",
+      "fecha_recepcion": "2026-11-14T18:32:00.000Z",
+      "ubicacion": {
+        "type": "Point",
+        "coordinates": [
+          -74.5150222,
+          10.9581111
+        ]
+      },
+      "gps_precision_m": 12.0,
+      "notas": "Canal tapado por sedimento (ejemplo)",
+      "marcas_integridad": [],
+      "simulada": true,
+      "evidencias": [
+        {
+          "archivo": "captura_3.jpg",
+          "sha256": "074dcdadba3fdcd3a47becf9eb3c896661cc39127556d0c15da62c7d273fc4d8",
+          "sha256_dispositivo": "074dcdadba3fdcd3a47becf9eb3c896661cc39127556d0c15da62c7d273fc4d8",
+          "hash_coincide": true,
+          "bytes": 21745
+        }
+      ]
+    }
+  ],
+  "nota_observaciones": "Resumen legible. El verificador no lo usa: reconstruye todo desde la cadena firmada.",
+  "limites": [
+    "Un hash SHA-256 que coincide demuestra que el archivo es idéntico, bit a bit, al que se registró. No demuestra quién tomó la foto, ni que muestre lo que dice la nota.",
+    "La ubicación GPS y la hora de captura las declara el teléfono. Este expediente no prueba que sean verdaderas: un teléfono puede tener la hora mal configurada o recibir una ubicación falsa.",
+    "El hash calculado en el teléfono prueba que el archivo no cambió entre ese cálculo y su llegada al servidor. Quien controla el teléfono podía cambiar la foto antes de calcularlo.",
+    "La fecha de recepción la asigna el servidor. A partir de ese momento, la cadena de registros permite detectar cualquier cambio, borrado, inserción o reordenamiento posterior.",
+    "La firma digital demuestra que el expediente lo emitió la instancia dueña de la clave pública indicada y que no se editó después. Compare la huella de la clave con la publicada por la organización por un canal independiente.",
+    "Sin un sellado de tiempo de un tercero independiente, el administrador del servidor podría rehacer toda la cadena antes de emitir un expediente. El sellado externo está previsto para una fase posterior.",
+    "Los registros marcados como simulados son datos de demostración y no describen hechos reales."
+  ],
+  "licencia": "Datos y formato del expediente: CC BY 4.0"
+}
