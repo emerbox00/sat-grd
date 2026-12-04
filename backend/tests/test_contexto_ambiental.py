@@ -72,3 +72,22 @@ def test_verificacion_de_fuentes_nuevas(client, analyst, monkeypatch, fake_sourc
     for code in ("meteo", "dem"):
         r = client.post(f"/api/sources/{code}/check", headers=analyst)
         assert r.status_code == 200 and r.json()["last_status"] == "conectada", r.text
+
+
+def test_linea_costa_con_signo(client, analyst, make_area, monkeypatch):
+    """Una orilla que se corre 30 m hacia tierra debe dar retroceso positivo y área perdida."""
+    from app.services import external as ext
+
+    # El mar queda al norte: cota 0 al norte de la línea y 20 m al sur.
+    monkeypatch.setattr(ext, "elevations", lambda pts: [0.0 if p[1] > 11.0 else 20.0 for p in pts])
+    a = make_area(domain="riesgos", name="Costa de prueba")
+    dlat = 30 / 110540
+    for i, (fecha, off) in enumerate((("2020-01-15T00:00:00", 0.0), ("2024-01-15T00:00:00", dlat))):
+        r = client.post(f"/api/areas/{a['id']}/observations", headers=analyst, json={
+            "kind": "geometria", "variable": "linea_costa", "acquisition_date": fecha, "quality": "buena",
+            "geometry": {"type": "LineString", "coordinates": [[-74.81 + k * 0.002, 11.0 - off] for k in range(11)]}})
+        assert r.status_code == 201, r.text
+    d = client.get(f"/api/areas/{a['id']}/linea-costa", headers=analyst).json()
+    assert d["estado"] == "ok" and d["con_signo"] and d["lado_mar"] == "izquierda"
+    last = d["series"][-1]
+    assert abs(last["cambio_medio_m"] - 30) < 1.5 and last["area_neta_ha"] > 0 and last["pct_perfiles_retroceso"] == 100

@@ -193,6 +193,7 @@ with sync_playwright() as p:
         step(19, "Consulta en vivo de escenas Sentinel-2 para un área (resultado o error explícito)")
         page.goto(args.url + "/areas?q=Bananera")
         page.get_by_role("link", name="Bloque de banano, Zona Bananera").click()
+        page.get_by_role("tab", name="Ficha técnica").click()
         page.get_by_role("button", name="Consultar catálogo").click()
         expect(page.locator(".card", has_text="Disponibilidad de escenas").locator("table, .error-box, p.muted").first).to_be_visible(timeout=30000)
         page.screenshot(path=SHOTS / "19_disponibilidad.png", full_page=True)

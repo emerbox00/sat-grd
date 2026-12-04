@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, evidenceUrl } from "../api";
 import { HistoryChart, SeriesChart } from "../components/Charts";
 import EnvironmentTab from "../components/Environment";
+import TimelineTab from "../components/Timeline";
 import ImageCompare from "../components/ImageCompare";
 import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
 import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, PlanStatusBadge, ResultBadge, SimBadge, Tabs, useNotice } from "../components/ui";
@@ -35,7 +36,8 @@ export default function AreaDetail() {
       <h1>{a.name} <SimBadge show={a.is_simulated} /></h1>
       <p className="muted">{DOMAIN[a.domain]} · {a.geometry_type} · {a.observation_type || "sin tipo"} · {a.stats?.observaciones ?? 0} observaciones · {a.stats?.alertas_activas ?? 0} alertas activas</p>
     </div>
-    <Tabs tabs={[
+    <Tabs initial={(a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
+      { id: "linea", label: "Línea de tiempo", content: () => <TimelineTab a={a} /> },
       { id: "ficha", label: "Ficha técnica", content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
       { id: "obs", label: "Observaciones y línea de tiempo", content: () => <Observations a={a} onChange={area.reload} /> },
       { id: "env", label: "Clima y relieve", content: () => <EnvironmentTab a={a} /> },
