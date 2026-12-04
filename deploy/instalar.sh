@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala SAT-GRD en un servidor Ubuntu 22.04/24.04 limpio, con HTTPS automático.
-# Uso (como root):  bash instalar.sh  https://github.com/USUARIO/sat-grd.git  [dominio]
+# Uso (como root):  bash instalar.sh  https://github.com/emerbox00/sat-grd.git  [dominio]
 # Si no tiene dominio, se usa <IP>.sslip.io, que apunta solo a la IP del servidor.
 set -euo pipefail
 REPO="${1:?Indique la URL del repositorio}"

@@ -28,8 +28,8 @@ Si no tiene dominio, el script usa `<IP>.sslip.io`, un nombre gratuito que apunt
 Conéctese por SSH como root y ejecute:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/USUARIO/sat-grd/main/deploy/instalar.sh
-bash instalar.sh https://github.com/USUARIO/sat-grd.git            # o añada su dominio al final
+curl -fsSLO https://raw.githubusercontent.com/emerbox00/sat-grd/main/deploy/instalar.sh
+bash instalar.sh https://github.com/emerbox00/sat-grd.git            # o añada su dominio al final
 ```
 
 El script instala Docker, abre solo los puertos 22, 80 y 443, genera las claves en `/opt/sat-grd/.env`, levanta la aplicación y muestra la huella de la clave de firma.
