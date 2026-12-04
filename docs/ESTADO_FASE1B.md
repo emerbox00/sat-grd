@@ -94,3 +94,14 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 - Interfaz en tema oscuro de sala de monitoreo; el mapa base de OpenStreetMap se invierte y desatura.
 - Cuatro ejemplos en lugares reales del Caribe colombiano: Puente Pumarejo, litoral de Puerto Colombia, un bloque de banano en Zona Bananera y la microcuenca del arroyo de la 84 en Barranquilla. Las geometrías del puente y del arroyo vienen de OpenStreetMap; las demás son aproximadas. Observaciones, inspecciones e imágenes siguen siendo simuladas y así se marcan; clima y relieve son datos reales consultados en vivo.
 - Probado: 39 pruebas de backend (1 omitida en SQLite), 10 de frontend, los dos recorridos E2E en navegador y consultas reales a Open-Meteo desde el entorno de desarrollo.
+
+## Análisis del pasado (diciembre de 2026)
+
+- Cualquier área de hasta 5 km² (medidos sobre el rectángulo que la contiene) puede pedir un análisis desde 2017 con Sentinel-2 L2A de Earth Search (AWS Open Data). Corre en segundo plano, una tarea a la vez, y su avance se ve en la línea de tiempo.
+- Se toma la escena menos nublada de cada mes y se calculan, solo con píxeles limpios según la capa SCL: verdor (NDVI medio), agua (MNDWI > 0), orilla (curva NDWI = 0 del cuerpo de agua mayor) y suelo desnudo (BSI > 0,1 con NDVI < 0,25).
+- Umbrales de honestidad: con menos del 60 % del área despejada no se reportan verdor ni suelo; la superficie de agua exige un 95 % despejado, porque las nubes caen más sobre el mar y sesgan la cuenta. Los meses sin dato quedan vacíos.
+- Cada valor queda como observación de origen Sentinel-2 con el identificador de la escena, y un recorte en color verdadero como evidencia firmada en el registro encadenado. Pedir de nuevo no repite escenas ya analizadas.
+- La línea de tiempo muestra capas (orilla, verdor, agua, suelo desnudo); agua y suelo se dibujan como 100 cuadros, cada uno el 1 % del área.
+- Persistencia: con `DATABASE_URL` apuntando a PostgreSQL (Neon, plan gratuito) y `FILES_IN_DB=1`, áreas, análisis y evidencias sobreviven a los reinicios de Render. La semilla es idempotente.
+- Probado: 44 pruebas de backend en SQLite y en PostgreSQL 16 con PostGIS, 10 de frontend, los dos E2E, un análisis real de 24 meses en Puerto Colombia (2 min 17 s) y uno de 12 meses en el servidor público (unos 45 s).
+- Sin hacer: superficie construida, corrección de marea para la orilla, análisis de áreas mayores por teselas.
