@@ -9,6 +9,8 @@ Todos los registros de demostración llevan is_simulated=True y la interfaz los 
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
+import json
 import io
 import math
 import os
@@ -56,6 +58,13 @@ SOURCES = [
          license="Open-Meteo, CC BY 4.0, uso no comercial gratuito (hasta 10.000 consultas diarias)",
          limitations="No es una estación en el sitio y subestima aguaceros locales. Caudales y niveles de ríos "
                      "(IDEAM) todavía no están conectados."),
+    dict(code="sentinel2", name="Sentinel-2 L2A — NDVI por área (Earth Search, AWS Open Data)", adapter="earth_search",
+         data_type="Reflectancia de superficie; NDVI medio por polígono", coverage="Global (tierra)",
+         period="2015–actualidad", spatial_resolution="10 m (rojo e infrarrojo cercano), 20 m (máscara SCL)",
+         update_frequency="Cada 5 días aprox.", auth_required="No",
+         license="Datos Copernicus Sentinel, acceso libre; catálogo Earth Search de Element 84",
+         limitations="Nubes y sombras se excluyen con la capa SCL; con mucha nubosidad no hay valor. NDVI mide "
+                     "verdor, no rendimiento ni sanidad por sí solo."),
     dict(code="gnss_topo", name="GNSS y levantamientos topográficos", adapter="manual",
          data_type="Coordenadas y desplazamientos de puntos de control", coverage="Puntos instrumentados",
          period="Según campañas", spatial_resolution="Milimétrica a centimétrica", update_frequency="Según campaña",
@@ -153,8 +162,10 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
         db.add(AlertRule(area_id=area.id, indicator_code=code, operator=op, threshold=thr, level=level, name=name,
                          alert_type=atype, recommended_action=action, created_by=analyst.id))
 
-    def obs(area, **kw):
+    def obs(area, _real=False, **kw):
         kw.setdefault("source_code", "manual")
+        if _real:
+            return add_observation(db, area, analyst, ObservationIn(**kw), simulated=False, origin="sentinel2")
         return add_observation(db, area, analyst, ObservationIn(**kw), simulated=True, origin="demo")
 
     aviso = ("Lugar real; las observaciones, inspecciones e imágenes de esta área son SIMULADAS para mostrar el "
@@ -214,21 +225,25 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     rule(a2, "HID-DESPL-COSTA", "gt", 15, "preventiva", "Retroceso medio de la costa > 15 m", "cambio_fisico",
          "Contrastar con datos de marea y repetir la digitalización con imagen de alta resolución")
 
-    # 3. Agricultura y ganadería: bloque de banano en Zona Bananera
+    # 3. Agricultura y ganadería: bloque de banano en Zona Bananera, con NDVI REAL de Sentinel-2
     a3 = create_area(db, analyst, AreaIn(
-        name="Bloque de banano, Zona Bananera (ejemplo)", domain="agricultura", observation_type="Vigor vegetal",
+        name="Bloque de banano, Zona Bananera", domain="agricultura", observation_type="Vigor vegetal (NDVI)",
         geometry=BANANERA, country="Colombia", admin_location="Zona Bananera (Magdalena)",
-        responsible="Analista Demo", periodicity_days=15, monitoring_start=today - timedelta(days=730),
-        purpose="Vigor del cultivo frente a lluvia y sequía. El polígono es ilustrativo y no corresponde a un "
-                "predio identificado. " + aviso), simulated=True)
-    for m in range(0, 25):
-        d = today - timedelta(days=730 - m * 30)
-        season = 0.08 * math.sin(2 * math.pi * (m - 3) / 12)
-        drop = -0.21 if m >= 22 else 0.0
-        cc = 78.0 if m in (9, 16) else 12.0
-        obs(a3, kind="medicion", variable="ndvi_medio", value=round(0.74 + season + drop, 3), unit="adimensional",
-            uncertainty=0.03, acquisition_date=d, cloud_cover_pct=cc, spatial_resolution_m=10, quality="aceptable",
-            method="Media zonal NDVI Sentinel-2 L2A (simulada)")
+        responsible="Analista Demo", periodicity_days=15, monitoring_start=datetime(2024, 12, 1),
+        purpose="Vigor del cultivo frente a lluvia y sequía. El polígono es un bloque de muestreo de 76 ha dentro "
+                "de la zona bananera y no corresponde a un predio identificado. Los valores de NDVI son reales: "
+                "se calcularon con escenas Sentinel-2 L2A, enmascarando nubes y sombras con la capa SCL."))
+    ndvi = json.loads((Path(__file__).parent / "data" / "ndvi_zona_bananera.json").read_text(encoding="utf-8"))
+    for e in ndvi["escenas"]:
+        if e["ndvi_mean"] is None:
+            continue
+        obs(a3, kind="medicion", variable="ndvi_medio", value=e["ndvi_mean"], unit="adimensional", uncertainty=0.02,
+            acquisition_date=datetime.fromisoformat(e["acquired"].replace("Z", "+00:00")).replace(tzinfo=None),
+            cloud_cover_pct=e["cloud_pct_area"], spatial_resolution_m=10,
+            quality="buena" if e["cloud_pct_area"] < 5 else "aceptable", nature="medicion_calculada",
+            method="Media zonal de NDVI (B08−B04)/(B08+B04) sobre Sentinel-2 L2A, píxeles válidos según SCL",
+            notes=f"Escena {e['scene_id']} · {e['valid_pixels']} de {e['area_pixels']} píxeles válidos · "
+                  f"desviación {e['ndvi_std']}", source_code="sentinel2", _real=True)
     rule(a3, "AGR-NDVI-DELTA", "lt", -0.15, "preventiva", "Caída de NDVI > 0,15 frente a la línea base",
          "deterioro_persistente", "Verificar en campo riego, drenaje y sanidad del cultivo")
 
@@ -260,7 +275,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     db.flush()
     from .models import Area
 
-    for area in db.scalars(select(Area).where(Area.is_simulated.is_(True))).all():
+    for area in (a1, a2, a3, a4):
         r = run_analysis(db, area, "carga_demo", analyst.id)
         evaluate_rules(db, area, r, "sistema (demo)")
 

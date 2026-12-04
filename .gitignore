@@ -11,3 +11,4 @@ frontend/tsconfig.tsbuildinfo
 .env.*
 !.env.example
 public/verificador.html
+.superdesign/tmp/

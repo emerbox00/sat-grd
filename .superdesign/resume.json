@@ -1,0 +1,8 @@
+{
+  "projectId": "fe78ab4b-cb4a-4f44-9b30-3f7cd30a13e7",
+  "targets": {
+    "demo": {"route": "/", "baselineDraftId": "d11222ec-a417-4378-804a-525211cd0c3b", "branches": {"A": "a8044ced-a15b-46dc-946c-1fcbd4b57f2e", "B": "3f07225b-dbdd-44ca-970d-2e2ae6ec5d2f", "C": "0a43fa7b-2a8a-4826-9edf-70cd274f546c"}, "contextFiles": [".superdesign/design-system.md", "frontend/src/components/Layout.tsx", "frontend/src/pages/Dashboard.tsx", "frontend/src/components/ui.tsx", "frontend/src/styles.css"]},
+    "captura": {"route": "/captura", "baselineDraftId": "98a969c4-fad2-458b-95b6-43eca1d2ce4b", "branches": {"A": "1da3f013-e142-43c3-bb2c-4dd42510d5e2", "B": "0792551d-b4c8-4599-a404-c137ec609b1c", "C": "3d30b7e3-8412-4a3c-ab41-fe1b618612de"}, "contextFiles": [".superdesign/design-system.md", "frontend/src/pages/Capture.tsx", "frontend/src/styles.css"]},
+    "verificador": {"route": "/verificador.html", "baselineDraftId": "09350de3-fb97-4964-aa9f-4c30dd5ebfb2", "branches": {"A": "2bbbb951-cca5-475a-a7a2-efd1a56eb850", "B": "cd2ac6c9-301b-497c-9529-31e3af7738b5", "C": "8cbc4f9b-8228-4e66-9978-8d8073a10173"}, "contextFiles": [".superdesign/design-system.md", "frontend/verificador/verificador.html", "frontend/verificador/style.css"]}
+  }
+}

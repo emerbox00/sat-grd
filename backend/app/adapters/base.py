@@ -123,7 +123,12 @@ class CopernicusDemAdapter(Adapter):
         return Health("conectada", f"Copernicus DEM GLO-90 vía Open-Meteo respondió ({z[0]:.0f} m en el punto de prueba)")
 
 
-IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem"}
+class EarthSearchAdapter(HttpProbeAdapter):
+    code = "earth_search"
+    url = "https://earth-search.aws.element84.com/v1/collections/sentinel-2-c1-l2a"
+
+
+IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem", "earth_search"}
 
 
 class NotConfiguredAdapter(Adapter):
@@ -142,6 +147,8 @@ def get_adapter(code: str) -> Adapter:
         return CopernicusStacAdapter()
     if code == "nominatim":
         return NominatimAdapter()
+    if code == "earth_search":
+        return EarthSearchAdapter()
     if code == "open_meteo":
         return OpenMeteoAdapter()
     if code == "copernicus_dem":
