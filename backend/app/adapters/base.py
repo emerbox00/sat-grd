@@ -128,7 +128,12 @@ class EarthSearchAdapter(HttpProbeAdapter):
     url = "https://earth-search.aws.element84.com/v1/collections/sentinel-2-c1-l2a"
 
 
-IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem", "earth_search"}
+class PlanetaryComputerAdapter(HttpProbeAdapter):
+    code = "planetary_computer"
+    url = "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-1-rtc"
+
+
+IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem", "earth_search", "planetary_computer"}
 
 
 class NotConfiguredAdapter(Adapter):
@@ -147,6 +152,8 @@ def get_adapter(code: str) -> Adapter:
         return CopernicusStacAdapter()
     if code == "nominatim":
         return NominatimAdapter()
+    if code == "planetary_computer":
+        return PlanetaryComputerAdapter()
     if code == "earth_search":
         return EarthSearchAdapter()
     if code == "open_meteo":

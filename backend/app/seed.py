@@ -65,6 +65,13 @@ SOURCES = [
          license="Datos Copernicus Sentinel, acceso libre; catálogo Earth Search de Element 84",
          limitations="Nubes y sombras se excluyen con la capa SCL; con mucha nubosidad no hay valor. NDVI mide "
                      "verdor, no rendimiento ni sanidad por sí solo."),
+    dict(code="sentinel1_rtc", name="Sentinel-1 RTC — radar (Microsoft Planetary Computer)", adapter="planetary_computer",
+         data_type="Retrodispersión VV corregida por terreno (gamma0); agua por umbral", coverage="Global (tierra)",
+         period="2014–actualidad", spatial_resolution="10 m", update_frequency="Cada 6 a 12 días",
+         auth_required="No (token SAS público y temporal)",
+         license="Datos Copernicus Sentinel; procesamiento RTC de Microsoft Planetary Computer",
+         limitations="El radar ve a través de las nubes. El agua quieta se ve oscura; el mar con viento, la vegetación "
+                     "inundada y las zonas urbanas inundadas pueden no detectarse. Sombras de relieve pueden parecer agua."),
     dict(code="gnss_topo", name="GNSS y levantamientos topográficos", adapter="manual",
          data_type="Coordenadas y desplazamientos de puntos de control", coverage="Puntos instrumentados",
          period="Según campañas", spatial_resolution="Milimétrica a centimétrica", update_frequency="Según campaña",

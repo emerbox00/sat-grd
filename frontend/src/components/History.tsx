@@ -13,6 +13,9 @@ const OPTIONS: { id: string; label: string; hint: string }[] = [
   { id: "orilla", label: L("Orillas y erosión costera", "Shorelines and coastal erosion"), hint: L("dónde está la línea entre el agua y la tierra", "where the line between water and land is") },
   { id: "suelo", label: L("Suelo desnudo y erosión", "Bare soil and erosion"), hint: L("terreno sin cubierta: deslaves, quemas, cosechas, obras", "uncovered ground: landslides, burns, harvests, works") },
   { id: "agua", label: L("Agua", "Water"), hint: L("cuánta superficie cubre el agua: ciénagas, embalses, inundaciones", "how much surface the water covers: wetlands, reservoirs, floods") },
+  { id: "radar", label: L("Agua con radar", "Water with radar"), hint: L("inundaciones aunque esté nublado (Sentinel-1); mejor en tierra que en mar abierto", "floods even when cloudy (Sentinel-1); better on land than on open sea") },
+  { id: "quemado", label: L("Área quemada", "Burned area"), hint: L("incendios y quemas entre una imagen y la siguiente", "fires and burns between one image and the next") },
+  { id: "construido", label: L("Superficie construida", "Built-up area"), hint: L("crecimiento de techos y pavimento, una cifra por año", "growth of roofs and pavement, one figure per year") },
 ];
 /** Los mensajes del trabajo vienen del servidor en español; en inglés se traducen los conocidos. */
 function msg(m: string | null): string {
@@ -20,6 +23,9 @@ function msg(m: string | null): string {
   const rules: [RegExp, string][] = [
     [/^En cola$/, "Queued"], [/^Buscando escenas Sentinel-2…$/, "Searching Sentinel-2 scenes…"],
     [/^(\d+) meses con escena disponible$/, "$1 months with an available scene"],
+    [/^(\d+) meses con escena óptica y (\d+) con radar$/, "$1 months with an optical scene and $2 with radar"],
+    [/^(\d+) meses con escena óptica$/, "$1 months with an optical scene"],
+    [/^Radar (\d+) de (\d+) · (.+)$/, "Radar $1 of $2 · $3"],
     [/^Escena (\d+) de (\d+) · (.+)$/, "Scene $1 of $2 · $3"],
     [/^Listo: (\d+) meses revisados · (\d+) sin dato utilizable$/, "Done: $1 months checked · $2 without usable data"],
     [/^Interrumpido por un reinicio del servidor; puede pedirlo de nuevo$/, "Interrupted by a server restart; you can request it again"],
@@ -37,7 +43,7 @@ export default function HistoryCard({ a, onDone, compact = false }: { a: Area; o
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(!compact);
   const [year, setYear] = useState(THIS_YEAR - 5);
-  const [sel, setSel] = useState<string[]>(["verdor", "orilla", "suelo", "agua"]);
+  const [sel, setSel] = useState<string[]>(["verdor", "orilla", "suelo", "agua"]);  // las nuevas se eligen a mano
   const [sending, setSending] = useState(false);
   const wasRunning = useRef(false);
 
@@ -61,7 +67,7 @@ export default function HistoryCard({ a, onDone, compact = false }: { a: Area; o
   return <section className="hist">
     <header>
       <HistoryIcon size={16} aria-hidden />
-      <div><b>{L("Analizar el pasado", "Analyze the past")}</b><span className="muted"> · {L("imágenes Sentinel-2 desde 2017, una por mes", "Sentinel-2 images since 2017, one per month")}</span></div>
+      <div><b>{L("Analizar el pasado", "Analyze the past")}</b><span className="muted"> · {L("imágenes Sentinel-2 y Sentinel-1 desde 2018, una por mes", "Sentinel-2 and Sentinel-1 images since 2018, one per month")}</span></div>
       {!running(last) && compact && <button className="btn" onClick={() => setOpen(!open)}>{open ? L("Cerrar", "Close") : L("Pedir análisis", "Request analysis")}</button>}
     </header>
 
@@ -80,7 +86,7 @@ export default function HistoryCard({ a, onDone, compact = false }: { a: Area; o
       {tooBig ? <p className="hist-last bad">{L(`Esta área ocupa ${st.km2.toLocaleString(LOC)} km² contando el rectángulo que la contiene. El análisis del pasado admite hasta ${st.max_km2} km²: dibuje un área más ajustada o divídala.`, `This area covers ${st.km2.toLocaleString(LOC)} km² counting its bounding rectangle. The past analysis accepts up to ${st.max_km2} km²: draw a tighter area or split it.`)}</p> : <>
         <label className="hist-year">{L("Desde el año", "From year")}
           <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {Array.from({ length: THIS_YEAR - 2016 }, (_, i) => 2017 + i).map((y) => <option key={y} value={y}>{y}</option>)}
+            {Array.from({ length: THIS_YEAR - 2017 }, (_, i) => 2018 + i).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
           <small className="muted">{L(`hasta hoy · unos ${months} meses`, `to today · about ${months} months`)}</small>
         </label>

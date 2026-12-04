@@ -29,7 +29,7 @@ def fake_scenes(monkeypatch):
     items = [_item("2024-01-18", 5), _item("2024-02-07", 90), _item("2024-03-01", 12)]
     monkeypatch.setattr(sentinel, "search", lambda *a, **k: items)
 
-    def fake_analyze(item, geom, analyses, client):
+    def fake_analyze(item, geom, analyses, client, state=None):
         day = item["properties"]["datetime"]
         if item["properties"]["eo:cloud_cover"] > 80:  # escena tapada: sin valores, como haría el cálculo real
             return {"scene_id": item["id"], "fecha": day, "nubes_pct": 95.0, "pixeles_limpios": 3, "pixeles_area": 900}
@@ -77,3 +77,62 @@ def test_rechaza_areas_grandes_y_analisis_desconocidos(client, analyst, make_are
     r = client.post(f"/api/areas/{small['id']}/historico", json={"desde_anio": 2020, "analisis": ["verdor"]},
                     headers=viewer)
     assert r.status_code == 403
+
+
+@pytest.fixture
+def fake_nuevos(monkeypatch):
+    days = ["2024-01-10", "2024-02-10", "2024-03-10", "2024-04-10"]
+    items = [_item(d, 5) for d in days]
+    monkeypatch.setattr(sentinel, "search", lambda *a, **k: items)
+    built = {"2024-01-10": 10.0, "2024-02-10": 12.0, "2024-03-10": 11.0, "2024-04-10": 30.0}
+
+    def fake_analyze(item, geom, analyses, client, state=None):
+        day = item["properties"]["datetime"][:10]
+        out = {"scene_id": item["id"], "fecha": item["properties"]["datetime"], "nubes_pct": 1.0,
+               "pixeles_limpios": 900, "pixeles_area": 900}
+        if "construido" in analyses:
+            out["construido_ha"] = built[day]
+        if "quemado" in analyses and day != days[0]:
+            out["quemado_ha"] = 4.2 if day == "2024-03-10" else 0.0
+        return out
+
+    def fake_radar_scenes(geometry, start, client):
+        return [{"id": "S1_2024-02-11", "properties": {"datetime": "2024-02-11T10:00:00Z", "sat:relative_orbit": 48}}]
+
+    def fake_radar(item, geom, client, sas):
+        return {"scene_id": item["id"], "fecha": item["properties"]["datetime"], "agua_ha": 3.3, "umbral_db": -16.0, "orbita": 48,
+                "imagen": _jpeg(), "imagen_bounds": list(geom.bounds)}
+
+    monkeypatch.setattr(history, "analyze_scene", fake_analyze)
+    monkeypatch.setattr(history, "radar_scenes", fake_radar_scenes)
+    monkeypatch.setattr(history, "analyze_radar", fake_radar)
+    monkeypatch.setattr(history, "_Sas", lambda *a, **k: None)
+    monkeypatch.setattr(history, "start", history.run_job)
+
+
+def test_quemado_construido_y_radar(client, analyst, make_area, fake_nuevos):
+    a = make_area(domain="riesgos", name="Nuevos análisis")
+    r = client.post(f"/api/areas/{a['id']}/historico", json={"desde_anio": 2024,
+                    "analisis": ["quemado", "construido", "radar"]}, headers=analyst)
+    assert r.status_code == 202, r.text
+    job = client.get(f"/api/areas/{a['id']}/historico", headers=analyst).json()["trabajos"][0]
+    assert job["estado"] == "terminado", job
+    obs = client.get(f"/api/areas/{a['id']}/observations", headers=analyst).json()
+    obs = obs.get("items", obs) if isinstance(obs, dict) else obs
+    by = {}
+    for o in obs:
+        by.setdefault(o["variable"], []).append(o)
+    # Quemado: una cifra por escena comparada con la anterior (la primera no tiene con qué compararse).
+    assert sorted(o["value"] for o in by["area_quemada_ha"]) == [0.0, 0.0, 4.2]
+    # Construido: una sola cifra por año, la mediana, con su incertidumbre.
+    (c,) = by["superficie_edificada_ha"]
+    assert c["value"] == 11.5 and c["uncertainty"] > 0
+    # Radar: Sentinel-1, con imagen como evidencia.
+    (w,) = by["agua_radar_ha"]
+    assert w["origin"] == "sentinel1" and w["value"] == 3.3
+    # Repetir no duplica nada.
+    client.post(f"/api/areas/{a['id']}/historico", json={"desde_anio": 2024,
+                "analisis": ["quemado", "construido", "radar"]}, headers=analyst)
+    obs2 = client.get(f"/api/areas/{a['id']}/observations", headers=analyst).json()
+    obs2 = obs2.get("items", obs2) if isinstance(obs2, dict) else obs2
+    assert len(obs2) == len(obs)

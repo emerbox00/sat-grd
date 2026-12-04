@@ -133,3 +133,15 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 - VERIFICAR, después de comprobar cadena, firma y archivos, muestra el veredicto, un resumen de certeza por vista y la misma línea de tiempo de OBSERVAR (satélite, fotos de campo, vista gráfica y cifras), construida solo con lo verificado. Una imagen que no se cargó o cuya huella no coincide no se muestra.
 - El expediente de ejemplo ahora tiene las orillas y los recortes reales de Sentinel-2 de Puerto Colombia y tres fotos de campo simuladas, marcadas como tales.
 - Expedientes publicados: botón «Publicar en VERIFICAR» con confirmación de revisión, copia congelada y pública, listado con buscador en VERIFICAR, enlace directo `verificador.html?expediente=…` y retiro con motivo. La carga de ZIP o expediente.json sigue igual.
+
+## Análisis añadidos sin cuentas (diciembre 2026)
+
+Tres análisis nuevos en "Análisis del pasado". Ninguno pide registro ni claves.
+
+| Análisis | Fuente | Cómo se calcula | Límites conocidos |
+|---|---|---|---|
+| Área quemada | Sentinel-2 L2A (Earth Search) | dNBR entre dos escenas limpias seguidas: NBR previo > 0,3, caída > 0,27, NBR posterior < 0,1 y NIR posterior < 0,18; sin agua | Regla conservadora. En el incendio del cerro El Cable (Bogotá, enero 2024) solo marcó 1,5 ha: la escena previa limpia ya era del día del fuego y la posterior es de abril, cuando parte había reverdecido. Sirve para quemas grandes con imágenes cercanas en el tiempo. |
+| Superficie construida | Sentinel-2 L2A | NDBI > 0, NDVI < 0,2, MNDWI < 0, BSI < 0,2; una cifra por año (mediana de al menos 3 escenas), con incertidumbre de medio rango | El suelo seco y la arena se confunden con techos. En Puerto Colombia osciló entre 38 y 46 ha por año: sirve para tendencias de varios años, no para cambios pequeños. |
+| Agua con radar | Sentinel-1 RTC (Microsoft Planetary Computer, token SAS anónimo) | VV en dB bajo el umbral de Otsu, acotado entre −20 y −15 dB; una escena por mes de la órbita más frecuente | Atraviesa nubes. El mar con viento sale rugoso y no se ve como agua; el agua bajo vegetación o entre edificios tampoco. Mejor para inundaciones en tierra. |
+
+La lectura del radar necesita `imagecodecs` (los COG de Sentinel-1 usan el predictor de coma flotante). Las colecciones c1 de Sentinel-2 empiezan en 2018, así que el selector de año empieza ahí.

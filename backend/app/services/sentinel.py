@@ -170,9 +170,26 @@ def search(geometry: dict, start: date, end: date, max_cloud: float = 70, limit:
     body = {"collections": [COLLECTION], "intersects": geometry, "limit": limit,
             "datetime": f"{start.isoformat()}T00:00:00Z/{end.isoformat()}T23:59:59Z",
             "query": {"eo:cloud_cover": {"lt": max_cloud}}, "sortby": [{"field": "properties.datetime", "direction": "asc"}]}
-    r = httpx.post(STAC, json=body, timeout=settings.external_timeout_s * 4)
-    r.raise_for_status()
-    return r.json().get("features", [])
+    # Earth Search entrega como mucho unas centenas por página: se siguen los enlaces «next».
+    # Un 502 o 503 pasajero se reintenta dos veces antes de rendirse.
+    import time
+
+    out: list[dict] = []
+    url, page = STAC, dict(body, limit=min(limit, 250))
+    for _ in range(40):
+        for attempt in range(3):
+            r = httpx.post(url, json=page, timeout=settings.external_timeout_s * 4)
+            if r.status_code not in (429, 502, 503, 504) or attempt == 2:
+                break
+            time.sleep(3 * (attempt + 1))
+        r.raise_for_status()
+        data = r.json()
+        out += data.get("features", [])
+        nxt = next((ln for ln in data.get("links", []) if ln.get("rel") == "next"), None)
+        if not nxt or len(out) >= limit:
+            break
+        url, page = nxt.get("href", url), nxt.get("body") or page
+    return out[:limit]
 
 
 def ndvi_series(geometry: dict, start: date, end: date, per_month: int = 2) -> list[NdviResult]:

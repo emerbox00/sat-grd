@@ -462,3 +462,5 @@ g[transform] > .v-label { fill: var(--ink2); }
 .exp-list h4 { margin: 0 0 6px; }
 .exp-list li { padding: 3px 0; }
 .exp-bar p { margin: 4px 0 0; }
+.vec .v-burn { fill: #b91c1c; }
+.sw-burn { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: #b91c1c; }
