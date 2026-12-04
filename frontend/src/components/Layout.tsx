@@ -6,6 +6,7 @@ import { LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
 import { Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
+import Logo from "./Logo";
 import { LevelBadge } from "./ui";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; tone?: string };
@@ -70,7 +71,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     </div>
     <header className="topbar">
       <button className="hamb" onClick={() => setMenu(!menu)} aria-label="Menú">☰</button>
-      <Link to="/" className="brand"><span className="logo" aria-hidden /><span>SAT-GRD</span></Link>
+      <Link to="/" className="brand" aria-label="SAT-GRD, inicio"><Logo size={26} /></Link>
       <select className="org" aria-label="Organización" value={org} onChange={() => {}}><option>{org}</option></select>
       <form className="search" onSubmit={search} role="search">
         <Search size={15} className="search-ico" aria-hidden />

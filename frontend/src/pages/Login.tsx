@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
+import Logo from "../components/Logo";
 import { useAuth } from "../context";
 
 export default function Login() {
@@ -16,7 +17,7 @@ export default function Login() {
   };
   return <div className="login">
     <form onSubmit={submit} className="card login-card">
-      <h1><span className="logo">◐</span> SAT-GRD</h1>
+      <h1 aria-label="SAT-GRD"><Logo size={34} /></h1>
       <p className="muted">Monitoreo geoespacial de infraestructuras y territorios</p>
       {notice && <p className="sim-note">{notice}</p>}
       <label className="field"><span>Correo</span><input value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required /></label>

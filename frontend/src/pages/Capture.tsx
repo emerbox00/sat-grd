@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import Logo from "../components/Logo";
 import { Capture as Cap, queue, syncPending } from "../capture/queue";
 import { newUuid, recordHash } from "../capture/record";
 import { useAuth } from "../context";
@@ -104,7 +105,7 @@ export default function CapturePage() {
 
   return <div className="cap">
     <header className="cap-h">
-      <Link to="/" className="cap-brand">◐ SAT-GRD</Link>
+      <Link to="/" className="cap-brand" aria-label="SAT-GRD, inicio"><Logo size={24} /></Link>
       <span className={`net ${online ? "on" : "off"}`} role="status">{online ? "● Con conexión" : "○ Sin conexión: se guarda en el teléfono"}</span>
     </header>
     <h1>Captura en campo</h1>

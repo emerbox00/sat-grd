@@ -1,9 +1,10 @@
 :root { --ink: #142430; --muted: #5b6b76; --line: #d9e1e6; --brand: #1f6f8b; --ok: #067647; --okbg: #e6f6ee; --bad: #b42318; --badbg: #fdecea; --na: #57636c; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); background: #f3f6f8; }
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.5; }
-header { background: #102a38; color: #e6eef2; padding: 28px 20px 24px; }
+header { background: #0b1117; color: #e6eef2; padding: 28px 20px 24px; }
 header > * { max-width: 920px; margin-left: auto; margin-right: auto; }
-.brand { margin: 0 auto 4px; letter-spacing: .1em; font-weight: 700; color: #6cc3df; }
+.brand { margin-top: 0; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; letter-spacing: .16em; font-weight: 800; color: #e6edf3; }
+.brand i { font-style: normal; color: #22d3ee; }
 h1 { margin: 0 auto 8px; font-size: 1.6rem; }
 .lead { margin-top: 0; color: #c9d9e1; }
 main { max-width: 920px; margin: 0 auto; padding: 20px; }
