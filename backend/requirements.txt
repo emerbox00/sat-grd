@@ -12,3 +12,6 @@ python-multipart==0.0.32
 reportlab==5.0.1
 pillow==12.3.0
 cryptography==50.0.1
+tifffile==2026.9.20
+scipy==1.18.1
+scikit-image==0.26.0
