@@ -4,14 +4,14 @@ import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
 import { LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
-import { Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, type LucideIcon } from "lucide-react";
+import { MapPinPlus, Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
 import { L } from "../i18n";
 import Logo from "./Logo";
 import { LangSwitch, ModuleSwitch } from "./ModuleEntry";
 import { LevelBadge } from "./ui";
 
-type NavItem = { to: string; label: string; icon: LucideIcon; tone?: string };
+type NavItem = { to: string; label: string; icon: LucideIcon; tone?: string; count?: "loose" };
 const NAV: { group?: string; items: NavItem[] }[] = [
   { items: [
     { to: "/", label: L("Resumen general", "Overview"), icon: LayoutGrid },
@@ -26,6 +26,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
   ] },
   { group: L("Operación", "Operations"), items: [
     { to: "/captura", label: L("Capturar en campo", "Capture in the field"), icon: Camera },
+    { to: "/sitios-nuevos", label: L("Fotos de sitios nuevos", "New-site photos"), icon: MapPinPlus, count: "loose" },
     { to: "/alertas", label: L("Alertas", "Alerts"), icon: TriangleAlert },
     { to: "/planes", label: L("Planes de acción", "Action plans"), icon: ClipboardCheck },
     { to: "/informes", label: L("Informes", "Reports"), icon: FileText },
@@ -45,6 +46,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [results, setResults] = useState<{ areas: Area[]; places: { name: string; lat: number; lon: number }[]; error?: string } | null>(null);
   const [notif, setNotif] = useState<Alert[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [loose, setLoose] = useState(0);
   const [openN, setOpenN] = useState(false);
   const [menu, setMenu] = useState(false);
   const [theme, setTheme] = useTheme();
@@ -52,6 +54,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     api.get<Alert[]>("/alerts?status=nueva").then(setNotif).catch(() => setNotif([]));
     api.get<Summary>("/dashboard/summary").then(setSummary).catch(() => setSummary(null));
+    api.get<{ total: number }>("/field-captures/loose").then((r) => setLoose(r.total)).catch(() => setLoose(0));
   }, [tick]);
 
   const search = async (e: FormEvent) => {
@@ -115,7 +118,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       {NAV.map((g, i) => <div key={i} className="nav-group">
         {g.group && <div className="nav-h">{g.group}</div>}
         {g.items.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
-          <n.icon size={16} className={n.tone ? `ico tone-${n.tone}` : "ico"} aria-hidden />{n.label}</NavLink>)}
+          <n.icon size={16} className={n.tone ? `ico tone-${n.tone}` : "ico"} aria-hidden />{n.label}
+          {n.count === "loose" && loose > 0 && <span className="nav-count" aria-label={L(`${loose} pendientes`, `${loose} pending`)}>{loose}</span>}</NavLink>)}
       </div>)}
       {summary && <div className="side-sum">
         {Object.entries(summary.alertas_activas).reverse().map(([k, v]) => <div key={k}><span>{LEVEL[k]}</span><b>{v}</b></div>)}

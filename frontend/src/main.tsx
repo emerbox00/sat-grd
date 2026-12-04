@@ -15,6 +15,7 @@ import Catalog from "./pages/Catalog";
 import Dashboard from "./pages/Dashboard";
 import GlobalMap from "./pages/GlobalMap";
 import Login from "./pages/Login";
+import NewSites from "./pages/NewSites";
 import PlanDetail from "./pages/PlanDetail";
 import Plans from "./pages/Plans";
 import Reports from "./pages/Reports";
@@ -38,6 +39,7 @@ function Gate() {
       <Route path="/mapa" element={<GlobalMap />} />
       <Route path="/areas" element={<Areas />} />
       <Route path="/areas/nueva" element={<AreaNew />} />
+      <Route path="/sitios-nuevos" element={<NewSites />} />
       <Route path="/areas/:id" element={<AreaDetail />} />
       <Route path="/alertas" element={<Alerts />} />
       <Route path="/alertas/:id" element={<AlertDetail />} />

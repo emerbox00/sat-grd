@@ -20,6 +20,9 @@ const MARCA: Record<string, string> = {
   sin_precision_gps: L("sin precisión de GPS", "no GPS accuracy"),
 };
 
+const NEW_SITE = "__sitio_nuevo__";
+const DIST: [string, string, string][] = [["cerca", "Menos de 10 m", "Under 10 m"], ["media", "Entre 10 y 30 m", "10 to 30 m"], ["lejos", "Más de 30 m", "Over 30 m"]];
+
 export default function CapturePage() {
   const { user, canWrite, logout } = useAuth();
   const [online, setOnline] = useState(navigator.onLine);
@@ -29,6 +32,7 @@ export default function CapturePage() {
   const [pos, setPos] = useState<Pos | null>(null);
   const [gpsErr, setGpsErr] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [distance, setDistance] = useState("");
   const [items, setItems] = useState<Cap[]>([]);
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,12 +55,12 @@ export default function CapturePage() {
     (async () => {
       const cached = (await queue.getKV<AreaLite[]>("areas")) ?? [];
       setAreas(cached);
-      setAreaId((await queue.getKV<string>("lastArea")) ?? cached[0]?.id ?? "");
+      setAreaId((await queue.getKV<string>("lastArea")) ?? cached[0]?.id ?? NEW_SITE);
       if (navigator.onLine) {
         try {
           const fresh = (await api.get<Area[]>("/areas")).map((a) => ({ id: a.id, code: a.code, name: a.name, is_simulated: a.is_simulated }));
           setAreas(fresh); await queue.setKV("areas", fresh);
-          setAreaId((cur) => (fresh.some((a) => a.id === cur) ? cur : fresh[0]?.id ?? ""));
+          setAreaId((cur) => (cur === NEW_SITE || fresh.some((a) => a.id === cur) ? cur : fresh[0]?.id ?? NEW_SITE));
         } catch { /* se usan las áreas guardadas */ }
       }
       await reload();
@@ -85,16 +89,17 @@ export default function CapturePage() {
     if (!photo || !pos || !areaId) return;
     setBusy(true);
     try {
-      const area = areas.find((a) => a.id === areaId)!;
-      const base = { client_uuid: newUuid(), area_id: areaId, captured_at: photo.at, lat: pos.lat.toFixed(7), lon: pos.lon.toFixed(7),
+      const isNew = areaId === NEW_SITE;
+      const area = isNew ? { name: L("Sitio nuevo", "New site") } : areas.find((a) => a.id === areaId)!;
+      const base = { client_uuid: newUuid(), area_id: isNew ? "" : areaId, captured_at: photo.at, lat: pos.lat.toFixed(7), lon: pos.lon.toFixed(7),
         accuracy: pos.acc.toFixed(1), photo_sha256: photo.sha, note: note.trim().slice(0, 500) };
-      const c: Cap = { ...base, area_name: area.name, record_hash: await recordHash(base), photo: photo.file,
+      const c: Cap = { ...base, distance, area_name: area.name, record_hash: await recordHash(base), photo: photo.file,
         photo_name: photo.file.name || "captura.jpg", photo_type: photo.file.type || "image/jpeg",
         device_info: `${navigator.userAgent.slice(0, 200)} · ${L("foto modificada", "photo modified")} ${new Date(photo.file.lastModified).toISOString()} · gps ${new Date(pos.at).toISOString()}`,
         status: "pendiente" };
       await queue.put(c);
       await queue.setKV("lastArea", areaId);
-      setPhoto(null); setNote("");
+      setPhoto(null); setNote(""); setDistance("");
       setMsg({ t: "ok", m: L(`Guardada en el teléfono. Hash ${c.photo_sha256.slice(0, 12)}…${navigator.onLine ? " Enviando…" : " Se enviará cuando haya señal."}`, `Saved on the phone. Hash ${c.photo_sha256.slice(0, 12)}…${navigator.onLine ? " Sending…" : " It will be sent when there is signal."}`) });
       await reload();
       if (navigator.onLine) sync();
@@ -120,7 +125,7 @@ export default function CapturePage() {
 
     <label className="field"><span>{L("Área", "Area")}</span>
       <select value={areaId} onChange={(e) => { setAreaId(e.target.value); queue.setKV("lastArea", e.target.value); }} aria-label={L("Área", "Area")}>
-        {areas.length === 0 && <option value="">{L("No hay áreas guardadas en el teléfono", "No areas saved on the phone")}</option>}
+        <option value={NEW_SITE}>{L("＋ Sitio nuevo (todavía sin área)", "＋ New site (no area yet)")}</option>
         {areas.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
       </select>
     </label>
@@ -129,12 +134,17 @@ export default function CapturePage() {
       <input type="file" accept="image/*" capture="environment" onChange={(e) => onPhoto(e.target.files?.[0])} aria-label={L("Tomar foto", "Take photo")} />
       {photo ? <img src={photo.url} alt={L("Foto capturada", "Captured photo")} /> : <span>📷 {L("Tomar foto", "Take photo")}</span>}
     </label>
+    <p className="cap-tip">{L("Para que la ubicación represente el sitio, tome la foto a menos de 20 m de lo que observa, si es seguro acercarse.", "So the location represents the site, take the photo less than 20 m from what you are observing, if it is safe to get close.")}</p>
     {photo && <p className="small mono">{L("SHA-256 calculado en este teléfono", "SHA-256 computed on this phone")}: {photo.sha}</p>}
 
     <div className={`gps ${pos ? "ok" : ""}`}>
       {pos ? <>📍 {pos.lat.toFixed(6)}, {pos.lon.toFixed(6)} · {L("precisión", "accuracy")} ±{Math.round(pos.acc)} m</> : <>📍 {gpsErr ?? L("Buscando señal GPS…", "Looking for GPS signal…")}</>}
     </div>
 
+    <fieldset className="cap-dist"><legend>{L("¿A qué distancia está de lo que fotografía?", "How far are you from what you are photographing?")}</legend>
+      {DIST.map(([v, es, en]) => <label key={v} className={distance === v ? "on" : ""}><input type="radio" name="dist" value={v} checked={distance === v} onChange={() => setDistance(v)} />{L(es, en)}</label>)}
+    </fieldset>
+    {areaId === NEW_SITE && <p className="small muted">{L("La foto llegará a OBSERVAR como sitio nuevo. Allí se crea el área a partir de su ubicación, o se agrega a un área cercana.", "The photo will reach OBSERVE as a new site. There the area is created from its location, or it is added to a nearby area.")}</p>}
     <label className="field"><span>{L("Nota corta", "Short note")} ({note.length}/500)</span>
       <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("Qué se ve, dónde exactamente, desde cuándo", "What you see, where exactly, since when")} />
     </label>

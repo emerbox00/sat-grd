@@ -394,3 +394,32 @@ class HistoryJob(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class LooseCapture(Base):
+    """Foto de campo tomada en un «sitio nuevo», todavía sin área. Al crear o elegir el área se convierte
+    en observación de esa área, conservando hashes, hora de captura y hora de recepción."""
+    __tablename__ = "loose_captures"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    client_uuid: Mapped[str] = mapped_column(String(64), unique=True)
+    captured_at: Mapped[datetime] = mapped_column(DateTime)
+    received_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    distance: Mapped[str] = mapped_column(String(20), default="")  # cerca | media | lejos | "" (no declarada)
+    note: Mapped[str] = mapped_column(Text, default="")
+    filename: Mapped[str] = mapped_column(String(300))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    storage_path: Mapped[str] = mapped_column(String(500))
+    device_sha256: Mapped[str] = mapped_column(String(64))
+    device_record_hash: Mapped[str] = mapped_column(String(64))
+    device_info: Mapped[str] = mapped_column(Text, default="")
+    integrity_flags: Mapped[list] = mapped_column(JSON, default=list)
+    assigned_area_id: Mapped[str | None] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"), nullable=True)
+    assigned_observation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

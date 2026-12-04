@@ -117,3 +117,11 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 - Una instalación con la demostración ya cargada en una base persistente recibe el área de Palomino en el siguiente arranque con `DEMO_SEED=true`.
 - Limitaciones: sin corrección de marea ni de oleaje; resolución de 10 m; el valor máximo de la aplicación (unos 280 m) cae en la desembocadura y no debe leerse como retroceso.
 - Activado el 4 de diciembre: el servidor público usa Neon (PostgreSQL con PostGIS, plan gratuito) con `FILES_IN_DB=1`. Comprobado con un análisis del pasado real y un reinicio del servicio: las observaciones y las imágenes siguieron ahí. La migración 0005 amplió `method` y `device_info`, que PostgreSQL limitaba a 200 y 300 caracteres.
+
+## Sitios nuevos desde CAPTURAR (diciembre de 2026)
+
+- En CAPTURAR se puede elegir «Sitio nuevo (todavía sin área)». La foto se verifica igual que una captura normal (hash de la foto y del registro, con el área vacía en el registro canónico) y queda en la tabla `loose_captures`.
+- Quien toma la foto declara la distancia a lo fotografiado: menos de 10 m, entre 10 y 30 m o más de 30 m. La aplicación recomienda tomarla a menos de 20 m si es seguro acercarse. La distancia queda en el método de la observación.
+- En OBSERVAR, «Fotos de sitios nuevos» agrupa las fotos a menos de 150 m entre sí y propone un rectángulo con 50 m de margen alrededor de ellas, de 100 m de lado como mínimo. Si hay un área a menos de 100 m, sugiere agregarlas a esa área.
+- Al crear el área (o elegir la cercana), cada foto pasa a ser una observación del área con su hora de captura, su hora de recepción, sus hashes y sus marcas, y la evidencia entra al registro encadenado.
+- Probado: 47 pruebas de backend, los dos E2E y un recorrido en navegador de teléfono a área nueva.

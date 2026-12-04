@@ -1,6 +1,6 @@
 import { L } from "../i18n";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import MapView, { DrawMode } from "../components/MapView";
 import { Card, Field, SourceBadge, useNotice } from "../components/ui";
@@ -9,6 +9,7 @@ import { useAsync } from "../hooks";
 import { CATEGORY, DOMAIN } from "../labels";
 import { parseCoordsList } from "../geomUtils";
 import type { Area, Geometry, Indicator, Source } from "../types";
+import type { LooseList } from "./NewSites";
 
 const BASE_IND = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"];
 
@@ -28,6 +29,20 @@ export default function AreaNew() {
   const [inds, setInds] = useState<string[]>([]);
   const [srcs, setSrcs] = useState<string[]>(["manual"]);
   const [busy, setBusy] = useState(false);
+  // Fotos de «sitio nuevo» desde OBSERVAR: el mapa se centra en ellas con el polígono propuesto.
+  const [sp] = useSearchParams();
+  const capIds = useMemo(() => (sp.get("capturas") ?? "").split(",").filter(Boolean), [sp]);
+  const [capCount, setCapCount] = useState(0);
+  useEffect(() => {
+    if (!capIds.length) return;
+    api.get<LooseList>("/field-captures/loose").then((r) => {
+      const g = r.grupos.find((x) => x.capturas.some((c) => capIds.includes(c.id)));
+      if (!g) return;
+      setGeom(g.poligono_propuesto);
+      setFly({ lon: g.centro[0], lat: g.centro[1] });
+      setCapCount(g.capturas.filter((c) => capIds.includes(c.id)).length);
+    }).catch((e) => notice.err((e as Error).message));
+  }, [capIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!cat.data) return;
@@ -75,6 +90,7 @@ export default function AreaNew() {
       const body = { ...f, geometry: geom, indicators: inds, source_codes: srcs, periodicity_days: f.periodicity_days ? +f.periodicity_days : null,
         monitoring_start: f.monitoring_start || null, monitoring_end: f.monitoring_end || null };
       const a = await api.post<Area>("/areas", body);
+      if (capIds.length) await api.post("/field-captures/loose/assign", { ids: capIds, area_id: a.id });
       nav(`/areas/${a.id}`);
     } catch (x) { notice.err((x as Error).message); } finally { setBusy(false); }
   };
@@ -84,6 +100,7 @@ export default function AreaNew() {
   return <form className="page" onSubmit={submit}>
     <div className="page-h row between"><h1>{L("Nueva área de monitoreo", "New monitoring area")}</h1><button className="btn primary" disabled={busy}>{busy ? L("Guardando…", "Saving…") : L("Guardar área", "Save area")}</button></div>
     {notice.node}
+    {capCount > 0 && <p className="ns-banner">{L(`Área a partir de ${capCount} foto(s) de campo. El polígono propuesto cubre 100 m alrededor de las fotos: ajústelo o redibújelo para que cubra lo que se observa. Al guardar, las fotos quedan como primeras observaciones del área.`, `Area from ${capCount} field photo(s). The proposed polygon covers 100 m around the photos: adjust or redraw it so it covers what is being observed. When you save, the photos become the area’s first observations.`)}</p>}
     <div className="grid-new">
       <div>
         <Card title={L("1. Ubicar y delimitar", "1. Locate and outline")}>

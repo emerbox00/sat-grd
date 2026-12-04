@@ -4,7 +4,7 @@ import { api, ApiError, token } from "../api";
 
 export interface Capture {
   client_uuid: string; area_id: string; area_name: string; captured_at: string; lat: string; lon: string;
-  accuracy: string; note: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
+  accuracy: string; note: string; distance?: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
   record_hash: string; device_info: string; status: "pendiente" | "enviada" | "error";
   error?: string; server?: { received_at?: string; hash_coincide?: boolean; marcas?: string[]; duplicado?: boolean; observation_id?: string };
 }
@@ -61,12 +61,20 @@ export async function syncPending(onProgress?: () => void): Promise<SyncResult> 
       for (const k of ["client_uuid", "captured_at", "lat", "lon", "accuracy", "note", "device_info"] as const) f.append(k, c[k]);
       f.append("device_sha256", c.photo_sha256);
       f.append("device_record_hash", c.record_hash);
+      f.append("distance", c.distance ?? "");
       try {
-        const r = await api.post<{ duplicado: boolean; hash_coincide?: boolean; marcas?: string[]; observation: { id: string; received_at: string; evidence: { hash_match: boolean | null }[]; integrity_flags: string[] } }>(`/areas/${c.area_id}/field-captures`, f);
+        if (!c.area_id) {
+          // Sitio nuevo: llega sin área y espera en OBSERVAR a que se cree o elija el área.
+          const r = await api.post<{ duplicado: boolean; hash_coincide?: boolean; marcas?: string[]; captura: { id: string; received_at: string; hash_match: boolean; integrity_flags: string[] } }>("/field-captures", f);
+          c.server = { received_at: r.captura.received_at, hash_coincide: r.hash_coincide ?? r.captura.hash_match,
+            marcas: r.marcas ?? r.captura.integrity_flags, duplicado: r.duplicado };
+        } else {
+          const r = await api.post<{ duplicado: boolean; hash_coincide?: boolean; marcas?: string[]; observation: { id: string; received_at: string; evidence: { hash_match: boolean | null }[]; integrity_flags: string[] } }>(`/areas/${c.area_id}/field-captures`, f);
+          c.server = { received_at: r.observation.received_at, hash_coincide: r.hash_coincide ?? r.observation.evidence[0]?.hash_match ?? undefined,
+            marcas: r.marcas ?? r.observation.integrity_flags, duplicado: r.duplicado, observation_id: r.observation.id };
+        }
         c.status = "enviada";
         c.error = undefined;
-        c.server = { received_at: r.observation.received_at, hash_coincide: r.hash_coincide ?? r.observation.evidence[0]?.hash_match ?? undefined,
-          marcas: r.marcas ?? r.observation.integrity_flags, duplicado: r.duplicado, observation_id: r.observation.id };
         await queue.put(c);
         sent++;
       } catch (e) {
