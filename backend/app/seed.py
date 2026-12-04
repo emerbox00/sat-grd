@@ -201,29 +201,32 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     rule(a1, "GEO-ACEL-DESPL", "abs_gt", 5, "alta", "Aceleración del asentamiento > 5 mm/año²",
          "aceleracion_desplazamiento")
 
-    # 2. Territorio y riesgos: erosión costera en Puerto Colombia
+    # 2. Territorio y riesgos: línea de costa REAL de Puerto Colombia trazada con Sentinel-2
     a2 = create_area(db, analyst, AreaIn(
-        name="Litoral de Puerto Colombia (ejemplo)", domain="riesgos", observation_type="Erosión costera",
+        name="Litoral de Puerto Colombia", domain="riesgos", observation_type="Erosión costera",
         geometry=COSTA_PC, country="Colombia", admin_location="Puerto Colombia (Atlántico)",
-        responsible="Analista Demo", periodicity_days=180, monitoring_start=today - timedelta(days=1100),
-        purpose="Retroceso de la línea de costa entre el muelle y Pradomar. Delimitación aproximada. " + aviso,
-        indicators=["GEN-SUPERFICIE", "CAL-DIAS-ULTIMA-OBS", "HID-DESPL-COSTA", "HID-TASA-COSTA",
-                    "RIE-SUP-AFECTADA"]), simulated=True)
-    bounds = [COSTA_PC_BBOX[0], COSTA_PC_BBOX[1], COSTA_PC_BBOX[2], COSTA_PC_BBOX[3]]
-    for k, (days, off) in enumerate(((1080, 0.0), (720, 0.00012), (360, 0.00022), (20, 0.00035))):
-        line = {"type": "LineString", "coordinates": [[x + off * 0.8, y - off * 0.6] for x, y in COSTA_LINEA]}
-        o = obs(a2, kind="geometria", variable="linea_costa", geometry=line, image_bounds=bounds,
-                acquisition_date=today - timedelta(days=days), quality="aceptable", spatial_resolution_m=10,
-                method="Digitalización sobre imagen (simulada)", notes="Marea no registrada")
-        content = _demo_png(f"{(today - timedelta(days=days)).date()}", int(off * 100000))
+        responsible="Analista Demo", periodicity_days=365, monitoring_start=datetime(2018, 1, 1),
+        purpose="Posición de la orilla entre el casco urbano y Pradomar, una escena despejada por año desde 2018. "
+                "Cada línea se trazó con el índice de agua NDWI de Sentinel-2 a 10 m. No hay corrección de marea "
+                "ni de oleaje: diferencias menores de unos 10 a 15 m pueden deberse a eso.",
+        indicators=["GEN-SUPERFICIE", "CAL-DIAS-ULTIMA-OBS", "HID-DESPL-COSTA", "HID-TASA-COSTA"]))
+    costa = json.loads((Path(__file__).parent / "data" / "costa_puerto_colombia.json").read_text(encoding="utf-8"))
+    for e in costa["escenas"]:
+        o = obs(a2, kind="geometria", variable="linea_costa", geometry={"type": "LineString", "coordinates": e["line"]},
+                image_bounds=list(COSTA_PC_BBOX), cloud_cover_pct=e["cloud_pct_area"], spatial_resolution_m=10,
+                acquisition_date=datetime.fromisoformat(e["acquired"].replace("Z", "+00:00")).replace(tzinfo=None),
+                quality="buena", nature="medicion_calculada", source_code="sentinel2",
+                method="Orilla por NDWI (B03−B08)/(B03+B08) > 0 conectado al mar, Sentinel-2 L2A",
+                notes=f"Escena {e['scene_id']} · marea no registrada", _real=True)
+        content = (Path(__file__).parent / "data" / "costa" / e["image"]).read_bytes()
         rel, digest = storage.save(a2.org_id, a2.id, content, ".png")
-        ev = Evidence(area_id=a2.id, observation_id=o.id, filename=f"litoral_simulado_{k + 1}.png",
+        ev = Evidence(area_id=a2.id, observation_id=o.id, filename=f"sentinel2_color_real_{e['acquired'][:10]}.png",
                       content_type="image/png", size_bytes=len(content), sha256=digest, storage_path=rel,
                       created_by=analyst.id)
         db.add(ev)
         ledger.record_evidence(db, ev)
     rule(a2, "HID-DESPL-COSTA", "gt", 15, "preventiva", "Retroceso medio de la costa > 15 m", "cambio_fisico",
-         "Contrastar con datos de marea y repetir la digitalización con imagen de alta resolución")
+         "Contrastar con datos de marea y repetir la medición con imagen de alta resolución")
 
     # 3. Agricultura y ganadería: bloque de banano en Zona Bananera, con NDVI REAL de Sentinel-2
     a3 = create_area(db, analyst, AreaIn(

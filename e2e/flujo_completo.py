@@ -176,7 +176,7 @@ with sync_playwright() as p:
 
         step(17, "Comparador de imágenes con datos SIMULADOS de litoral")
         page.goto(args.url + "/areas?q=Litoral")
-        page.get_by_role("link", name="Litoral de Puerto Colombia (ejemplo)").click()
+        page.get_by_role("link", name="Litoral de Puerto Colombia").click()
         page.get_by_role("tab", name="Comparar fechas").click()
         expect(page.get_by_text("Comparación visual de imágenes")).to_be_visible()
         expect(page.get_by_text("Desplazamiento de línea")).to_be_visible()

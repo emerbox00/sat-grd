@@ -4,22 +4,33 @@ import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
 import { LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
+import { Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, type LucideIcon } from "lucide-react";
+import { useTheme } from "../theme";
 import { LevelBadge } from "./ui";
 
-const NAV: { to: string; label: string; icon: string }[] = [
-  { to: "/", label: "Resumen general", icon: "◧" },
-  { to: "/mapa", label: "Mapa global", icon: "◍" },
-  { to: "/areas", label: "Áreas monitoreadas", icon: "▢" },
-  { to: "/areas?domain=infraestructura", label: "Infraestructuras", icon: "⌸" },
-  { to: "/areas?domain=riesgos", label: "Territorio y riesgos", icon: "⛰" },
-  { to: "/areas?domain=agricultura", label: "Agricultura y ganadería", icon: "❦" },
-  { to: "/areas?domain=urbano", label: "Ciudades", icon: "▦" },
-  { to: "/captura", label: "Captura en campo", icon: "◉" },
-  { to: "/alertas", label: "Alertas", icon: "⚠" },
-  { to: "/planes", label: "Planes de acción", icon: "☑" },
-  { to: "/informes", label: "Informes", icon: "⎙" },
-  { to: "/fuentes", label: "Fuentes de datos", icon: "⇄" },
-  { to: "/indicadores", label: "Indicadores", icon: "ƒ" },
+type NavItem = { to: string; label: string; icon: LucideIcon; tone?: string };
+const NAV: { group?: string; items: NavItem[] }[] = [
+  { items: [
+    { to: "/", label: "Resumen general", icon: LayoutGrid },
+    { to: "/mapa", label: "Mapa global", icon: MapIcon },
+    { to: "/areas", label: "Áreas monitoreadas", icon: SquareStack },
+  ] },
+  { group: "Dominios", items: [
+    { to: "/areas?domain=infraestructura", label: "Infraestructuras", icon: Waypoints, tone: "infra" },
+    { to: "/areas?domain=riesgos", label: "Territorio y riesgos", icon: Mountain, tone: "riesgos" },
+    { to: "/areas?domain=agricultura", label: "Agricultura y ganadería", icon: Sprout, tone: "agri" },
+    { to: "/areas?domain=urbano", label: "Ciudades", icon: Building2, tone: "urbano" },
+  ] },
+  { group: "Operación", items: [
+    { to: "/captura", label: "Captura en campo", icon: Camera },
+    { to: "/alertas", label: "Alertas", icon: TriangleAlert },
+    { to: "/planes", label: "Planes de acción", icon: ClipboardCheck },
+    { to: "/informes", label: "Informes", icon: FileText },
+  ] },
+  { group: "Datos", items: [
+    { to: "/fuentes", label: "Fuentes de datos", icon: Database },
+    { to: "/indicadores", label: "Indicadores", icon: Sigma },
+  ] },
 ];
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -33,6 +44,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [openN, setOpenN] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [theme, setTheme] = useTheme();
 
   useEffect(() => {
     api.get<Alert[]>("/alerts?status=nueva").then(setNotif).catch(() => setNotif([]));
@@ -50,11 +62,18 @@ export default function Layout({ children }: { children: ReactNode }) {
   };
 
   return <div className={`shell ${menu ? "menu-open" : ""}`}>
+    <div className="status-strip" role="status">
+      <span className="live"><span className="live-dot" aria-hidden />Datos en vivo · Caribe colombiano</span>
+      {summary && <span>Fuentes verificadas {summary.fuentes.conectadas}/{summary.fuentes.total}</span>}
+      {summary && <span>Alertas abiertas {Object.values(summary.alertas_activas).reduce((a, b) => a + b, 0)}</span>}
+      <span className="ver">v0.3.0</span>
+    </div>
     <header className="topbar">
       <button className="hamb" onClick={() => setMenu(!menu)} aria-label="Menú">☰</button>
-      <Link to="/" className="brand"><span className="logo" aria-hidden>◐</span>SAT-GRD</Link>
+      <Link to="/" className="brand"><span className="logo" aria-hidden /><span>SAT-GRD</span></Link>
       <select className="org" aria-label="Organización" value={org} onChange={() => {}}><option>{org}</option></select>
       <form className="search" onSubmit={search} role="search">
+        <Search size={15} className="search-ico" aria-hidden />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar área, lugar o «lat, lon»" aria-label="Búsqueda global" />
         {results && <div className="dropdown" onMouseLeave={() => setResults(null)}>
           {results.areas.length > 0 && <><h4>Áreas</h4>{results.areas.slice(0, 6).map((a) => <button type="button" key={a.id} onClick={() => { setResults(null); nav(`/areas/${a.id}`); }}>{a.code} · {a.name}</button>)}</>}
@@ -69,11 +88,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         <input type="date" value={to} onChange={(e) => setRange(from, e.target.value)} aria-label="Hasta" />
         {(from || to) && <button className="btn sm" onClick={() => setRange("", "")}>Todo</button>}
       </div>
-      <Link to="/fuentes" className="datastate" title="Estado de las fuentes de datos">
-        {summary ? `Fuentes ${summary.fuentes.conectadas}/${summary.fuentes.total} verificadas` : "Fuentes…"}
-      </Link>
       <div className="notif">
-        <button className="btn ghost" onClick={() => setOpenN(!openN)} aria-label={`${notif.length} alertas nuevas`}>🔔<span className="count">{notif.length}</span></button>
+        <button className="btn ghost icon" onClick={() => setOpenN(!openN)} aria-label={`${notif.length} alertas nuevas`}><Bell size={18} />{notif.length > 0 && <span className="count">{notif.length}</span>}</button>
         {openN && <div className="dropdown right" onMouseLeave={() => setOpenN(false)}>
           <h4>Alertas nuevas sin revisar</h4>
           {notif.length === 0 ? <p className="muted small">No hay alertas nuevas.</p> : notif.slice(0, 8).map((a) =>
@@ -81,18 +97,25 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Link to="/alertas" onClick={() => setOpenN(false)} className="small">Ver todas</Link>
         </div>}
       </div>
+      <button className="btn ghost icon" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        aria-label={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"} title={theme === "dark" ? "Tema claro" : "Tema oscuro"}>
+        {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+      </button>
       <div className="profile">
-        <span title={user?.email}>{user?.name} · <i>{user?.role}</i></span>
-        <button className="btn sm" onClick={logout}>Salir</button>
+        <span className="who" title={user?.email}><b>{user?.name}</b><small>{user?.role}</small></span>
+        <button className="btn ghost icon" onClick={logout} aria-label="Salir" title="Salir"><LogOut size={17} /></button>
       </div>
     </header>
     <nav className="sidebar" onClick={() => setMenu(false)}>
-      {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
-        <span aria-hidden>{n.icon}</span>{n.label}</NavLink>)}
+      {NAV.map((g, i) => <div key={i} className="nav-group">
+        {g.group && <div className="nav-h">{g.group}</div>}
+        {g.items.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
+          <n.icon size={16} className={n.tone ? `ico tone-${n.tone}` : "ico"} aria-hidden />{n.label}</NavLink>)}
+      </div>)}
       {summary && <div className="side-sum">
         {Object.entries(summary.alertas_activas).reverse().map(([k, v]) => <div key={k}><span>{LEVEL[k]}</span><b>{v}</b></div>)}
       </div>}
-      <a href="/verificador.html" target="_blank" rel="noopener"><span aria-hidden>✓</span>Verificador público</a>
+      <a href="/verificador.html" target="_blank" rel="noopener"><ShieldCheck size={16} className="ico" aria-hidden />Verificador público</a>
       <div className="side-foot">Fase 1c · v0.3.0</div>
     </nav>
     <main className="content">{children}</main>

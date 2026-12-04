@@ -104,13 +104,15 @@ def read_window(url: str, transform: list[float], bounds: tuple[float, float, fl
         if not tw:
             raise SentinelError("El GeoTIFF no está organizado en teselas")
         tiles_x = math.ceil(page.imagewidth / tw)
-        out = np.zeros((r1 - r0, c1 - c0), dtype=page.dtype)
+        spp = page.samplesperpixel
+        out = np.zeros((r1 - r0, c1 - c0) + ((spp,) if spp > 1 else ()), dtype=page.dtype)
         for ty in range(r0 // th, (r1 - 1) // th + 1):
             for tx in range(c0 // tw, (c1 - 1) // tw + 1):
                 idx = ty * tiles_x + tx
                 off, cnt = page.dataoffsets[idx], page.databytecounts[idx]
                 data = f.read_range(off, cnt)
-                arr = page.decode(data, idx)[0].reshape(th, tw)
+                arr = page.decode(data, idx)[0]
+                arr = arr.reshape((th, tw, spp) if spp > 1 else (th, tw))
                 ys, xs = ty * th, tx * tw
                 a0, a1 = max(r0, ys), min(r1, ys + th)
                 b0, b1 = max(c0, xs), min(c1, xs + tw)

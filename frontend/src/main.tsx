@@ -20,8 +20,10 @@ import Reports from "./pages/Reports";
 import Sources from "./pages/Sources";
 import "./styles.css";
 import { registerSW } from "virtual:pwa-register";
+import { applyTheme, storedTheme } from "./theme";
 
 registerSW({ immediate: true });
+applyTheme(storedTheme());
 
 function Gate() {
   const { user, ready } = useAuth();

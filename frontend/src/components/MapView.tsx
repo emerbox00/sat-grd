@@ -1,6 +1,7 @@
 import maplibregl, { GeoJSONSource, LngLatBoundsLike, Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "../theme";
 import type { Alert, Area, Geometry } from "../types";
 
 export type DrawMode = "point" | "line" | "polygon" | "rectangle" | null;
@@ -14,6 +15,7 @@ export const DOMAIN_COLOR: Record<string, string> = {
   agricultura: "#4ade80", urbano: "#94a3b8", otro: "#facc15",
 };
 // El mapa base de OpenStreetMap se invierte y desatura para leerse sobre la interfaz oscura.
+const LIGHT_BASE = { "raster-brightness-min": 0, "raster-brightness-max": 1, "raster-saturation": -0.35, "raster-hue-rotate": 0, "raster-contrast": 0 } as never;
 const DARK_BASE = { "raster-brightness-min": 1, "raster-brightness-max": 0.08, "raster-saturation": -0.75, "raster-hue-rotate": 180, "raster-contrast": 0.1 } as never;
 const LEVEL_COLOR = ["match", ["get", "level"], "critica", "#e11d48", "alta", "#f87171", "preventiva", "#f59e0b", "#60a5fa"];
 
@@ -44,6 +46,7 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
   const [failed, setFailed] = useState<string | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const [base, setBase] = useState(true);
+  const [theme] = useTheme();
   const [pts, setPts] = useState<[number, number][]>([]);
   const ptsRef = useRef(pts); ptsRef.current = pts;
   const drawRef = useRef(draw); drawRef.current = draw;
@@ -59,7 +62,7 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
         style: {
           version: 8,
           sources: { base: { type: "raster", tiles: [TILES], tileSize: 256, attribution: ATTRIB, maxzoom: 19 } },
-          layers: [{ id: "bg", type: "background", paint: { "background-color": "#0b1117" } }, { id: "base", type: "raster", source: "base", paint: DARK_BASE }],
+          layers: [{ id: "bg", type: "background", paint: { "background-color": theme === "dark" ? "#0b1117" : "#e9edf1" } }, { id: "base", type: "raster", source: "base", paint: theme === "dark" ? DARK_BASE : LIGHT_BASE }],
         },
       });
     } catch (e) {
@@ -168,6 +171,15 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
     const m = map.current; if (!m || !ready) return;
     m.setLayoutProperty("base", "visibility", base ? "visible" : "none");
   }, [base, ready]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    const p = (theme === "dark" ? DARK_BASE : LIGHT_BASE) as Record<string, number>;
+    for (const [k, v] of Object.entries(p)) m.setPaintProperty("base", k, v);
+    m.setPaintProperty("bg", "background-color", theme === "dark" ? "#0b1117" : "#e9edf1");
+    for (const id of ["areas-pt", "draft-pt", "alerts-pt"]) if (m.getLayer(id)) m.setPaintProperty(id, "circle-stroke-color", theme === "dark" ? "#0b1117" : "#ffffff");
+  }, [theme, ready]);
 
   const finish = () => {
     const d = draw; if (!d?.mode) return;

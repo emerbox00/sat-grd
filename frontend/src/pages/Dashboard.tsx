@@ -1,3 +1,4 @@
+import { Activity, ClipboardCheck, Database, Eye, Hourglass, Layers, SquareStack, Wrench, type LucideIcon } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell } from "recharts";
 import { api } from "../api";
@@ -10,8 +11,12 @@ import type { Alert, Area, Summary } from "../types";
 
 const LV_COLORS: Record<string, string> = { informativa: "#60a5fa", preventiva: "#f59e0b", alta: "#f87171", critica: "#e11d48" };
 
-function Kpi({ label, value, to, hint }: { label: string; value: number | string; to: string; hint?: string }) {
-  return <Link to={to} className="kpi" title={hint}><span>{label}</span><b>{value}</b><small>Ver origen →</small></Link>;
+function Kpi({ label, value, to, hint, icon: Icon, tone = "" }: { label: string; value: number | string; to: string; hint?: string; icon: LucideIcon; tone?: string }) {
+  const v = typeof value === "number" && value < 10 ? String(value).padStart(2, "0") : value;
+  return <Link to={to} className={`kpi ${tone}`} title={hint}>
+    <span className="kpi-top"><span className="kpi-l">{label}</span><Icon size={16} className="kpi-ico" aria-hidden /></span>
+    <b className="kpi-v">{v}</b>{hint ? <span className="kpi-n">{hint}</span> : <span className="kpi-n">Ver origen →</span>}
+  </Link>;
 }
 
 export default function Dashboard() {
@@ -29,18 +34,19 @@ export default function Dashboard() {
   return <div className="page">
     <div className="page-h">
       <h1>Resumen general</h1>
-      {d.areas_simuladas > 0 && <p className="sim-note"><SimBadge /> {d.areas_simuladas} de {d.areas} áreas contienen datos simulados de demostración. Las cifras se calculan sobre los registros existentes; no deben usarse para decisiones.</p>}
+      <p className="muted">Monitoreo de territorio e infraestructura con evidencia verificable</p>
+      {d.areas_simuladas > 0 && <p className="sim-quiet"><SimBadge /> {d.areas_simuladas} de {d.areas} áreas usan registros de ejemplo; las demás tienen solo datos reales.</p>}
     </div>
     {d.areas === 0 ? <Empty>No hay áreas monitoreadas. <Link to="/areas/nueva" className="btn primary">Crear la primera área</Link></Empty> : <>
       <div className="kpis">
-        <Kpi label="Áreas monitoreadas" value={d.areas} to="/areas" />
-        <Kpi label="Observaciones vigentes" value={d.observaciones} to="/informes" />
-        <Kpi label="Alertas activas" value={totalActive} to="/alertas?only_open=1" hint={Object.entries(d.alertas_activas).map(([k, v]) => `${LEVEL[k]}: ${v}`).join(" · ")} />
-        <Kpi label="Áreas con cambios detectados" value={d.areas_con_cambios} to={`/areas?ids=${d.ids.areas_con_cambios.join(",")}`} />
-        <Kpi label="Inspección pendiente" value={d.areas_inspeccion_pendiente} to={`/areas?ids=${d.ids.areas_inspeccion_pendiente.join(",")}`} hint="Inspección vencida según periodicidad o sin inspección validada" />
-        <Kpi label="Intervenciones pendientes" value={d.planes_pendientes} to="/planes" />
-        <Kpi label="Sin datos recientes" value={d.areas_sin_datos_recientes} to={`/areas?ids=${d.ids.areas_sin_datos_recientes.join(",")}`} hint="Última observación más antigua que la periodicidad configurada" />
-        <Kpi label="Fuentes verificadas" value={`${d.fuentes.conectadas}/${d.fuentes.total}`} to="/fuentes" hint={`${d.fuentes.sin_verificar} sin verificar`} />
+        <Kpi icon={SquareStack} label="Áreas monitoreadas" value={d.areas} to="/areas" />
+        <Kpi icon={Eye} label="Observaciones vigentes" value={d.observaciones} to="/informes" />
+        <Kpi icon={Activity} tone="t-prev" label="Alertas activas" value={totalActive} to="/alertas?only_open=1" hint={Object.entries(d.alertas_activas).filter(([, v]) => v).map(([k, v]) => `${v} ${LEVEL[k].toLowerCase()}`).join(" · ") || "ninguna"} />
+        <Kpi icon={Layers} label="Áreas con cambios" value={d.areas_con_cambios} to={`/areas?ids=${d.ids.areas_con_cambios.join(",")}`} />
+        <Kpi icon={ClipboardCheck} tone="t-warn" label="Inspección pendiente" value={d.areas_inspeccion_pendiente} to={`/areas?ids=${d.ids.areas_inspeccion_pendiente.join(",")}`} hint="Vencida según periodicidad" />
+        <Kpi icon={Wrench} label="Intervenciones pendientes" value={d.planes_pendientes} to="/planes" />
+        <Kpi icon={Hourglass} label="Sin datos recientes" value={d.areas_sin_datos_recientes} to={`/areas?ids=${d.ids.areas_sin_datos_recientes.join(",")}`} hint="Más antiguos que su periodicidad" />
+        <Kpi icon={Database} tone="t-brand" label="Fuentes verificadas" value={`${d.fuentes.conectadas}/${d.fuentes.total}`} to="/fuentes" hint={d.fuentes.sin_verificar ? `${d.fuentes.sin_verificar} sin verificar` : "todas verificadas"} />
       </div>
       <div className="grid-main">
         <Card title="Mapa de áreas y alertas activas" actions={<Link to="/mapa" className="btn sm">Abrir mapa global</Link>}>
@@ -54,7 +60,7 @@ export default function Dashboard() {
                 <div className="row between"><LevelBadge level={a.level} /><AlertStatusBadge s={a.status} /></div>
                 <b>{a.title}</b>
                 <div className="small muted">{ALERT_TYPE[a.alert_type] ?? a.alert_type} · valor {fmtNum(a.observed_value)} {a.unit} (umbral {fmtNum(a.threshold)}) · tendencia: {trend(a)}</div>
-                <div className="small">Acción: {a.recommended_action.slice(0, 110)}{a.recommended_action.length > 110 ? "…" : ""}</div>
+                {a.recommended_action && <div className="prio-action">Acción: {a.recommended_action.slice(0, 110)}{a.recommended_action.length > 110 ? "…" : ""}</div>}
                 <div className="small muted">Responsable: {a.assignee || "sin asignar"} · desde {fmtDate(a.created_at)} · puntuación {a.priority.puntuacion}{a.is_simulated && " · SIMULADO"}</div>
               </Link></li>)}</ol>}
         </Card>
@@ -63,18 +69,16 @@ export default function Dashboard() {
         <Card title="Alertas activas por nivel">
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={Object.entries(d.alertas_activas).map(([k, v]) => ({ k: LEVEL[k], v, c: LV_COLORS[k] }))}>
-              <CartesianGrid stroke="#eef1f3" /><XAxis dataKey="k" fontSize={11} /><YAxis allowDecimals={false} fontSize={11} width={30} /><Tooltip />
+              <CartesianGrid vertical={false} /><XAxis dataKey="k" fontSize={11} /><YAxis allowDecimals={false} fontSize={11} width={30} /><Tooltip />
               <Bar dataKey="v" name="Alertas" isAnimationActive={false}>{Object.keys(d.alertas_activas).map((k) => <Cell key={k} fill={LV_COLORS[k]} />)}</Bar>
             </BarChart>
           </ResponsiveContainer>
         </Card>
         <Card title="Áreas por dominio">
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={byDomain} layout="vertical" margin={{ left: 30 }}>
-              <XAxis type="number" allowDecimals={false} fontSize={11} /><YAxis type="category" dataKey="l" fontSize={10} width={120} /><Tooltip />
-              <Bar dataKey="n" name="Áreas" fill="#22d3ee" isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
+          <ul className="dist">{byDomain.map((x) => <li key={x.k}>
+            <div className="row between"><span>{x.l}</span><b className={`mono tone-${x.k}`}>{String(x.n).padStart(2, "0")}</b></div>
+            <div className="bar"><i className={`fill-${x.k}`} style={{ width: `${(100 * x.n) / areas.data!.length}%` }} /></div>
+          </li>)}</ul>
         </Card>
         <Card title="Calidad y actualización">
           <ul className="plain">

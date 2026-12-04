@@ -318,7 +318,7 @@ def test_demo_seed_is_flagged_and_generates_alerts(client, analyst):
         seed_demo(db, users)
         db.commit()
     areas = [a for a in client.get("/api/areas", headers=analyst).json() if a["is_simulated"]]
-    assert len(areas) == 3 and all(a["name"].endswith("(ejemplo)") for a in areas)
+    assert len(areas) == 2 and all(a["name"].endswith("(ejemplo)") for a in areas)
     real = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == "Bloque de banano, Zona Bananera"]
     assert len(real) == 1 and not real[0]["is_simulated"]
     obs = client.get(f"/api/areas/{real[0]['id']}/observations", headers=analyst).json()
@@ -328,5 +328,5 @@ def test_demo_seed_is_flagged_and_generates_alerts(client, analyst):
     assert {"umbral_superado", "tendencia_anormal", "aceleracion_desplazamiento", "cambio_fisico",
             "revision_profesional", "inspeccion_pendiente"} <= types
     s = client.get("/api/dashboard/summary", headers=analyst).json()
-    assert s["areas_simuladas"] == 3
+    assert s["areas_simuladas"] == 2
     json.dumps(s)  # serializable
