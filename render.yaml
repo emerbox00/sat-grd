@@ -1,0 +1,33 @@
+# Despliegue gratuito en Render: Dashboard → New → Blueprint → elegir este repositorio.
+# El plan gratuito duerme el servicio tras 15 minutos sin visitas y tarda cerca de un minuto en despertar.
+services:
+  - type: web
+    name: sat-grd
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SIGNING_KEY_B64
+        generateValue: true
+      - key: DATABASE_URL
+        value: sqlite:////tmp/satgrd.db
+      - key: STORAGE_DIR
+        value: /tmp/satgrd-storage
+      - key: DEMO_PASSWORD
+        value: satgrd-demo
+      - key: INSTANCE_NAME
+        value: SAT-GRD · demostración pública (datos simulados)
+      - key: DEMO_NOTICE
+        value: "Demostración pública con datos simulados. Entre con analista@satgrd.local y la contraseña satgrd-demo. Los datos se reinician cuando el servidor se duerme tras 15 minutos sin uso; el primer acceso puede tardar un minuto."
+      - key: TOKEN_TTL_HOURS
+        value: "72"
+      - key: NOMINATIM_USER_AGENT
+        value: SAT-GRD/0.2 (demostración pública; https://github.com/)

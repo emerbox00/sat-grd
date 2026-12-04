@@ -24,7 +24,7 @@ class Settings:
     storage_dir: Path = field(default_factory=lambda: Path(os.getenv("STORAGE_DIR", "./storage")))
     max_upload_mb: int = field(default_factory=lambda: int(os.getenv("MAX_UPLOAD_MB", "25")))
     cors_origins: list[str] = field(
-        default_factory=lambda: [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
+        default_factory=lambda: [o.strip() for o in (os.getenv("CORS_ORIGINS") or "http://localhost:5173").split(",") if o.strip()]
     )
     nominatim_url: str = field(default_factory=lambda: os.getenv("NOMINATIM_URL", "https://nominatim.openstreetmap.org"))
     nominatim_user_agent: str = field(
@@ -39,8 +39,14 @@ class Settings:
     max_cloud_cover_pct: float = field(default_factory=lambda: float(os.getenv("MAX_CLOUD_COVER_PCT", "60")))
     login_rate_per_min: int = field(default_factory=lambda: int(os.getenv("LOGIN_RATE_PER_MIN", "10")))
     instance_name: str = field(default_factory=lambda: os.getenv("INSTANCE_NAME", "SAT-GRD (instancia de desarrollo)"))
-    public_url: str = field(default_factory=lambda: os.getenv("PUBLIC_URL", "http://localhost:8080"))
-    verifier_url: str = field(default_factory=lambda: os.getenv("VERIFIER_URL", "/verificador.html"))
+    # Render define RENDER_EXTERNAL_URL automáticamente con la dirección pública del servicio.
+    public_url: str = field(default_factory=lambda: os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL")
+                            or "http://localhost:8080")
+    verifier_url: str = field(default_factory=lambda: os.getenv("VERIFIER_URL") or (
+        f"{os.environ['RENDER_EXTERNAL_URL'].rstrip('/')}/verificador.html" if os.getenv("RENDER_EXTERNAL_URL")
+        else "/verificador.html"))
+    static_dir: Path | None = field(default_factory=lambda: Path(os.environ["STATIC_DIR"]) if os.getenv("STATIC_DIR") else None)
+    demo_notice: str = field(default_factory=lambda: os.getenv("DEMO_NOTICE", ""))
     signing_key_b64: str | None = field(default_factory=lambda: os.getenv("SIGNING_KEY_B64") or None)
     clock_skew_tolerance_s: int = field(default_factory=lambda: int(os.getenv("CLOCK_SKEW_TOLERANCE_S", "300")))
     environment: str = field(default_factory=lambda: os.getenv("ENVIRONMENT", "development"))

@@ -34,7 +34,7 @@ def signing_key():
     from ..services import signing
 
     return {"algoritmo": "Ed25519", "clave_publica": signing.public_key_b64(), "huella": signing.fingerprint(),
-            "instancia": settings.instance_name, "url": settings.public_url}
+            "instancia": settings.instance_name, "url": settings.public_url, "aviso": settings.demo_notice}
 
 
 @router.get("/sources", response_model=list[SourceOut])

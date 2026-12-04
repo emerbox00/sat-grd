@@ -22,13 +22,24 @@ from ..config import settings
 log = logging.getLogger("satgrd.signing")
 
 
+def seed_from_secret(value: str) -> bytes:
+    """32 bytes en base64 se usan tal cual. Cualquier otro secreto (p. ej., el valor aleatorio que
+    genera Render) se convierte en semilla con SHA-256, de forma estable."""
+    try:
+        raw = base64.b64decode(value, validate=True)
+        if len(raw) == 32:
+            return raw
+    except ValueError:
+        pass
+    if len(value) < 32:
+        raise RuntimeError("SIGNING_KEY_B64 es demasiado corta: use 32 bytes en base64 o un secreto aleatorio largo")
+    return hashlib.sha256(value.encode("utf-8")).digest()
+
+
 @lru_cache(maxsize=1)
 def private_key() -> Ed25519PrivateKey:
     if settings.signing_key_b64:
-        raw = base64.b64decode(settings.signing_key_b64)
-        if len(raw) != 32:
-            raise RuntimeError("SIGNING_KEY_B64 debe contener exactamente 32 bytes")
-        return Ed25519PrivateKey.from_private_bytes(raw)
+        return Ed25519PrivateKey.from_private_bytes(seed_from_secret(settings.signing_key_b64))
     path = settings.storage_dir / ".signing_key"
     if path.exists():
         return Ed25519PrivateKey.from_private_bytes(base64.b64decode(path.read_text().strip()))

@@ -5,7 +5,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .api import alerts, analysis, areas, auth, capture, exports, misc, observations, plans
 from .config import settings
@@ -36,3 +36,20 @@ async def unhandled(request: Request, exc: Exception):
 
 for r in (auth, areas, observations, capture, analysis, alerts, plans, exports, misc):
     app.include_router(r.router, prefix="/api")
+
+
+# Despliegue en un solo contenedor (p. ej., Render): el backend sirve también la aplicación web.
+if settings.static_dir and (settings.static_dir / "index.html").exists():
+    STATIC = settings.static_dir.resolve()
+    NO_CACHE = {"sw.js", "manifest.webmanifest", "index.html", "verificador.html", "registerSW.js"}
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def spa(path: str):
+        if path.startswith("api/"):
+            return JSONResponse(status_code=404, content={"detail": "Ruta de API no encontrada"})
+        target = (STATIC / path).resolve()
+        if path and STATIC in target.parents and target.is_file():
+            headers = {"Cache-Control": "no-cache"} if target.name in NO_CACHE else (
+                {"Cache-Control": "public, max-age=31536000, immutable"} if "/assets/" in f"/{path}" else {})
+            return FileResponse(target, headers=headers)
+        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
