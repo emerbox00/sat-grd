@@ -1,3 +1,4 @@
+import { L } from "../i18n";
 /**
  * Verificación de expedientes SAT-GRD. Sin dependencias del DOM: se prueba con vitest
  * y la usa la página pública del verificador. Debe dar el mismo resultado que
@@ -52,9 +53,9 @@ export async function verifyChain(entries: ChainEntry[]): Promise<string[]> {
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     const n = i + 1;
-    if (e.secuencia !== n) problems.push(`Registro ${n}: su número de orden dice ${e.secuencia}; falta o sobra un registro.`);
-    if (e.hash_anterior !== prev) problems.push(`Registro ${n}: no enlaza con el registro anterior.`);
-    if ((await entryHash(e.hash_anterior, e.contenido)) !== e.hash) problems.push(`Registro ${n}: su contenido no corresponde a su hash; fue modificado.`);
+    if (e.secuencia !== n) problems.push(L(`Registro ${n}: su número de orden dice ${e.secuencia}; falta o sobra un registro.`, `Record ${n}: its sequence number says ${e.secuencia}; a record is missing or extra.`));
+    if (e.hash_anterior !== prev) problems.push(L(`Registro ${n}: no enlaza con el registro anterior.`, `Record ${n}: it does not link to the previous record.`));
+    if ((await entryHash(e.hash_anterior, e.contenido)) !== e.hash) problems.push(L(`Registro ${n}: su contenido no corresponde a su hash; fue modificado.`, `Record ${n}: its content does not match its hash; it was modified.`));
     prev = e.hash;
   }
   return problems;
@@ -73,12 +74,12 @@ export async function fingerprint(publicB64: string) {
 
 export function verifySignature(doc: Expediente): { ok: boolean; motivo?: string } {
   const f = doc.firma;
-  if (!f || f.algoritmo !== "Ed25519") return { ok: false, motivo: "El expediente no trae una firma Ed25519." };
-  if (f.mensaje !== manifest(doc)) return { ok: false, motivo: "Lo firmado no corresponde a la cadena de este expediente (se añadieron, quitaron o cambiaron registros después de firmar)." };
+  if (!f || f.algoritmo !== "Ed25519") return { ok: false, motivo: L("El expediente no trae una firma Ed25519.", "The case file has no Ed25519 signature.") };
+  if (f.mensaje !== manifest(doc)) return { ok: false, motivo: L("Lo firmado no corresponde a la cadena de este expediente (se añadieron, quitaron o cambiaron registros después de firmar).", "What was signed does not match this case file’s chain (records were added, removed or changed after signing).") };
   try {
-    return ed.verify(b64(f.firma), enc.encode(f.mensaje), b64(f.clave_publica)) ? { ok: true } : { ok: false, motivo: "La firma no es válida para esta clave pública." };
+    return ed.verify(b64(f.firma), enc.encode(f.mensaje), b64(f.clave_publica)) ? { ok: true } : { ok: false, motivo: L("La firma no es válida para esta clave pública.", "The signature is not valid for this public key.") };
   } catch {
-    return { ok: false, motivo: "La firma o la clave pública están mal formadas." };
+    return { ok: false, motivo: L("La firma o la clave pública están mal formadas.", "The signature or the public key is malformed.") };
   }
 }
 
@@ -109,7 +110,7 @@ export interface Report {
 }
 
 export async function verifyExpediente(doc: Expediente, files: { name: string; data: Uint8Array }[]): Promise<Report> {
-  if (doc?.formato !== "satgrd-expediente" || !doc.cadena?.entradas) throw new Error("El archivo no es un expediente de SAT-GRD.");
+  if (doc?.formato !== "satgrd-expediente" || !doc.cadena?.entradas) throw new Error(L("El archivo no es un expediente de SAT-GRD.", "The file is not a SAT-GRD case file."));
   const chainProblems = await verifyChain(doc.cadena.entradas);
   const signature = verifySignature(doc);
   const parsed = parseChain(doc);

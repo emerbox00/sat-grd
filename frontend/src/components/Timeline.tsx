@@ -1,3 +1,6 @@
+import { L, LOC, lang } from "../i18n";
+/** Comparación con canchas de fútbol para leer hectáreas. */
+const fields = (ha: number) => { const n = Math.max(1, Math.round(ha / 0.714 /* cancha de 105 × 68 m */)); return L(`como ${n} ${n === 1 ? "cancha" : "canchas"} de fútbol`, `about ${n} football ${n === 1 ? "pitch" : "pitches"}`); };
 import { ChevronLeft, ChevronRight, Pause, Play, Satellite, Camera, Ruler, TriangleAlert } from "lucide-react";
 import { KeyboardEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -13,13 +16,14 @@ import { Empty, ErrorBox, Loading } from "./ui";
 interface CoastPoint { fecha: string; observacion_id: string; perfiles: number; punto_max?: number[] | null; cambio_medio_m?: number; area_neta_ha?: number | null; pct_perfiles_retroceso?: number | null; retroceso_max_m?: number | null }
 interface Coast { estado: string; lado_mar?: "izquierda" | "derecha" | null; con_signo?: boolean; perfiles?: number; longitud_km?: number; tasa_m_anio?: number | null; series: CoastPoint[]; metodo?: string; limitaciones?: string }
 type Kind = "costa" | "agro" | "agua" | "suelo" | "infra" | "urbano" | "general";
-const KIND_LABEL: Record<Kind, string> = { costa: "Orilla", agro: "Verdor", agua: "Agua", suelo: "Suelo desnudo", infra: "Terraplén", urbano: "Construcción", general: "Datos" };
+const KIND_LABEL: Record<Kind, string> = lang === "en"
+  ? { costa: "Shoreline", agro: "Greenness", agua: "Water", suelo: "Bare soil", infra: "Embankment", urbano: "Built-up", general: "Data" }
+  : { costa: "Orilla", agro: "Verdor", agua: "Agua", suelo: "Suelo desnudo", infra: "Terraplén", urbano: "Construcción", general: "Datos" };
 type Lane = "satelite" | "campo" | "medicion" | "alerta";
 
 const DAY = 86400000;
-const CANCHA_HA = 0.714; // cancha de fútbol de 105 × 68 m
-const mes = (t: number) => new Date(t).toLocaleDateString("es", { month: "long", year: "numeric", timeZone: "UTC" });
-const dia = (t: number) => new Date(t).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const mes = (t: number) => new Date(t).toLocaleDateString(LOC, { month: "long", year: "numeric", timeZone: "UTC" });
+const dia = (t: number) => new Date(t).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const n1 = (v: number) => fmtNum(Math.round(v * 10) / 10, 3);
 
 function laneOf(o: Observation): Lane {
@@ -40,7 +44,7 @@ function kindsOf(obs: Observation[]): Kind[] {
 }
 /** Variables que pertenecen a cada capa, para que la pista solo marque sus fechas. */
 const KIND_VARS: Partial<Record<Kind, string[]>> = { costa: ["linea_costa"], agro: ["ndvi_medio"], agua: ["agua_ha"], suelo: ["suelo_desnudo_pct"] };
-const vegWord = (a: Area) => (a.domain === "agricultura" ? "el cultivo" : "la vegetación");
+const vegWord = (a: Area) => (a.domain === "agricultura" ? L("el cultivo", "the crop") : L("la vegetación", "the vegetation"));
 /** Último elemento con fecha ≤ t (o el primero si no hay ninguno anterior). */
 function atOrBefore<T>(items: T[], t: number, ts: (x: T) => number): T | null {
   let best: T | null = null;
@@ -94,7 +98,7 @@ export default function TimelineTab({ a }: { a: Area }) {
   if (obsQ.error) return <ErrorBox error={obsQ.error} onRetry={obsQ.reload} />;
   if (!obsQ.data || alertsQ.loading || (kind === "costa" && coastQ.loading)) return <Loading />;
   if (!keys.length || cur === null) return <div className="tl">
-    <Empty>Esta área todavía no tiene observaciones. Puede pedir que el sistema revise las imágenes de satélite de años anteriores, o esperar al primer registro de campo.</Empty>
+    <Empty>{L("Esta área todavía no tiene observaciones. Puede pedir que el sistema revise las imágenes de satélite de años anteriores, o esperar al primer registro de campo.", "This area has no observations yet. You can ask the system to review satellite images from previous years, or wait for the first field record.")}</Empty>
     <HistoryCard a={a} onDone={() => { obsQ.reload(); alertsQ.reload(); }} />
   </div>;
 
@@ -107,7 +111,7 @@ export default function TimelineTab({ a }: { a: Area }) {
   const series = mainSeries(kind, obs, coastQ.data ?? null);
   const story = storyAt(kind, cur, obs, coastQ.data ?? null, a);
   return <div className="tl">
-    {kinds.length > 1 && <nav className="tl-layers" aria-label="Qué mirar">
+    {kinds.length > 1 && <nav className="tl-layers" aria-label={L("Qué mirar", "What to look at")}>
       {kinds.map((k) => <button key={k} className={k === kind ? "on" : ""} aria-pressed={k === kind} onClick={() => { setPicked(k); setCur(null); }}>{KIND_LABEL[k]}</button>)}
     </nav>}
     <header className="tl-story">
@@ -124,7 +128,7 @@ export default function TimelineTab({ a }: { a: Area }) {
     </div>
     <HistoryCard a={a} compact onDone={() => { obsQ.reload(); alertsQ.reload(); coastQ.reload(); }} />
     <footer className="tl-foot">
-      Fuentes: {Array.from(new Set(obs.map((o) => o.origin === "sentinel2" ? "Sentinel-2 (Copernicus)" : o.origin === "captura_campo" ? "fotos de campo verificadas" : o.is_simulated ? "registros de ejemplo" : "registros técnicos"))).join(" · ")} · cada dato queda en el registro encadenado del área.
+      {L("Fuentes", "Sources")}: {Array.from(new Set(obs.map((o) => o.origin === "sentinel2" ? "Sentinel-2 (Copernicus)" : o.origin === "captura_campo" ? L("fotos de campo verificadas", "verified field photos") : o.is_simulated ? L("registros de ejemplo", "example records") : L("registros técnicos", "technical records")))).join(" · ")} · {L("cada dato queda en el registro encadenado del área.", "every data point stays in the area’s chained record.")}
       {coastQ.data?.limitaciones && <span className="muted"> {coastQ.data.limitaciones}</span>}
     </footer>
   </div>;
@@ -167,10 +171,10 @@ function Track({ keys, events, cur, setCur, series, alerts, playing, onPlay, onS
     if (e.key === "End") { e.preventDefault(); setCur(keys[keys.length - 1]); }
   };
   const lanes: { id: Lane; label: string; icon: JSX.Element }[] = [
-    { id: "satelite", label: "Satélite", icon: <Satellite size={13} /> },
-    { id: "campo", label: "Fotos de campo", icon: <Camera size={13} /> },
-    { id: "medicion", label: "Mediciones", icon: <Ruler size={13} /> },
-    { id: "alerta", label: "Alertas", icon: <TriangleAlert size={13} /> },
+    { id: "satelite", label: L("Satélite", "Satellite"), icon: <Satellite size={13} /> },
+    { id: "campo", label: L("Fotos de campo", "Field photos"), icon: <Camera size={13} /> },
+    { id: "medicion", label: L("Mediciones", "Measurements"), icon: <Ruler size={13} /> },
+    { id: "alerta", label: L("Alertas", "Alerts"), icon: <TriangleAlert size={13} /> },
   ].filter((l) => events.some((e) => e.lane === l.id)) as never;
   // Curva del indicador principal, en la misma escala de tiempo.
   const vs = series.map((p) => p.v);
@@ -181,13 +185,13 @@ function Track({ keys, events, cur, setCur, series, alerts, playing, onPlay, onS
   const curPt = atOrBefore(series, cur, (p) => p.t);
   return <section className="card tl-track">
     <div className="tl-controls">
-      <button className="btn icon" onClick={onPlay} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause size={18} /> : <Play size={18} />}</button>
-      <button className="btn icon" onClick={() => onStep(-1)} aria-label="Fecha anterior"><ChevronLeft size={18} /></button>
-      <button className="btn icon" onClick={() => onStep(1)} aria-label="Fecha siguiente"><ChevronRight size={18} /></button>
+      <button className="btn icon" onClick={onPlay} aria-label={playing ? L("Pausar", "Pause") : L("Reproducir", "Play")}>{playing ? <Pause size={18} /> : <Play size={18} />}</button>
+      <button className="btn icon" onClick={() => onStep(-1)} aria-label={L("Fecha anterior", "Previous date")}><ChevronLeft size={18} /></button>
+      <button className="btn icon" onClick={() => onStep(1)} aria-label={L("Fecha siguiente", "Next date")}><ChevronRight size={18} /></button>
       <span className="tl-date mono">{dia(cur)}</span>
-      <span className="tl-hint">Arrastre el cursor o use ← →</span>
+      <span className="tl-hint">{L("Arrastre el cursor o use ← →", "Drag the cursor or use ← →")}</span>
     </div>
-    <div className="tl-rail" ref={ref} tabIndex={0} role="slider" aria-label="Fecha seleccionada"
+    <div className="tl-rail" ref={ref} tabIndex={0} role="slider" aria-label={L("Fecha seleccionada", "Selected date")}
       aria-valuemin={keys[0]} aria-valuemax={keys[keys.length - 1]} aria-valuenow={cur} aria-valuetext={dia(cur)}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => (drag.current = false)} onKeyDown={onKey}>
       <div className="tl-years">{years.map((t) => <span key={t} style={{ left: `${x(t)}%` }}>{new Date(t).getUTCFullYear()}</span>)}</div>
@@ -215,10 +219,11 @@ function Panel({ title, meta, children, note }: { title: string; meta?: string; 
   </section>;
 }
 
-function gapNote(t: number, cur: number, what: string) {
+function gapNote(t: number, cur: number, what: "imagen" | "foto") {
   const d = Math.round((cur - t) / DAY);
   if (Math.abs(d) < 2) return undefined;
-  return d > 0 ? `${what} más cercano: ${dia(t)}, ${d} días antes de la fecha elegida.` : `${what} más cercano: ${dia(t)}, ${-d} días después.`;
+  const w = what === "imagen" ? L("Imagen más cercana", "Nearest image") : L("Foto más cercana", "Nearest photo");
+  return d > 0 ? L(`${w}: ${dia(t)}, ${d} días antes de la fecha elegida.`, `${w}: ${dia(t)}, ${d} days before the chosen date.`) : L(`${w}: ${dia(t)}, ${-d} días después.`, `${w}: ${dia(t)}, ${-d} days after.`);
 }
 
 function useImage(id: string | undefined) {
@@ -231,18 +236,18 @@ function SatellitePanel({ obs, cur }: { obs: Observation[]; cur: number }) {
   const sat = obs.filter((o) => laneOf(o) === "satelite" && o.evidence.some((e) => e.content_type.startsWith("image/")));
   const o = atOrBefore(sat, cur, otime) ?? sat[0] ?? null;
   const src = useImage(o?.evidence.find((e) => e.content_type.startsWith("image/"))?.id);
-  if (!o) return <Panel title="Vista satelital"><Empty>Esta área todavía no tiene imágenes de satélite guardadas.</Empty></Panel>;
+  if (!o) return <Panel title={L("Vista satelital", "Satellite view")}><Empty>{L("Esta área todavía no tiene imágenes de satélite guardadas.", "This area has no saved satellite images yet.")}</Empty></Panel>;
   const base = sat[0];
   const b = o.image_bounds;
   const proj = (g: Geometry | null) => (g && g.type === "LineString" && b ? (g.coordinates as number[][]).map(([lon, lat]) => `${((lon - b[0]) / (b[2] - b[0])) * 100},${((b[3] - lat) / (b[3] - b[1])) * 100}`).join(" ") : null);
-  return <Panel title="Vista satelital" meta={`${o.origin === "sentinel2" ? "Sentinel-2" : "Imagen"} · ${dia(otime(o))}`} note={gapNote(otime(o), cur, "Imagen")}>
+  return <Panel title={L("Vista satelital", "Satellite view")} meta={`${o.origin === "sentinel2" ? "Sentinel-2" : L("Imagen", "Image")} · ${dia(otime(o))}`} note={gapNote(otime(o), cur, "imagen")}>
     <div className="tl-sat"><div className="tl-sat-in">
-      {src ? <img src={src} alt={`Imagen satelital del ${dia(otime(o))}`} /> : <div className="tl-ph"><span className="spinner" /></div>}
+      {src ? <img src={src} alt={L(`Imagen satelital del ${dia(otime(o))}`, `Satellite image from ${dia(otime(o))}`)} /> : <div className="tl-ph"><span className="spinner" /></div>}
       {src && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
         {base && base !== o && proj(base.geometry) && <polyline className="l-base" points={proj(base.geometry)!} vectorEffect="non-scaling-stroke" />}
         {proj(o.geometry) && <polyline className="l-cur" points={proj(o.geometry)!} vectorEffect="non-scaling-stroke" />}
       </svg>}
-      <div className="tl-legend"><span><i className="sw-cur" />orilla en {new Date(otime(o)).getUTCFullYear()}</span>{base && base !== o && <span><i className="sw-base" />orilla en {new Date(otime(base)).getUTCFullYear()}</span>}</div>
+      <div className="tl-legend"><span><i className="sw-cur" />{L("orilla en", "shoreline in")} {new Date(otime(o)).getUTCFullYear()}</span>{base && base !== o && <span><i className="sw-base" />{L("orilla en", "shoreline in")} {new Date(otime(base)).getUTCFullYear()}</span>}</div>
     </div></div>
   </Panel>;
 }
@@ -252,15 +257,15 @@ function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
   const o = atOrBefore(caps, cur, otime) ?? nearest(caps, cur, otime);
   const ev = o?.evidence.find((e) => e.content_type.startsWith("image/"));
   const src = useImage(ev?.id);
-  if (!o || !ev) return <Panel title="Fotos de campo"><Empty>Todavía no hay fotos tomadas en el sitio. <Link to="/captura" className="btn sm">Tomar una foto</Link></Empty></Panel>;
+  if (!o || !ev) return <Panel title={L("Fotos de campo", "Field photos")}><Empty>{L("Todavía no hay fotos tomadas en el sitio.", "No photos have been taken on site yet.")} <Link to="/captura" className="btn sm">{L("Tomar una foto", "Take a photo")}</Link></Empty></Panel>;
   const p = o.geometry?.type === "Point" ? (o.geometry.coordinates as number[]) : null;
-  return <Panel title="Fotos de campo" meta={dia(otime(o))} note={gapNote(otime(o), cur, "Foto")}>
+  return <Panel title={L("Fotos de campo", "Field photos")} meta={dia(otime(o))} note={gapNote(otime(o), cur, "foto")}>
     <div className="tl-photo">
-      {src ? <img src={src} alt={o.notes || "Foto de campo"} /> : <div className="tl-ph"><span className="spinner" /></div>}
+      {src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} /> : <div className="tl-ph"><span className="spinner" /></div>}
       <dl>
-        {o.notes && <><dt>Nota</dt><dd>{o.notes}</dd></>}
-        {p && <><dt>Ubicación declarada</dt><dd className="mono">{p[1].toFixed(5)}, {p[0].toFixed(5)}{o.gps_accuracy_m != null && ` · ±${Math.round(o.gps_accuracy_m)} m`}</dd></>}
-        <dt>Huella de la foto</dt><dd className="mono">{ev.sha256.slice(0, 8)}…{ev.sha256.slice(-6)} {ev.hash_match === true && <span className="badge badge-ok">✓ coincide</span>}{ev.hash_match === false && <span className="badge badge-src-error">✗ no coincide</span>}</dd>
+        {o.notes && <><dt>{L("Nota", "Note")}</dt><dd>{o.notes}</dd></>}
+        {p && <><dt>{L("Ubicación declarada", "Declared location")}</dt><dd className="mono">{p[1].toFixed(5)}, {p[0].toFixed(5)}{o.gps_accuracy_m != null && ` · ±${Math.round(o.gps_accuracy_m)} m`}</dd></>}
+        <dt>{L("Huella de la foto", "Photo fingerprint")}</dt><dd className="mono">{ev.sha256.slice(0, 8)}…{ev.sha256.slice(-6)} {ev.hash_match === true && <span className="badge badge-ok">✓ {L("coincide", "matches")}</span>}{ev.hash_match === false && <span className="badge badge-src-error">✗ {L("no coincide", "does not match")}</span>}</dd>
       </dl>
     </div>
   </Panel>;
@@ -269,14 +274,14 @@ function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
 /* ------------------------------------------------------------------ vista gráfica en vectores */
 
 function VectorPanel({ kind, obs, cur, coast, a }: { kind: Kind; obs: Observation[]; cur: number; coast: Coast | null; a: Area }) {
-  const title = "Vista gráfica";
-  if (kind === "costa") return <Panel title={title} meta="esquema a escala"><CoastVector obs={obs} cur={cur} coast={coast} a={a} /></Panel>;
-  if (kind === "agro") return <Panel title={title} meta={a.domain === "agricultura" ? "verdor del cultivo" : "verdor del área"}><AgroVector obs={obs} cur={cur} a={a} /></Panel>;
-  if (kind === "agua") return <Panel title={title} meta="1 cuadro = 1 % del área"><FractionVector obs={obs} cur={cur} a={a} variable="agua_ha" /></Panel>;
-  if (kind === "suelo") return <Panel title={title} meta="1 cuadro = 1 % del área"><FractionVector obs={obs} cur={cur} a={a} variable="suelo_desnudo_pct" /></Panel>;
-  if (kind === "infra") return <Panel title={title} meta="perfil del terraplén"><InfraVector obs={obs} cur={cur} /></Panel>;
-  if (kind === "urbano") return <Panel title={title} meta="1 cuadro = 1 ha"><UrbanVector obs={obs} cur={cur} a={a} /></Panel>;
-  return <Panel title={title}><Empty>No hay una vista gráfica para este tipo de dato todavía.</Empty></Panel>;
+  const title = L("Vista gráfica", "Graphic view");
+  if (kind === "costa") return <Panel title={title} meta={L("esquema a escala", "to-scale diagram")}><CoastVector obs={obs} cur={cur} coast={coast} a={a} /></Panel>;
+  if (kind === "agro") return <Panel title={title} meta={a.domain === "agricultura" ? L("verdor del cultivo", "crop greenness") : L("verdor del área", "area greenness")}><AgroVector obs={obs} cur={cur} a={a} /></Panel>;
+  if (kind === "agua") return <Panel title={title} meta={L("1 cuadro = 1 % del área", "1 square = 1 % of the area")}><FractionVector obs={obs} cur={cur} a={a} variable="agua_ha" /></Panel>;
+  if (kind === "suelo") return <Panel title={title} meta={L("1 cuadro = 1 % del área", "1 square = 1 % of the area")}><FractionVector obs={obs} cur={cur} a={a} variable="suelo_desnudo_pct" /></Panel>;
+  if (kind === "infra") return <Panel title={title} meta={L("perfil del terraplén", "embankment profile")}><InfraVector obs={obs} cur={cur} /></Panel>;
+  if (kind === "urbano") return <Panel title={title} meta={L("1 cuadro = 1 ha", "1 square = 1 ha")}><UrbanVector obs={obs} cur={cur} a={a} /></Panel>;
+  return <Panel title={title}><Empty>{L("No hay una vista gráfica para este tipo de dato todavía.", "There is no graphic view for this kind of data yet.")}</Empty></Panel>;
 }
 
 /** Proyección local en metros (equirectangular) dentro del rectángulo del área. */
@@ -291,7 +296,7 @@ function localProj(bbox: number[], W: number, H: number) {
 
 function CoastVector({ obs, cur, coast, a }: { obs: Observation[]; cur: number; coast: Coast | null; a: Area }) {
   const lines = obs.filter((o) => o.variable === "linea_costa" && o.geometry?.type === "LineString" && o.valid);
-  if (lines.length === 0) return <Empty>Sin líneas de costa registradas.</Empty>;
+  if (lines.length === 0) return <Empty>{L("Sin líneas de costa registradas.", "No recorded shorelines.")}</Empty>;
   const base = lines[0], o = atOrBefore(lines, cur, otime) ?? base;
   const W = 600, H = 400;
   const pr = localProj(a.bbox, W, H);
@@ -345,29 +350,29 @@ function CoastVector({ obs, cur, coast, a }: { obs: Observation[]; cur: number; 
         <polyline points={pts(cb)} className="v-base" /><polyline points={pts(ccOriented)} className="v-cur" />
       </g>
       <rect width={IW} height={IW} rx={8} className="v-inset-frame" />
-      <text x={10} y={20} className="v-label">Zona más afectada</text>
-      <text x={10} y={38} className="v-label strong">la orilla entró {n1(s!.retroceso_max_m ?? 0)} m</text>
+      <text x={10} y={20} className="v-label">{L("Zona más afectada", "Most affected zone")}</text>
+      <text x={10} y={38} className="v-label strong">{L(`la orilla entró ${n1(s!.retroceso_max_m ?? 0)} m`, `the shoreline moved ${n1(s!.retroceso_max_m ?? 0)} m inland`)}</text>
       <g transform={`translate(10 ${IW - 14})`} className="v-scale"><line x1={0} x2={bar} y1={0} y2={0} /><text x={bar / 2} y={-6} textAnchor="middle">100 m</text></g>
     </g>;
   })() : null;
   return <figure className="vec">
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Esquema de la orilla en la fecha elegida frente a la línea base">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={L("Esquema de la orilla en la fecha elegida frente a la línea base", "Diagram of the shoreline at the chosen date against the baseline")}>
       <rect x={bx0} y={by0} width={bx1 - bx0} height={by1 - by0} className="v-land" />
       {seaCorners.length > 0 && <polygon points={pts(seaPts)} className="v-sea" />}
       <polygon points={pts(between)} className={ha != null && ha < 0 ? "v-gain" : "v-loss"} />
       <polyline points={pts(pb)} className="v-base" />
       <polyline points={pts(pc)} className="v-cur" />
       {pmXY && <g className="v-focus"><circle cx={pmXY[0]} cy={pmXY[1]} r={14} /><line x1={pmXY[0] + 10} y1={pmXY[1] + 10} x2={W - 222} y2={H - 222} /></g>}
-      {seaCorners.length > 0 && <text x={seaCorners[0][0] + (seaCorners[0][0] < W / 2 ? 18 : -18)} y={seaCorners[0][1] + (seaCorners[0][1] < H / 2 ? 30 : -18)} className="v-label sea" textAnchor={seaCorners[0][0] < W / 2 ? "start" : "end"}>{/litoral|costa|playa/i.test(a.name) ? "Mar Caribe" : "Agua"}</text>}
-      <text x={bx1 - 16} y={by0 + 64} className="v-label land" textAnchor="end">Tierra firme</text>
+      {seaCorners.length > 0 && <text x={seaCorners[0][0] + (seaCorners[0][0] < W / 2 ? 18 : -18)} y={seaCorners[0][1] + (seaCorners[0][1] < H / 2 ? 30 : -18)} className="v-label sea" textAnchor={seaCorners[0][0] < W / 2 ? "start" : "end"}>{/litoral|costa|playa/i.test(a.name) ? L("Mar Caribe", "Caribbean Sea") : L("Agua", "Water")}</text>}
+      <text x={bx1 - 16} y={by0 + 64} className="v-label land" textAnchor="end">{L("Tierra firme", "Mainland")}</text>
       <g transform={`translate(${bx1 - 28} ${by0 + 22})`} className="v-north"><path d="M0 -12 L7 8 L0 3 L-7 8 Z" /><text y={24} textAnchor="middle">N</text></g>
       {inset}
       <g transform={`translate(${bx0 + 16} ${by1 - 18})`} className="v-scale"><line x1={0} x2={unit * pr.s} y1={0} y2={0} /><line x1={0} x2={0} y1={-5} y2={5} /><line x1={unit * pr.s} x2={unit * pr.s} y1={-5} y2={5} /><text x={(unit * pr.s) / 2} y={-8} textAnchor="middle">{unit >= 1000 ? `${unit / 1000} km` : `${unit} m`}</text></g>
     </svg>
     <figcaption>
-      <span><i className="sw-base" />Orilla en {new Date(otime(base)).getUTCFullYear()} (inicio)</span>
-      <span><i className="sw-cur" />Orilla en {dia(otime(o))}</span>
-      {ha != null && Math.abs(ha) >= 0.05 && o !== base && <span><i className={ha < 0 ? "sw-gain" : "sw-loss"} />{ha >= 0 ? `Tierra que se llevó el mar: ≈ ${n1(ha)} ha` : `Tierra ganada al mar: ≈ ${n1(-ha)} ha`}</span>}
+      <span><i className="sw-base" />{L("Orilla en", "Shoreline in")} {new Date(otime(base)).getUTCFullYear()} {L("(inicio)", "(start)")}</span>
+      <span><i className="sw-cur" />{L("Orilla en", "Shoreline on")} {dia(otime(o))}</span>
+      {ha != null && Math.abs(ha) >= 0.05 && o !== base && <span><i className={ha < 0 ? "sw-gain" : "sw-loss"} />{ha >= 0 ? L(`Tierra que se llevó el mar: ≈ ${n1(ha)} ha`, `Land taken by the sea: ≈ ${n1(ha)} ha`) : L(`Tierra ganada al mar: ≈ ${n1(-ha)} ha`, `Land gained from the sea: ≈ ${n1(-ha)} ha`)}</span>}
     </figcaption>
   </figure>;
 }
@@ -385,7 +390,7 @@ function ndviColor(v: number) {
 function AgroVector({ obs, cur, a }: { obs: Observation[]; cur: number; a: Area }) {
   const s = obs.filter((o) => o.variable === "ndvi_medio" && o.valid && o.value != null);
   const o = atOrBefore(s, cur, otime);
-  if (!o) return <Empty>Sin mediciones de verdor antes de esta fecha.</Empty>;
+  if (!o) return <Empty>{L("Sin mediciones de verdor antes de esta fecha.", "No greenness measurements before this date.")}</Empty>;
   const W = 600, H = 400, pr = localProj(a.bbox, W, H - 70);
   const ring = (a.geometry.coordinates as number[][][])[0].map(pr.p);
   const v = o.value!;
@@ -394,7 +399,7 @@ function AgroVector({ obs, cur, a }: { obs: Observation[]; cur: number; a: Area 
   for (let y = by0 + 8; y < by1; y += 14) rows.push(<line key={y} x1={bx0} x2={bx1} y1={y} y2={y} />);
   const gx = (k: number) => 40 + ((k - 0.2) / 0.7) * (W - 80);
   return <figure className="vec">
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Bloque coloreado según su verdor: ${fmtNum(v, 2)}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${L("Bloque coloreado según su verdor", "Block colored by its greenness")}: ${fmtNum(v, 2)}`}>
       <defs><clipPath id="agro-clip"><polygon points={ring.map((q) => q.join(",")).join(" ")} /></clipPath>
         <linearGradient id="agro-scale">{[0.2, 0.45, 0.65, 0.85].map((k, i) => <stop key={k} offset={`${(i / 3) * 100}%`} stopColor={ndviColor(k)} />)}</linearGradient></defs>
       <rect x={0} y={0} width={W} height={H - 70} className="v-land" />
@@ -402,11 +407,11 @@ function AgroVector({ obs, cur, a }: { obs: Observation[]; cur: number; a: Area 
       <polygon points={ring.map((q) => q.join(",")).join(" ")} className="v-outline" />
       <g transform={`translate(0 ${H - 52})`}>
         <rect x={40} y={10} width={W - 80} height={12} rx={6} fill="url(#agro-scale)" />
-        <text x={40} y={42} className="v-label">Suelo, agua o planta débil</text><text x={W - 40} y={42} textAnchor="end" className="v-label">Vegetación vigorosa</text>
+        <text x={40} y={42} className="v-label">{L("Suelo, agua o planta débil", "Soil, water or weak plants")}</text><text x={W - 40} y={42} textAnchor="end" className="v-label">{L("Vegetación vigorosa", "Vigorous vegetation")}</text>
         <g transform={`translate(${gx(Math.max(0.2, Math.min(0.9, v)))} 16)`} className="v-marker"><circle r={9} /><text y={-14} textAnchor="middle">{fmtNum(v, 2)}</text></g>
       </g>
     </svg>
-    <figcaption><span>Escena del {dia(otime(o))} · {o.cloud_cover_pct ? `${Math.round(o.cloud_cover_pct)} % del área con nubes (no se cuentan)` : "área sin nubes"}</span></figcaption>
+    <figcaption><span>{L("Escena del", "Scene from")} {dia(otime(o))} · {o.cloud_cover_pct ? L(`${Math.round(o.cloud_cover_pct)} % del área con nubes (no se cuentan)`, `${Math.round(o.cloud_cover_pct)} % of the area under clouds (not counted)`) : L("área sin nubes", "cloud-free area")}</span></figcaption>
   </figure>;
 }
 
@@ -414,28 +419,28 @@ function InfraVector({ obs, cur }: { obs: Observation[]; cur: number }) {
   const d = obs.filter((o) => o.variable === "desplazamiento_vertical_mm" && o.valid && o.value != null);
   const insp = obs.filter((o) => o.variable === "condicion_inspeccion" && o.value != null);
   const o = atOrBefore(d, cur, otime), i = atOrBefore(insp, cur, otime);
-  if (!o && !i) return <Empty>Sin mediciones antes de esta fecha.</Empty>;
+  if (!o && !i) return <Empty>{L("Sin mediciones antes de esta fecha.", "No measurements before this date.")}</Empty>;
   const mm = o?.value ?? 0, EX = 400; // exageración vertical
   const drop = Math.min(80, Math.abs(mm) * EX / 100);
   const W = 600, H = 400;
   const cond = i?.value ?? null;
-  const condTxt = cond == null ? "sin inspección" : ["", "muy buena", "buena", "regular", "deficiente", "crítica"][Math.round(cond)] ?? String(cond);
+  const condTxt = cond == null ? L("sin inspección", "no inspection") : (lang === "en" ? ["", "very good", "good", "fair", "poor", "critical"] : ["", "muy buena", "buena", "regular", "deficiente", "crítica"])[Math.round(cond)] ?? String(cond);
   return <figure className="vec">
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Perfil del terraplén de acceso con el asentamiento exagerado">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={L("Perfil del terraplén de acceso con el asentamiento exagerado", "Profile of the access embankment with exaggerated settlement")}>
       <rect x={0} y={0} width={W} height={H} className="v-sky" />
       <rect x={0} y={300} width={W} height={100} className="v-land" />
       <rect x={330} y={260} width={W - 330} height={140} className="v-sea" />
-      <text x={W - 20} y={385} textAnchor="end" className="v-label sea">Río Magdalena</text>
+      <text x={W - 20} y={385} textAnchor="end" className="v-label sea">{L("Río Magdalena", "Magdalena River")}</text>
       <polygon points={`40,300 120,${170 + drop} 330,${170 + drop * 0.6} 330,300`} className="v-fill" />
       <line x1={110} x2={330} y1={170} y2={170} className="v-base" />
       <line x1={120} x2={330} y1={170 + drop} y2={170 + drop * 0.6} className="v-cur" />
       <rect x={330} y={160} width={W - 330} height={12} className="v-deck" />
       {[400, 480].map((x) => <rect key={x} x={x} y={172} width={14} height={110} className="v-deck" />)}
       <g className="v-dim"><line x1={90} x2={90} y1={170} y2={170 + drop} /><text x={84} y={170 + drop / 2 + 4} textAnchor="end">{fmtNum(mm, 3)} mm</text></g>
-      <text x={40} y={40} className="v-label">Terraplén de acceso · altura de 2018 (línea punteada)</text>
-      <text x={40} y={60} className="v-label muted">El hundimiento se dibuja {EX} veces más grande para que se vea</text>
+      <text x={40} y={40} className="v-label">{L("Terraplén de acceso · altura de 2018 (línea punteada)", "Access embankment · 2018 height (dashed line)")}</text>
+      <text x={40} y={60} className="v-label muted">{L(`El hundimiento se dibuja ${EX} veces más grande para que se vea`, `The settlement is drawn ${EX} times larger so it can be seen`)}</text>
     </svg>
-    <figcaption><span>Última inspección: <b>{condTxt}</b>{i && ` (${dia(otime(i))})`}</span></figcaption>
+    <figcaption><span>{L("Última inspección", "Latest inspection")}: <b>{condTxt}</b>{i && ` (${dia(otime(i))})`}</span></figcaption>
   </figure>;
 }
 
@@ -443,7 +448,7 @@ function InfraVector({ obs, cur }: { obs: Observation[]; cur: number }) {
 function FractionVector({ obs, cur, a, variable }: { obs: Observation[]; cur: number; a: Area; variable: "agua_ha" | "suelo_desnudo_pct" }) {
   const s = obs.filter((o) => o.variable === variable && o.valid && o.value != null);
   const o = atOrBefore(s, cur, otime);
-  if (!o) return <Empty>Sin mediciones antes de esta fecha.</Empty>;
+  if (!o) return <Empty>{L("Sin mediciones antes de esta fecha.", "No measurements before this date.")}</Empty>;
   const total = polyAreaHa(a.geometry);
   const pct = variable === "agua_ha" ? (100 * o.value!) / Math.max(total, 0.01) : o.value!;
   const basePct = variable === "agua_ha" ? (100 * s[0].value!) / Math.max(total, 0.01) : s[0].value!;
@@ -451,7 +456,7 @@ function FractionVector({ obs, cur, a, variable }: { obs: Observation[]; cur: nu
   const cls = variable === "agua_ha" ? "v-water" : "v-bare";
   const cell = 34, gap = 4;
   return <figure className="vec">
-    <svg viewBox={`0 0 ${10 * (cell + gap) + 16} ${10 * (cell + gap) + 16}`} role="img" aria-label={`${on} de cada 100 partes del área: ${variable === "agua_ha" ? "agua" : "suelo desnudo"}`}>
+    <svg viewBox={`0 0 ${10 * (cell + gap) + 16} ${10 * (cell + gap) + 16}`} role="img" aria-label={L(`${on} de cada 100 partes del área: ${variable === "agua_ha" ? "agua" : "suelo desnudo"}`, `${on} of every 100 parts of the area: ${variable === "agua_ha" ? "water" : "bare soil"}`)}>
       {Array.from({ length: 100 }, (_, k) => {
         const lit = k < on, gone = !lit && k < was;
         return <rect key={k} x={8 + (k % 10) * (cell + gap)} y={8 + Math.floor(k / 10) * (cell + gap)} width={cell} height={cell} rx={4}
@@ -459,9 +464,9 @@ function FractionVector({ obs, cur, a, variable }: { obs: Observation[]; cur: nu
       })}
     </svg>
     <figcaption>
-      <span><i className={variable === "agua_ha" ? "sw-water" : "sw-bare"} />{on} de cada 100 partes {variable === "agua_ha" ? "cubiertas de agua" : "sin vegetación"}</span>
-      {was > on && <span><i className="sw-was" />{was - on} partes que lo estaban en {new Date(otime(s[0])).getUTCFullYear()}</span>}
-      <span>Escena del {dia(otime(o))}</span>
+      <span><i className={variable === "agua_ha" ? "sw-water" : "sw-bare"} />{variable === "agua_ha" ? L(`${on} de cada 100 partes cubiertas de agua`, `${on} of every 100 parts covered by water`) : L(`${on} de cada 100 partes sin vegetación`, `${on} of every 100 parts without vegetation`)}</span>
+      {was > on && <span><i className="sw-was" />{L(`${was - on} partes que lo estaban en ${new Date(otime(s[0])).getUTCFullYear()}`, `${was - on} parts that were in ${new Date(otime(s[0])).getUTCFullYear()}`)}</span>}
+      <span>{L("Escena del", "Scene from")} {dia(otime(o))}</span>
     </figcaption>
   </figure>;
 }
@@ -480,17 +485,17 @@ function polyAreaHa(g: Geometry): number {
 function UrbanVector({ obs, cur, a }: { obs: Observation[]; cur: number; a: Area }) {
   const s = obs.filter((o) => o.variable === "superficie_edificada_ha" && o.valid && o.value != null);
   const o = atOrBefore(s, cur, otime);
-  if (!o) return <Empty>Sin mediciones antes de esta fecha.</Empty>;
+  if (!o) return <Empty>{L("Sin mediciones antes de esta fecha.", "No measurements before this date.")}</Empty>;
   const total = Math.max(1, Math.round(polyAreaHa(a.geometry)));
   const built = Math.round(o.value!);
   const flood = atOrBefore(obs.filter((x) => x.variable === "zona_afectada"), cur, otime);
   const cols = 14, cell = 30, gap = 4;
   return <figure className="vec">
-    <svg viewBox={`0 0 600 ${Math.ceil(total / cols) * (cell + gap) + 20}`} role="img" aria-label={`${built} de ${total} hectáreas construidas`}>
+    <svg viewBox={`0 0 600 ${Math.ceil(total / cols) * (cell + gap) + 20}`} role="img" aria-label={L(`${built} de ${total} hectáreas construidas`, `${built} of ${total} hectares built up`)}>
       {Array.from({ length: total }, (_, k) => <rect key={k} x={20 + (k % cols) * (cell + gap)} y={10 + Math.floor(k / cols) * (cell + gap)} width={cell} height={cell} rx={4}
         className={k < built ? "v-built" : "v-green"} />)}
     </svg>
-    <figcaption><span><i className="sw-built" />{built} ha construidas</span><span><i className="sw-green" />{total - built} ha sin construir</span>{flood && <span>Último anegamiento registrado: {dia(otime(flood))}</span>}</figcaption>
+    <figcaption><span><i className="sw-built" />{built} {L("ha construidas", "ha built up")}</span><span><i className="sw-green" />{total - built} {L("ha sin construir", "ha not built")}</span>{flood && <span>{L("Último anegamiento registrado", "Latest recorded flooding")}: {dia(otime(flood))}</span>}</figcaption>
   </figure>;
 }
 
@@ -498,7 +503,7 @@ function UrbanVector({ obs, cur, a }: { obs: Observation[]; cur: number; a: Area
 
 function NumbersPanel({ kind, obs, cur, coast }: { kind: Kind; obs: Observation[]; cur: number; coast: Coast | null }) {
   const nums = numbersAt(kind, obs, cur, coast);
-  return <Panel title="Lo que dicen los datos">
+  return <Panel title={L("Lo que dicen los datos", "What the data say")}>
     {nums.length === 0 ? <Empty>Sin cifras para esta fecha.</Empty> : <div className="tl-nums">
       {nums.map((n) => <div key={n.label} className={`tl-num ${n.tone ?? ""}`}><b className="mono">{n.value}<small>{n.unit}</small></b><span>{n.label}</span>{n.note && <em>{n.note}</em>}</div>)}
     </div>}
@@ -513,11 +518,11 @@ function numbersAt(kind: Kind, obs: Observation[], cur: number, coast: Coast | n
     if (!s || s.cambio_medio_m == null) return [];
     const signed = coast.con_signo;
     const out: Num[] = [{ value: n1(Math.abs(s.cambio_medio_m)), unit: " m", tone: s.cambio_medio_m > 0 ? "t-loss" : "t-gain",
-      label: signed ? (s.cambio_medio_m >= 0 ? "retrocedió la orilla, en promedio" : "avanzó la orilla, en promedio") : "se movió la orilla, en promedio",
-      note: `desde ${dia(toTs(coast.series[0].fecha))} · ${s.perfiles} perfiles cada 50 m` }];
+      label: signed ? (s.cambio_medio_m >= 0 ? L("retrocedió la orilla, en promedio", "the shoreline retreated, on average") : L("avanzó la orilla, en promedio", "the shoreline advanced, on average")) : L("se movió la orilla, en promedio", "the shoreline moved, on average"),
+      note: L(`desde ${dia(toTs(coast.series[0].fecha))} · ${s.perfiles} perfiles cada 50 m`, `since ${dia(toTs(coast.series[0].fecha))} · ${s.perfiles} profiles every 50 m`) }];
     if (s.area_neta_ha != null && Math.abs(s.area_neta_ha) >= 0.05) out.push({ value: n1(Math.abs(s.area_neta_ha)), unit: " ha", tone: s.area_neta_ha > 0 ? "t-loss" : "t-gain",
-      label: s.area_neta_ha > 0 ? "de tierra que se llevó el mar" : "de tierra ganada al mar", note: `como ${Math.max(1, Math.round(Math.abs(s.area_neta_ha) / CANCHA_HA))} canchas de fútbol` });
-    if (s.pct_perfiles_retroceso != null) out.push({ value: String(s.pct_perfiles_retroceso), unit: " %", label: "de la costa retrocedió más de 10 m", note: s.retroceso_max_m ? `el punto más afectado: ${n1(s.retroceso_max_m)} m` : undefined });
+      label: s.area_neta_ha > 0 ? L("de tierra que se llevó el mar", "of land taken by the sea") : L("de tierra ganada al mar", "of land gained from the sea"), note: fields(Math.abs(s.area_neta_ha)) });
+    if (s.pct_perfiles_retroceso != null) out.push({ value: String(s.pct_perfiles_retroceso), unit: " %", label: L("de la costa retrocedió más de 10 m", "of the coast retreated more than 10 m"), note: s.retroceso_max_m ? L(`el punto más afectado: ${n1(s.retroceso_max_m)} m`, `most affected point: ${n1(s.retroceso_max_m)} m`) : undefined });
     return out;
   }
   const serie = (v: string) => obs.filter((o) => o.variable === v && o.valid && o.value != null);
@@ -529,43 +534,43 @@ function numbersAt(kind: Kind, obs: Observation[], cur: number, coast: Coast | n
     const ch = rel ? ((v - b) / b) * 100 : v - b;
     const prev = s[s.indexOf(o) - 1];
     return [
-      { value: fmtNum(v, 2), label: `verdor (NDVI): ${v >= 0.75 ? "vigoroso" : v >= 0.6 ? "moderado" : v >= 0.3 ? "bajo" : "casi sin vegetación"}`, note: "0 = suelo desnudo o agua · 1 = vegetación muy densa" },
-      { value: `${ch >= 0 ? "+" : "−"}${rel ? n1(Math.abs(ch)) : fmtNum(Math.abs(ch), 2)}`, unit: rel ? " %" : " puntos", tone: rel && ch < -10 ? "t-loss" : "", label: `frente al inicio (${dia(otime(s[0]))})` },
-      ...(prev ? [{ value: String(Math.round((otime(o) - otime(prev)) / DAY)), unit: " días", label: "desde la medición anterior" }] : []),
+      { value: fmtNum(v, 2), label: L(`verdor (NDVI): ${v >= 0.75 ? "vigoroso" : v >= 0.6 ? "moderado" : v >= 0.3 ? "bajo" : "casi sin vegetación"}`, `greenness (NDVI): ${v >= 0.75 ? "vigorous" : v >= 0.6 ? "moderate" : v >= 0.3 ? "low" : "almost no vegetation"}`), note: L("0 = suelo desnudo o agua · 1 = vegetación muy densa", "0 = bare soil or water · 1 = very dense vegetation") },
+      { value: `${ch >= 0 ? "+" : "−"}${rel ? n1(Math.abs(ch)) : fmtNum(Math.abs(ch), 2)}`, unit: rel ? " %" : L(" puntos", " points"), tone: rel && ch < -10 ? "t-loss" : "", label: L(`frente al inicio (${dia(otime(s[0]))})`, `compared with the start (${dia(otime(s[0]))})`) },
+      ...(prev ? [{ value: String(Math.round((otime(o) - otime(prev)) / DAY)), unit: L(" días", " days"), label: L("desde la medición anterior", "since the previous measurement") }] : []),
     ];
   }
   if (kind === "agua" || kind === "suelo") {
     const variable = kind === "agua" ? "agua_ha" : "suelo_desnudo_pct";
     const s = serie(variable); const o = atOrBefore(s, cur, otime); if (!o) return [];
     const b = s[0].value!, v = o.value!, d = v - b;
-    const since = `frente a ${dia(otime(s[0]))}`;
+    const since = L(`frente a ${dia(otime(s[0]))}`, `compared with ${dia(otime(s[0]))}`);
     if (kind === "agua") return [
-      { value: n1(v), unit: " ha", label: "cubiertas de agua", note: `como ${Math.max(1, Math.round(v / CANCHA_HA))} canchas de fútbol` },
-      { value: `${d >= 0 ? "+" : "−"}${n1(Math.abs(d))}`, unit: " ha", tone: Math.abs(d) > 0.05 * Math.max(b, 1) ? (d > 0 ? "t-gain" : "t-loss") : "", label: d >= 0 ? "más agua" : "menos agua", note: since },
+      { value: n1(v), unit: " ha", label: L("cubiertas de agua", "covered by water"), note: fields(v) },
+      { value: `${d >= 0 ? "+" : "−"}${n1(Math.abs(d))}`, unit: " ha", tone: Math.abs(d) > 0.05 * Math.max(b, 1) ? (d > 0 ? "t-gain" : "t-loss") : "", label: d >= 0 ? L("más agua", "more water") : L("menos agua", "less water"), note: since },
     ];
     return [
-      { value: n1(v), unit: " %", tone: v > 30 ? "t-loss" : "", label: "del área sin cubierta vegetal", note: "terreno expuesto: erosión, quema, cosecha u obra" },
-      { value: `${d >= 0 ? "+" : "−"}${n1(Math.abs(d))}`, unit: " puntos", tone: d > 5 ? "t-loss" : d < -5 ? "t-gain" : "", label: d >= 0 ? "más suelo expuesto" : "menos suelo expuesto", note: since },
+      { value: n1(v), unit: " %", tone: v > 30 ? "t-loss" : "", label: L("del área sin cubierta vegetal", "of the area without plant cover"), note: L("terreno expuesto: erosión, quema, cosecha u obra", "exposed ground: erosion, burning, harvest or works") },
+      { value: `${d >= 0 ? "+" : "−"}${n1(Math.abs(d))}`, unit: L(" puntos", " points"), tone: d > 5 ? "t-loss" : d < -5 ? "t-gain" : "", label: d >= 0 ? L("más suelo expuesto", "more exposed soil") : L("menos suelo expuesto", "less exposed soil"), note: since },
     ];
   }
   if (kind === "infra") {
     const s = serie("desplazamiento_vertical_mm"); const o = atOrBefore(s, cur, otime);
     const out: Num[] = [];
     if (o) {
-      out.push({ value: n1(Math.abs(o.value!)), unit: " mm", tone: Math.abs(o.value!) > 20 ? "t-loss" : "", label: o.value! < 0 ? "ha bajado el terraplén" : "ha subido el terraplén", note: `desde ${dia(otime(s[0]))}` });
+      out.push({ value: n1(Math.abs(o.value!)), unit: " mm", tone: Math.abs(o.value!) > 20 ? "t-loss" : "", label: o.value! < 0 ? L("ha bajado el terraplén", "the embankment has sunk") : L("ha subido el terraplén", "the embankment has risen"), note: L(`desde ${dia(otime(s[0]))}`, `since ${dia(otime(s[0]))}`) });
       const prev = s[s.indexOf(o) - 1];
-      if (prev) { const r = ((o.value! - prev.value!) / ((otime(o) - otime(prev)) / (365.25 * DAY))); out.push({ value: n1(Math.abs(r)), unit: " mm/año", label: "ritmo reciente", note: "entre las dos últimas mediciones" }); }
+      if (prev) { const r = ((o.value! - prev.value!) / ((otime(o) - otime(prev)) / (365.25 * DAY))); out.push({ value: n1(Math.abs(r)), unit: L(" mm/año", " mm/year"), label: L("ritmo reciente", "recent rate"), note: L("entre las dos últimas mediciones", "between the last two measurements") }); }
     }
     const i = atOrBefore(serie("condicion_inspeccion"), cur, otime);
-    if (i) out.push({ value: String(i.value), unit: " de 5", label: "condición en la última inspección", note: "1 = muy buena · 5 = crítica" });
+    if (i) out.push({ value: String(i.value), unit: L(" de 5", " of 5"), label: L("condición en la última inspección", "condition at the latest inspection"), note: L("1 = muy buena · 5 = crítica", "1 = very good · 5 = critical") });
     return out;
   }
   if (kind === "urbano") {
     const s = serie("superficie_edificada_ha"); const o = atOrBefore(s, cur, otime); if (!o) return [];
     const b = s[0].value!;
     return [
-      { value: n1(o.value!), unit: " ha", label: "construidas en la microcuenca" },
-      { value: `+${n1(((o.value! - b) / b) * 100)}`, unit: " %", tone: "t-loss", label: `más que en ${new Date(otime(s[0])).getUTCFullYear()}`, note: "menos suelo donde el agua pueda infiltrarse" },
+      { value: n1(o.value!), unit: " ha", label: L("construidas en la microcuenca", "built up in the micro-watershed") },
+      { value: `+${n1(((o.value! - b) / b) * 100)}`, unit: " %", tone: "t-loss", label: L(`más que en ${new Date(otime(s[0])).getUTCFullYear()}`, `more than in ${new Date(otime(s[0])).getUTCFullYear()}`), note: L("menos suelo donde el agua pueda infiltrarse", "less ground where water can soak in") },
     ];
   }
   return [];
@@ -580,26 +585,57 @@ function mainSeries(kind: Kind, obs: Observation[], coast: Coast | null): { t: n
 function storyAt(kind: Kind, cur: number, obs: Observation[], coast: Coast | null, a: Area): { headline: string; sub: string } {
   const when = mes(cur);
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const neg = (v: string) => v.startsWith("−");
+  const abs = (v: string) => v.replace("+", "").replace("−", "");
   if (kind === "costa" && coast?.series.length) {
     const s = atOrBefore(coast.series, cur, (p) => toTs(p.fecha));
     const base = new Date(toTs(coast.series[0].fecha)).getUTCFullYear();
     if (s && s.cambio_medio_m != null && s !== coast.series[0]) {
-      const m = Math.abs(s.cambio_medio_m);
+      const m = n1(Math.abs(s.cambio_medio_m)), inland = s.cambio_medio_m >= 0;
+      const rate = coast.tasa_m_anio != null ? L(` · ritmo de ${n1(coast.tasa_m_anio)} m por año`, ` · rate of ${n1(coast.tasa_m_anio)} m per year`) : "";
       return {
-        headline: coast.con_signo ? `En ${when} la orilla estaba ${n1(m)} m ${s.cambio_medio_m >= 0 ? "más adentro" : "más afuera"} que en ${base}` : `En ${when} la orilla se había movido ${n1(m)} m desde ${base}`,
-        sub: `Promedio de ${s.perfiles} perfiles a lo largo de ${fmtNum(coast.longitud_km ?? 0, 2)} km de costa${coast.tasa_m_anio != null ? ` · ritmo de ${n1(coast.tasa_m_anio)} m por año` : ""} · imágenes Sentinel-2`,
+        headline: coast.con_signo
+          ? L(`En ${when} la orilla estaba ${m} m ${inland ? "más adentro" : "más afuera"} que en ${base}`, `In ${when} the shoreline was ${m} m ${inland ? "further inland" : "further out"} than in ${base}`)
+          : L(`En ${when} la orilla se había movido ${m} m desde ${base}`, `In ${when} the shoreline had moved ${m} m since ${base}`),
+        sub: L(`Promedio de ${s.perfiles} perfiles a lo largo de ${fmtNum(coast.longitud_km ?? 0, 2)} km de costa${rate} · imágenes Sentinel-2`, `Average of ${s.perfiles} profiles along ${fmtNum(coast.longitud_km ?? 0, 2)} km of coast${rate} · Sentinel-2 images`),
       };
     }
-    return { headline: `${cap(mes(toTs(coast.series[0].fecha)))}: así estaba la orilla al empezar`, sub: "Esta es la línea con la que se comparan los años siguientes" };
+    const start = cap(mes(toTs(coast.series[0].fecha)));
+    return { headline: L(`${start}: así estaba la orilla al empezar`, `${start}: this is where the shoreline started`), sub: L("Esta es la línea con la que se comparan los años siguientes", "This is the line the following years are compared against") };
   }
   const nums = numbersAt(kind, obs, cur, coast);
   if (kind === "agro" && nums.length) {
-    const unit = nums[1].unit?.trim() === "%" ? " %" : " puntos";
-    return { headline: `En ${when} ${vegWord(a)} tenía un verdor de ${nums[0].value}, ${nums[1].value.startsWith("−") ? `${nums[1].value.slice(1)}${unit} menos` : `${nums[1].value.replace("+", "")}${unit} más`} que al empezar`, sub: "Índice de vegetación calculado con imágenes Sentinel-2, sin nubes ni sombras" };
+    const pct = nums[1].unit?.trim() === "%";
+    const amount = `${abs(nums[1].value)}${pct ? " %" : L(" puntos", " points")}`;
+    return {
+      headline: L(`En ${when} ${vegWord(a)} tenía un verdor de ${nums[0].value}, ${amount} ${neg(nums[1].value) ? "menos" : "más"} que al empezar`,
+        `In ${when} ${vegWord(a)} had a greenness of ${nums[0].value}, ${amount} ${neg(nums[1].value) ? "less" : "more"} than at the start`),
+      sub: L("Índice de vegetación calculado con imágenes Sentinel-2, sin nubes ni sombras", "Vegetation index computed from Sentinel-2 images, without clouds or shadows"),
+    };
   }
-  if (kind === "agua" && nums.length) return { headline: `En ${when} el agua cubría ${nums[0].value} ha del área`, sub: `${nums[1].value} ha ${nums[1].label.includes("más") ? "más" : "menos"} que en la primera imagen · solo se cuentan escenas casi sin nubes` };
-  if (kind === "suelo" && nums.length) return { headline: `En ${when} el ${nums[0].value} % del área tenía el suelo al descubierto`, sub: `${nums[1].value.replace("+", "").replace("−", "")} puntos ${nums[1].label.startsWith("más") ? "más" : "menos"} que en la primera imagen · índice de suelo desnudo con Sentinel-2` };
-  if (kind === "infra" && nums.length) return { headline: `En ${when} el terraplén había ${nums[0].label.includes("bajado") ? "bajado" : "subido"} ${nums[0].value} mm`, sub: a.is_simulated ? "Registros de ejemplo, no describen el estado real del puente" : "Nivelación de precisión e inspecciones" };
-  if (kind === "urbano" && nums.length) return { headline: `En ${when} había ${nums[0].value} ha construidas en la microcuenca, ${nums[1].value.replace("+", "")} % más que al empezar`, sub: a.is_simulated ? "Registros de ejemplo, no describen el estado real del arroyo" : "Superficie construida estimada con imágenes de satélite" };
-  return { headline: a.name, sub: `Fecha seleccionada: ${dia(cur)}` };
+  if (kind === "agua" && nums.length) return {
+    headline: L(`En ${when} el agua cubría ${nums[0].value} ha del área`, `In ${when} water covered ${nums[0].value} ha of the area`),
+    sub: L(`${abs(nums[1].value)} ha ${neg(nums[1].value) ? "menos" : "más"} que en la primera imagen · solo se cuentan escenas casi sin nubes`, `${abs(nums[1].value)} ha ${neg(nums[1].value) ? "less" : "more"} than in the first image · only nearly cloud-free scenes are counted`),
+  };
+  if (kind === "suelo" && nums.length) return {
+    headline: L(`En ${when} el ${nums[0].value} % del área tenía el suelo al descubierto`, `In ${when} ${nums[0].value} % of the area had bare ground`),
+    sub: L(`${abs(nums[1].value)} puntos ${neg(nums[1].value) ? "menos" : "más"} que en la primera imagen · índice de suelo desnudo con Sentinel-2`, `${abs(nums[1].value)} points ${neg(nums[1].value) ? "less" : "more"} than in the first image · bare soil index from Sentinel-2`),
+  };
+  if (kind === "infra" && nums.length) {
+    const down = infraDown(obs, cur);
+    return {
+      headline: L(`En ${when} el terraplén había ${down ? "bajado" : "subido"} ${nums[0].value} mm`, `In ${when} the embankment had ${down ? "sunk" : "risen"} ${nums[0].value} mm`),
+      sub: a.is_simulated ? L("Registros de ejemplo, no describen el estado real del puente", "Example records; they do not describe the real state of the bridge") : L("Nivelación de precisión e inspecciones", "Precision levelling and inspections"),
+    };
+  }
+  if (kind === "urbano" && nums.length) return {
+    headline: L(`En ${when} había ${nums[0].value} ha construidas en la microcuenca, ${abs(nums[1].value)} % más que al empezar`, `In ${when} there were ${nums[0].value} ha built up in the micro-watershed, ${abs(nums[1].value)} % more than at the start`),
+    sub: a.is_simulated ? L("Registros de ejemplo, no describen el estado real del arroyo", "Example records; they do not describe the real state of the stream") : L("Superficie construida estimada con imágenes de satélite", "Built-up area estimated from satellite images"),
+  };
+  return { headline: a.name, sub: `${L(L("Fecha seleccionada", "Selected date"), "Selected date")}: ${dia(cur)}` };
+}
+
+function infraDown(obs: Observation[], cur: number) {
+  const o = atOrBefore(obs.filter((x) => x.variable === "desplazamiento_vertical_mm" && x.valid && x.value != null), cur, otime);
+  return !!o && o.value! < 0;
 }

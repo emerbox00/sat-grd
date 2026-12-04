@@ -1,3 +1,4 @@
+import { L } from "../i18n";
 import { ReactNode, useState } from "react";
 import { ALERT_STATUS, LEVEL, LEVEL_ICON, PLAN_STATUS, RESULT_STATUS, SOURCE_STATUS } from "../labels";
 
@@ -5,7 +6,7 @@ export const Badge = ({ kind, children, title }: { kind: string; children: React
   <span className={`badge badge-${kind}`} title={title}>{children}</span>;
 
 export const LevelBadge = ({ level }: { level: string }) =>
-  <Badge kind={`lv-${level}`} title={`Nivel ${LEVEL[level]}`}><b aria-hidden>{LEVEL_ICON[level]}</b> {LEVEL[level] ?? level}</Badge>;
+  <Badge kind={`lv-${level}`} title={`${L("Nivel", "Level")} ${LEVEL[level]}`}><b aria-hidden>{LEVEL_ICON[level]}</b> {LEVEL[level] ?? level}</Badge>;
 
 export const AlertStatusBadge = ({ s }: { s: string }) => <Badge kind={`st-${s}`}>{ALERT_STATUS[s] ?? s}</Badge>;
 export const PlanStatusBadge = ({ s }: { s: string }) => <Badge kind={`pl-${s}`}>{PLAN_STATUS[s] ?? s}</Badge>;
@@ -14,11 +15,11 @@ export const ResultBadge = ({ s }: { s: string }) =>
 export const SourceBadge = ({ s }: { s: string }) =>
   <Badge kind={`src-${s}`}>{s === "conectada" ? "●" : s === "sin_verificar" ? "○" : "×"} {SOURCE_STATUS[s] ?? s}</Badge>;
 export const SimBadge = ({ show = true }: { show?: boolean }) =>
-  show ? <Badge kind="sim" title="Datos simulados de demostración: no usar para decisiones">SIMULADO</Badge> : null;
+  show ? <Badge kind="sim" title={L("Datos simulados de demostración: no usar para decisiones", "Simulated demo data: do not use for decisions")}>{L("SIMULADO", "SIMULATED")}</Badge> : null;
 
-export const Loading = ({ label = "Cargando…" }: { label?: string }) => <div className="loading" role="status"><span className="spinner" />{label}</div>;
+export const Loading = ({ label = L("Cargando…", "Loading…") }: { label?: string }) => <div className="loading" role="status"><span className="spinner" />{label}</div>;
 export const ErrorBox = ({ error, onRetry }: { error: string; onRetry?: () => void }) =>
-  <div className="error-box" role="alert"><b>No se pudo completar la operación.</b> {error}{onRetry && <button className="btn sm" onClick={onRetry}>Reintentar</button>}</div>;
+  <div className="error-box" role="alert"><b>{L("No se pudo completar la operación.", "The operation could not be completed.")}</b> {error}{onRetry && <button className="btn sm" onClick={onRetry}>{L("Reintentar", "Retry")}</button>}</div>;
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
 
 export function Card({ title, children, actions, className = "" }: { title?: ReactNode; children: ReactNode; actions?: ReactNode; className?: string }) {
@@ -46,6 +47,6 @@ export const Help = ({ text }: { text: string }) => <span className="help" title
 
 export function useNotice() {
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
-  const node = msg ? <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label="Cerrar">×</button></div> : null;
+  const node = msg ? <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label={L("Cerrar", "Close")}>×</button></div> : null;
   return { node, ok: (m: string) => setMsg({ t: "ok", m }), err: (m: string) => setMsg({ t: "err", m }), clear: () => setMsg(null) };
 }

@@ -1,3 +1,5 @@
+import { L } from "../i18n";
+import { DOMAIN } from "../labels";
 import maplibregl, { GeoJSONSource, LngLatBoundsLike, Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
@@ -66,7 +68,7 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
         },
       });
     } catch (e) {
-      setFailed(`El mapa no pudo iniciarse (¿WebGL desactivado?): ${(e as Error).message}`);
+      setFailed(`${L("El mapa no pudo iniciarse (¿WebGL desactivado?)", "The map could not start (is WebGL disabled?)")}: ${(e as Error).message}`);
       return;
     }
     map.current = m;
@@ -193,20 +195,20 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
   return <div className="map-wrap" style={{ height }}>
     {failed ? <div className="map-fail">{failed}</div> : <div ref={el} className="map" data-testid="map" onDoubleClick={finish} />}
     <div className="map-tools">
-      <label className="chk"><input type="checkbox" checked={base} onChange={(e) => setBase(e.target.checked)} /> Mapa base</label>
+      <label className="chk"><input type="checkbox" checked={base} onChange={(e) => setBase(e.target.checked)} /> {L("Mapa base", "Base map")}</label>
       {draw?.mode && <span className="draw-hint">
-        {draw.mode === "point" && "Haga clic para ubicar el punto"}
-        {draw.mode === "rectangle" && `Clic en dos esquinas opuestas (${pts.length}/2)`}
-        {(draw.mode === "line" || draw.mode === "polygon") && `Clic para añadir vértices (${pts.length}); doble clic o «Finalizar»`}
-        {(draw.mode === "line" || draw.mode === "polygon") && <button className="btn sm primary" onClick={finish} disabled={pts.length < (draw.mode === "line" ? 2 : 3)}>Finalizar</button>}
-        <button className="btn sm" onClick={() => setPts((p) => p.slice(0, -1))} disabled={!pts.length}>Deshacer</button>
-        <button className="btn sm" onClick={() => { setPts([]); draw.onCancel?.(); }}>Cancelar</button>
+        {draw.mode === "point" && L("Haga clic para ubicar el punto", "Click to place the point")}
+        {draw.mode === "rectangle" && L(`Clic en dos esquinas opuestas (${pts.length}/2)`, `Click two opposite corners (${pts.length}/2)`)}
+        {(draw.mode === "line" || draw.mode === "polygon") && L(`Clic para añadir vértices (${pts.length}); doble clic o «Finalizar»`, `Click to add vertices (${pts.length}); double-click or “Finish”`)}
+        {(draw.mode === "line" || draw.mode === "polygon") && <button className="btn sm primary" onClick={finish} disabled={pts.length < (draw.mode === "line" ? 2 : 3)}>{L("Finalizar", "Finish")}</button>}
+        <button className="btn sm" onClick={() => setPts((p) => p.slice(0, -1))} disabled={!pts.length}>{L("Deshacer", "Undo")}</button>
+        <button className="btn sm" onClick={() => { setPts([]); draw.onCancel?.(); }}>{L("Cancelar", "Cancel")}</button>
       </span>}
     </div>
     <div className="map-coords" aria-live="off">{cursor ? `Lat ${cursor[1].toFixed(5)}  Lon ${cursor[0].toFixed(5)} · WGS 84` : "WGS 84 (EPSG:4326)"}</div>
     <div className="map-legend">
-      {Object.entries(DOMAIN_COLOR).filter(([d]) => areas.some((a) => a.domain === d)).map(([d, c]) => <span key={d}><i style={{ background: c }} />{d}</span>)}
-      {alerts.length > 0 && <span><i className="dot crit" />alerta (tamaño = nivel)</span>}
+      {Object.entries(DOMAIN_COLOR).filter(([d]) => areas.some((a) => a.domain === d)).map(([d, c]) => <span key={d}><i style={{ background: c }} />{DOMAIN[d] ?? d}</span>)}
+      {alerts.length > 0 && <span><i className="dot crit" />{L("alerta (tamaño = nivel)", "alert (size = level)")}</span>}
     </div>
   </div>;
 }

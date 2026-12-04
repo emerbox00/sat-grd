@@ -6,31 +6,33 @@ import { LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
 import { Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
+import { L } from "../i18n";
 import Logo from "./Logo";
+import { LangSwitch, ModuleSwitch } from "./ModuleEntry";
 import { LevelBadge } from "./ui";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; tone?: string };
 const NAV: { group?: string; items: NavItem[] }[] = [
   { items: [
-    { to: "/", label: "Resumen general", icon: LayoutGrid },
-    { to: "/mapa", label: "Mapa global", icon: MapIcon },
-    { to: "/areas", label: "Áreas monitoreadas", icon: SquareStack },
+    { to: "/", label: L("Resumen general", "Overview"), icon: LayoutGrid },
+    { to: "/mapa", label: L("Mapa global", "Global map"), icon: MapIcon },
+    { to: "/areas", label: L("Áreas monitoreadas", "Monitored areas"), icon: SquareStack },
   ] },
-  { group: "Dominios", items: [
-    { to: "/areas?domain=infraestructura", label: "Infraestructuras", icon: Waypoints, tone: "infra" },
-    { to: "/areas?domain=riesgos", label: "Territorio y riesgos", icon: Mountain, tone: "riesgos" },
-    { to: "/areas?domain=agricultura", label: "Agricultura y ganadería", icon: Sprout, tone: "agri" },
-    { to: "/areas?domain=urbano", label: "Ciudades", icon: Building2, tone: "urbano" },
+  { group: L("Dominios", "Domains"), items: [
+    { to: "/areas?domain=infraestructura", label: L("Infraestructuras", "Infrastructure"), icon: Waypoints, tone: "infra" },
+    { to: "/areas?domain=riesgos", label: L("Territorio y riesgos", "Territory and hazards"), icon: Mountain, tone: "riesgos" },
+    { to: "/areas?domain=agricultura", label: L("Agricultura y ganadería", "Agriculture and livestock"), icon: Sprout, tone: "agri" },
+    { to: "/areas?domain=urbano", label: L("Ciudades", "Cities"), icon: Building2, tone: "urbano" },
   ] },
-  { group: "Operación", items: [
-    { to: "/captura", label: "Captura en campo", icon: Camera },
-    { to: "/alertas", label: "Alertas", icon: TriangleAlert },
-    { to: "/planes", label: "Planes de acción", icon: ClipboardCheck },
-    { to: "/informes", label: "Informes", icon: FileText },
+  { group: L("Operación", "Operations"), items: [
+    { to: "/captura", label: L("Capturar en campo", "Capture in the field"), icon: Camera },
+    { to: "/alertas", label: L("Alertas", "Alerts"), icon: TriangleAlert },
+    { to: "/planes", label: L("Planes de acción", "Action plans"), icon: ClipboardCheck },
+    { to: "/informes", label: L("Informes", "Reports"), icon: FileText },
   ] },
-  { group: "Datos", items: [
-    { to: "/fuentes", label: "Fuentes de datos", icon: Database },
-    { to: "/indicadores", label: "Indicadores", icon: Sigma },
+  { group: L("Datos", "Data"), items: [
+    { to: "/fuentes", label: L("Fuentes de datos", "Data sources"), icon: Database },
+    { to: "/indicadores", label: L("Indicadores", "Indicators"), icon: Sigma },
   ] },
 ];
 
@@ -64,47 +66,49 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return <div className={`shell ${menu ? "menu-open" : ""}`}>
     <div className="status-strip" role="status">
-      <span className="live"><span className="live-dot" aria-hidden />Datos en vivo · Caribe colombiano</span>
-      {summary && <span>Fuentes verificadas {summary.fuentes.conectadas}/{summary.fuentes.total}</span>}
-      {summary && <span>Alertas abiertas {Object.values(summary.alertas_activas).reduce((a, b) => a + b, 0)}</span>}
+      <ModuleSwitch current="observar" compact />
+      <span className="live"><span className="live-dot" aria-hidden />{L("Datos en vivo · Caribe colombiano", "Live data · Colombian Caribbean")}</span>
+      {summary && <span>{L("Fuentes verificadas", "Verified sources")} {summary.fuentes.conectadas}/{summary.fuentes.total}</span>}
+      {summary && <span>{L("Alertas abiertas", "Open alerts")} {Object.values(summary.alertas_activas).reduce((a, b) => a + b, 0)}</span>}
+      <LangSwitch />
       <span className="ver">v0.3.0</span>
     </div>
     <header className="topbar">
-      <button className="hamb" onClick={() => setMenu(!menu)} aria-label="Menú">☰</button>
-      <Link to="/" className="brand" aria-label="SAT-GRD, inicio"><Logo size={26} /></Link>
-      <select className="org" aria-label="Organización" value={org} onChange={() => {}}><option>{org}</option></select>
+      <button className="hamb" onClick={() => setMenu(!menu)} aria-label={L("Menú", "Menu")}>☰</button>
+      <Link to="/" className="brand" aria-label={L("SAT-GRD, inicio", "SAT-GRD, home")}><Logo size={32} /></Link>
+      <select className="org" aria-label={L("Organización", "Organization")} value={org} onChange={() => {}}><option>{org}</option></select>
       <form className="search" onSubmit={search} role="search">
         <Search size={15} className="search-ico" aria-hidden />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar área, lugar o «lat, lon»" aria-label="Búsqueda global" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("Buscar área, lugar o «lat, lon»", "Search area, place or “lat, lon”")} aria-label={L("Búsqueda global", "Global search")} />
         {results && <div className="dropdown" onMouseLeave={() => setResults(null)}>
-          {results.areas.length > 0 && <><h4>Áreas</h4>{results.areas.slice(0, 6).map((a) => <button type="button" key={a.id} onClick={() => { setResults(null); nav(`/areas/${a.id}`); }}>{a.code} · {a.name}</button>)}</>}
-          <h4>Lugares</h4>
-          {results.error ? <p className="muted small">{results.error}</p> : results.places.length === 0 ? <p className="muted small">Sin resultados</p> :
+          {results.areas.length > 0 && <><h4>{L("Áreas", "Areas")}</h4>{results.areas.slice(0, 6).map((a) => <button type="button" key={a.id} onClick={() => { setResults(null); nav(`/areas/${a.id}`); }}>{a.code} · {a.name}</button>)}</>}
+          <h4>{L("Lugares", "Places")}</h4>
+          {results.error ? <p className="muted small">{results.error}</p> : results.places.length === 0 ? <p className="muted small">{L("Sin resultados", "No results")}</p> :
             results.places.map((p, i) => <button type="button" key={i} onClick={() => { setResults(null); nav(`/mapa?lat=${p.lat}&lon=${p.lon}`); }}>{p.name}</button>)}
         </div>}
       </form>
-      <div className="timesel" title="Ventana temporal global: filtra series y alertas">
-        <input type="date" value={from} onChange={(e) => setRange(e.target.value, to)} aria-label="Desde" />
+      <div className="timesel" title={L("Ventana temporal global: filtra series y alertas", "Global time window: filters series and alerts")}>
+        <input type="date" value={from} onChange={(e) => setRange(e.target.value, to)} aria-label={L("Desde", "From")} />
         <span>→</span>
-        <input type="date" value={to} onChange={(e) => setRange(from, e.target.value)} aria-label="Hasta" />
-        {(from || to) && <button className="btn sm" onClick={() => setRange("", "")}>Todo</button>}
+        <input type="date" value={to} onChange={(e) => setRange(from, e.target.value)} aria-label={L("Hasta", "To")} />
+        {(from || to) && <button className="btn sm" onClick={() => setRange("", "")}>{L("Todo", "All")}</button>}
       </div>
       <div className="notif">
-        <button className="btn ghost icon" onClick={() => setOpenN(!openN)} aria-label={`${notif.length} alertas nuevas`}><Bell size={18} />{notif.length > 0 && <span className="count">{notif.length}</span>}</button>
+        <button className="btn ghost icon" onClick={() => setOpenN(!openN)} aria-label={`${notif.length} ${L("alertas nuevas", "new alerts")}`}><Bell size={18} />{notif.length > 0 && <span className="count">{notif.length}</span>}</button>
         {openN && <div className="dropdown right" onMouseLeave={() => setOpenN(false)}>
-          <h4>Alertas nuevas sin revisar</h4>
-          {notif.length === 0 ? <p className="muted small">No hay alertas nuevas.</p> : notif.slice(0, 8).map((a) =>
+          <h4>{L("Alertas nuevas sin revisar", "New alerts not yet reviewed")}</h4>
+          {notif.length === 0 ? <p className="muted small">{L("No hay alertas nuevas.", "No new alerts.")}</p> : notif.slice(0, 8).map((a) =>
             <button key={a.id} onClick={() => { setOpenN(false); nav(`/alertas/${a.id}`); }}><LevelBadge level={a.level} /> {a.title}</button>)}
-          <Link to="/alertas" onClick={() => setOpenN(false)} className="small">Ver todas</Link>
+          <Link to="/alertas" onClick={() => setOpenN(false)} className="small">{L("Ver todas", "See all")}</Link>
         </div>}
       </div>
       <button className="btn ghost icon" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-        aria-label={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"} title={theme === "dark" ? "Tema claro" : "Tema oscuro"}>
+        aria-label={theme === "dark" ? L("Cambiar a tema claro", "Switch to light theme") : L("Cambiar a tema oscuro", "Switch to dark theme")} title={theme === "dark" ? L("Tema claro", "Light theme") : L("Tema oscuro", "Dark theme")}>
         {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
       </button>
       <div className="profile">
         <span className="who" title={user?.email}><b>{user?.name}</b><small>{user?.role}</small></span>
-        <button className="btn ghost icon" onClick={logout} aria-label="Salir" title="Salir"><LogOut size={17} /></button>
+        <button className="btn ghost icon" onClick={logout} aria-label={L("Salir", "Sign out")} title={L("Salir", "Sign out")}><LogOut size={17} /></button>
       </div>
     </header>
     <nav className="sidebar" onClick={() => setMenu(false)}>
@@ -116,8 +120,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       {summary && <div className="side-sum">
         {Object.entries(summary.alertas_activas).reverse().map(([k, v]) => <div key={k}><span>{LEVEL[k]}</span><b>{v}</b></div>)}
       </div>}
-      <a href="/verificador.html" target="_blank" rel="noopener"><ShieldCheck size={16} className="ico" aria-hidden />Verificador público</a>
-      <div className="side-foot">Fase 1c · v0.3.0</div>
+      <a href="/verificador.html"><ShieldCheck size={16} className="ico" aria-hidden />{L("Verificar expedientes", "Verify case files")}</a>
+      <div className="side-foot">{L("Fase 1c", "Phase 1c")} · v0.3.0</div>
     </nav>
     <main className="content">{children}</main>
   </div>;

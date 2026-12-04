@@ -43,7 +43,7 @@ def step(n, msg):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True, locale="es-CO")
     page = ctx.new_page()
     _page = page
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))

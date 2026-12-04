@@ -1,3 +1,4 @@
+import { L } from "../i18n";
 /** Cola local de capturas en IndexedDB. Sobrevive a cierres de la app y a la falta de señal. */
 import { api, ApiError, token } from "../api";
 
@@ -30,7 +31,7 @@ function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) 
     const req = fn(t.objectStore(store));
     t.oncomplete = () => res(req.result);
     t.onerror = () => rej(t.error);
-    t.onabort = () => rej(t.error ?? new Error("Transacción abortada (¿almacenamiento lleno?)"));
+    t.onabort = () => rej(t.error ?? new Error(L("Transacción abortada (¿almacenamiento lleno?)", "Transaction aborted (is storage full?)")));
   }));
 }
 
@@ -47,12 +48,12 @@ export type SyncResult = { sent: number; failed: number; stopped?: string };
 let running = false;
 /** Envía las capturas pendientes, una a una. Se detiene sin perder nada si no hay red o sesión. */
 export async function syncPending(onProgress?: () => void): Promise<SyncResult> {
-  if (running) return { sent: 0, failed: 0, stopped: "Ya hay una sincronización en curso" };
+  if (running) return { sent: 0, failed: 0, stopped: L("Ya hay una sincronización en curso", "A sync is already running") };
   running = true;
   let sent = 0, failed = 0;
   try {
-    if (!navigator.onLine) return { sent, failed, stopped: "Sin conexión" };
-    if (!token.get()) return { sent, failed, stopped: "Inicie sesión para enviar" };
+    if (!navigator.onLine) return { sent, failed, stopped: L("Sin conexión", "Offline") };
+    if (!token.get()) return { sent, failed, stopped: L("Inicie sesión para enviar", "Sign in to send") };
     const pending = (await queue.all()).filter((c) => c.status !== "enviada").sort((a, b) => a.captured_at.localeCompare(b.captured_at));
     for (const c of pending) {
       const f = new FormData();
@@ -70,8 +71,8 @@ export async function syncPending(onProgress?: () => void): Promise<SyncResult> 
         sent++;
       } catch (e) {
         const err = e as ApiError;
-        if (err.status === 0) return { sent, failed, stopped: "Se perdió la conexión; se reintentará" };
-        if (err.status === 401) return { sent, failed, stopped: "La sesión expiró: inicie sesión para enviar (las capturas siguen guardadas)" };
+        if (err.status === 0) return { sent, failed, stopped: L("Se perdió la conexión; se reintentará", "Connection lost; it will retry") };
+        if (err.status === 401) return { sent, failed, stopped: L("La sesión expiró: inicie sesión para enviar (las capturas siguen guardadas)", "The session expired: sign in to send (captures are still saved)") };
         c.status = "error"; c.error = err.message; await queue.put(c); failed++;
       }
       onProgress?.();

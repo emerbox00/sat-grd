@@ -1,0 +1,45 @@
+/* Pantalla inicial de cada módulo (OBSERVAR, CAPTURAR, VERIFICAR).
+   Misma estructura para los tres; cambian el color del módulo (--mod) y la ilustración. */
+.me { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(360px, 460px); background: var(--bg); color: var(--ink);
+  font-family: "Inter", "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif; }
+.me-hero { position: relative; overflow: hidden; padding: 44px 56px; display: flex; flex-direction: column; gap: 22px;
+  background: radial-gradient(ellipse at 18% 12%, var(--mod-soft), transparent 60%), var(--bg2); border-right: 1px solid var(--line); }
+.me-hero::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--mod); }
+.me-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .16em; font-size: 1.05rem; color: var(--ink); }
+.me-brand i { font-style: normal; color: var(--mod); }
+.me-verb { margin: 18px 0 0; font-size: clamp(2.6rem, 6vw, 4.4rem); line-height: 1; font-weight: 800; letter-spacing: .06em; color: var(--mod); }
+.me-tag { margin: 0; font-size: 1.12rem; color: var(--ink2); max-width: 30ch; line-height: 1.4; }
+.me-what { margin: 0; color: var(--muted); max-width: 46ch; line-height: 1.5; }
+.me-art { margin-top: auto; width: min(100%, 560px); height: auto; color: var(--mod); }
+.me-art .ln { stroke: var(--line2); } .me-art .soft { fill: var(--mod-soft); } .me-art .ink { fill: var(--ink2); }
+.me-mods { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.me-mods a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line2);
+  color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-decoration: none; }
+.me-mods a::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.me-mods a:hover { color: var(--ink); text-decoration: none; }
+.me-mods a[aria-current="page"] { color: var(--ink); border-color: var(--c); background: var(--panel); }
+.me-side { display: grid; place-items: center; padding: 32px 28px; background: var(--bg); }
+.me-card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 10px; padding: 26px; background: var(--panel);
+  border: 1px solid var(--line2); border-top: 3px solid var(--mod); border-radius: 12px; box-shadow: var(--card-shadow), 0 24px 60px rgba(0, 0, 0, .35); }
+.me-card h2 { margin: 0 0 4px; font-size: 1.05rem; font-weight: 700; }
+.me-card .btn.primary, .me-card button.primary { background: var(--mod); border-color: var(--mod); color: var(--mod-ink); }
+.me-card .btn.primary:hover:not(:disabled) { filter: brightness(1.1); background: var(--mod); border-color: var(--mod); }
+.me-card input:focus, .me-card button:focus-visible { outline-color: var(--mod); }
+.me-demo { margin: 2px 0 6px; padding: 10px 12px; border-radius: 8px; background: var(--mod-soft); border: 1px solid var(--line2); font-size: .86rem; line-height: 1.5; white-space: pre-line; color: var(--ink2); }
+.me-demo b { color: var(--ink); }
+@media (max-width: 900px) {
+  .me { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .me-hero { padding: 26px 22px 22px; border-right: 0; border-bottom: 1px solid var(--line); gap: 12px; }
+  .me-hero::before { width: auto; height: 4px; right: 0; bottom: auto; }
+  .me-verb { margin-top: 8px; }
+  .me-art { display: none; }
+  .me-side { padding: 20px 14px 40px; place-items: start center; }
+}
+.me-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.me-brand { font-size: 1.7rem; gap: 14px; margin: 0; }
+.me-mods.compact a { padding: 4px 10px; font-size: .7rem; }
+.me-mods a { padding: 9px 16px; font-size: .84rem; }
+.lang-switch { display: inline-flex; border: 1px solid var(--line2); border-radius: 999px; overflow: hidden; }
+.lang-switch button { font: inherit; font-size: .74rem; font-weight: 700; letter-spacing: .08em; padding: 5px 11px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.lang-switch button[aria-pressed="true"] { background: var(--mod, var(--brand)); color: var(--mod-ink, var(--brand-ink)); }
+@media (max-width: 900px) { .me-brand { font-size: 1.3rem; } .me-brand svg { width: 42px; height: 42px; } }

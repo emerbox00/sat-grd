@@ -4,39 +4,54 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Verificador de expedientes · SAT-GRD</title>
+  <title>VERIFICAR · SAT-GRD</title>
   <meta name="description" content="Compruebe en su navegador que un expediente de SAT-GRD y sus fotografías no fueron alterados." />
+  <script>try { if (localStorage.getItem("satgrd.theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}</script>
 </head>
 <body>
-  <header>
-    <p class="brand"><svg width="24" height="24" viewBox="0 2 64 60" aria-hidden="true"><path d="M32 34 L56 45 L32 56 L8 45 Z" fill="#0f5566" stroke="#0b1117" stroke-width="1.6" stroke-linejoin="round"/><path d="M32 23 L56 34 L32 45 L8 34 Z" fill="#1b8fa6" stroke="#0b1117" stroke-width="1.6" stroke-linejoin="round"/><path d="M32 12 L56 23 L32 34 L8 23 Z" fill="#22d3ee" stroke="#0b1117" stroke-width="1.6" stroke-linejoin="round"/><path d="M32 4 L32 56" stroke="#e6edf3" stroke-width="2.6" stroke-linecap="round"/><circle cx="32" cy="23" r="3.6" fill="#0b1117" stroke="#e6edf3" stroke-width="2.4"/><circle cx="32" cy="58" r="2.6" fill="#e6edf3"/></svg><span>SAT<i>·</i>GRD</span></p>
-    <h1>Verificador público de expedientes</h1>
-    <p class="lead">Cualquier persona puede comprobar aquí, sin cuenta y sin conexión con SAT-GRD, que un expediente y sus fotografías son los mismos que se registraron. Los archivos se revisan en este navegador y no se envían a ningún servidor.</p>
-  </header>
-  <main>
-    <section class="card">
-      <h2>1. Cargue el expediente y las evidencias</h2>
-      <label id="drop" class="drop">
-        <input id="file" type="file" multiple accept=".zip,.json,image/*,application/pdf" />
-        <span>Arrastre aquí el ZIP del expediente, o <u>elija archivos</u>: <code>expediente.json</code> más las fotos que quiera comprobar.</span>
-      </label>
-      <div id="pending" aria-live="polite"></div>
-      <label class="fp">Huella de la clave publicada por la organización (opcional)
-        <input id="huella" placeholder="p. ej. 1A2B 3C4D 5E6F 7A8B 9C0D 1E2F 3A4B 5C6D" autocomplete="off" />
-      </label>
-      <div class="row">
-        <button id="run" class="primary" disabled>2. Verificar</button>
-        <button id="reset">Empezar de nuevo</button>
-        <button id="example" class="link">Probar con un expediente de ejemplo</button>
+  <div class="me" data-module="verificar">
+    <section class="me-hero">
+      <div class="me-top"><p class="me-brand"><svg width="56" height="56" viewBox="0 2 64 60" aria-hidden="true"><path d="M32 34 L56 45 L32 56 L8 45 Z" fill="var(--logo-l3)" stroke="var(--logo-cut)" stroke-width="1.6" stroke-linejoin="round"/><path d="M32 23 L56 34 L32 45 L8 34 Z" fill="var(--logo-l2)" stroke="var(--logo-cut)" stroke-width="1.6" stroke-linejoin="round"/><path d="M32 12 L56 23 L32 34 L8 23 Z" fill="var(--logo-l1)" stroke="var(--logo-cut)" stroke-width="1.6" stroke-linejoin="round"/><path d="M32 4 L32 56" stroke="var(--logo-axis)" stroke-width="2.6" stroke-linecap="round"/><circle cx="32" cy="23" r="3.6" fill="var(--logo-cut)" stroke="var(--logo-axis)" stroke-width="2.4"/><circle cx="32" cy="58" r="2.6" fill="var(--logo-axis)"/></svg><span>SAT<i>·</i>GRD</span></p>
+      <div class="lang-switch" role="group" aria-label="Idioma" data-en-label="Language"><button type="button" lang="es">ES</button><button type="button" lang="en">EN</button></div></div>
+      <div>
+        <h1 class="me-verb" data-en="VERIFY">VERIFICAR</h1>
+        <p class="me-tag" data-en="Territory monitoring system with verifiable data">Sistema de monitoreo del territorio con datos verificables</p>
       </div>
+      <p class="me-what" data-en="Check that a case file and its photos are the same ones that were recorded. No account needed: the files are checked in this browser and are not sent to any server.">Compruebe que un expediente y sus fotos son los mismos que se registraron. No necesita cuenta: los archivos se revisan en este navegador y no se envían a ningún servidor.</p>
+      <svg class="me-art" viewBox="0 0 440 250" aria-hidden="true"><g><rect x="14" y="70" width="112" height="86" rx="10" class="soft" stroke="currentColor" stroke-opacity="0.5" stroke-width="2"/><text x="26" y="96" class="ink" font-size="11" font-family="var(--mono)" data-en="record 1">registro 1</text><text x="26" y="118" class="ink" font-size="11" font-family="var(--mono)" opacity=".7">a41f 07…</text><rect x="26" y="132" width="60" height="6" rx="3" fill="currentColor" opacity=".45"/><path d="M126 113 H154" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></g><g><rect x="154" y="70" width="112" height="86" rx="10" class="soft" stroke="currentColor" stroke-opacity="0.5" stroke-width="2"/><text x="166" y="96" class="ink" font-size="11" font-family="var(--mono)" data-en="record 2">registro 2</text><text x="166" y="118" class="ink" font-size="11" font-family="var(--mono)" opacity=".7">c9e2 5b…</text><rect x="166" y="132" width="76" height="6" rx="3" fill="currentColor" opacity=".45"/><path d="M266 113 H294" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></g><g><rect x="294" y="70" width="112" height="86" rx="10" class="soft" stroke="currentColor" stroke-opacity="1" stroke-width="2"/><text x="306" y="96" class="ink" font-size="11" font-family="var(--mono)" data-en="record 3">registro 3</text><text x="306" y="118" class="ink" font-size="11" font-family="var(--mono)" opacity=".7">13d8 fa…</text><rect x="306" y="132" width="48" height="6" rx="3" fill="currentColor" opacity=".45"/></g><circle cx="384" cy="196" r="26" fill="currentColor"/><path d="M372 196 l8 8 l16 -17" fill="none" stroke="var(--bg2)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><text x="14" y="206" class="ink" font-size="12" font-family="var(--mono)" opacity=".8" data-en="Ed25519 signature · chain intact">firma Ed25519 · cadena íntegra</text><path d="M14 40 H426" class="ln" stroke-dasharray="3 5"/></svg>
+      <nav class="me-mods" aria-label="Módulos de SAT-GRD" data-en-label="SAT-GRD modules">
+        <a href="/" style="--c:#22d3ee" data-en="OBSERVE">OBSERVAR</a>
+        <a href="/captura" style="--c:#fbbf24" data-en="CAPTURE">CAPTURAR</a>
+        <a href="/verificador.html" style="--c:#34d399" aria-current="page" data-en="VERIFY">VERIFICAR</a>
+      </nav>
     </section>
+    <main class="me-side">
+      <section class="me-card">
+        <h2 data-en="Check a case file">Comprobar un expediente</h2>
+        <label id="drop" class="drop">
+          <input id="file" type="file" multiple accept=".zip,.json,image/*,application/pdf" />
+          <span data-en="Drop the case file ZIP here, or <u>choose files</u>: <code>expediente.json</code> plus the photos you want to check.">Arrastre aquí el ZIP del expediente, o <u>elija archivos</u>: <code>expediente.json</code> más las fotos que quiera comprobar.</span>
+        </label>
+        <div id="pending" aria-live="polite"></div>
+        <label class="fp"><span data-en="Key fingerprint published by the organization (optional)">Huella de la clave publicada por la organización (opcional)</span>
+          <input id="huella" placeholder="p. ej. 1A2B 3C4D 5E6F 7A8B 9C0D 1E2F" data-en-ph="e.g. 1A2B 3C4D 5E6F 7A8B 9C0D 1E2F" autocomplete="off" />
+        </label>
+        <div class="row">
+          <button id="run" class="primary" disabled data-en="Verify">Verificar</button>
+          <button id="reset" data-en="Start over">Empezar de nuevo</button>
+        </div>
+        <button id="example" class="link" data-en="Try an example case file">Probar con un expediente de ejemplo</button>
+      </section>
+    </main>
+  </div>
+  <div class="v-out">
     <div id="result"></div>
-    <section class="card how">
-      <h2>Cómo funciona</h2>
-      <p>Cada registro del expediente lleva un resumen SHA-256 que incluye el resumen del registro anterior, como los eslabones de una cadena. Si alguien cambia, borra o reordena un registro, la cadena se rompe. El servidor que emitió el expediente lo firma con una clave Ed25519. Para cada fotografía que usted cargue, este verificador calcula su SHA-256 y lo busca entre las evidencias registradas.</p>
-      <p>Código abierto: la lógica de esta página está en <code>frontend/src/verify/core.ts</code> del repositorio de SAT-GRD y puede revisarse o reimplementarse con el formato documentado en <code>docs/FORMATO_EXPEDIENTE.md</code>.</p>
+    <section class="v-how">
+      <h2 data-en="How it works">Cómo funciona</h2>
+      <p data-en="Each record in the case file carries a SHA-256 digest that includes the digest of the previous record, like links in a chain. If someone changes, deletes or reorders a record, the chain breaks. The server that issued the case file signs it with an Ed25519 key. For each photo you load, this verifier computes its SHA-256 and looks for it among the recorded evidence.">Cada registro del expediente lleva un resumen SHA-256 que incluye el resumen del registro anterior, como los eslabones de una cadena. Si alguien cambia, borra o reordena un registro, la cadena se rompe. El servidor que emitió el expediente lo firma con una clave Ed25519. Para cada fotografía que usted cargue, este verificador calcula su SHA-256 y lo busca entre las evidencias registradas.</p>
+      <p data-en="Open source: the logic of this page is in <code>frontend/src/verify/core.ts</code> in the SAT-GRD repository, and it can be reimplemented with the format documented in <code>docs/FORMATO_EXPEDIENTE.md</code>.">Código abierto: la lógica de esta página está en <code>frontend/src/verify/core.ts</code> del repositorio de SAT-GRD y puede revisarse o reimplementarse con el formato documentado en <code>docs/FORMATO_EXPEDIENTE.md</code>.</p>
     </section>
-  </main>
+  </div>
   <script type="module" src="./main.ts"></script>
 </body>
 </html>

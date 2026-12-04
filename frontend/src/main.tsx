@@ -1,3 +1,4 @@
+import { L } from "./i18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -28,8 +29,8 @@ applyTheme(storedTheme());
 function Gate() {
   const { user, ready } = useAuth();
   const { pathname } = useLocation();
-  if (!ready) return <Loading label="Iniciando SAT-GRD…" />;
-  if (pathname.startsWith("/captura") && user) return <CapturePage />;
+  if (!ready) return <Loading label={L("Iniciando SAT-GRD…", "Starting SAT-GRD…")} />;
+  if (pathname.startsWith("/captura")) return <CapturePage />;
   if (!user) return <Login />;
   return <Layout>
     <Routes>

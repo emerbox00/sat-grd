@@ -1,3 +1,4 @@
+import { L } from "./i18n";
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) || "/api";
 const KEY = "satgrd.token";
 
@@ -45,7 +46,7 @@ async function request<T>(method: string, path: string, body?: unknown, raw = fa
   try {
     res = await fetch(`${BASE}${path}`, { method, headers, body: payload });
   } catch {
-    throw new ApiError(0, "No se pudo contactar con el servidor de SAT-GRD. ¿Está en marcha el backend?");
+    throw new ApiError(0, L("No se pudo contactar con el servidor de SAT-GRD. ¿Está en marcha el backend?", "Could not reach the SAT-GRD server. Is the backend running?"));
   }
   if (res.status === 401 && !path.startsWith("/auth/login")) { token.clear(); onUnauthorized(); }
   if (!res.ok) {

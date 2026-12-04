@@ -1,3 +1,4 @@
+import { L } from "../i18n";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, evidenceUrl } from "../api";
@@ -13,13 +14,13 @@ import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERA
 import type { Alert, Area, Geometry, Indicator, IndicatorResult, Observation, Plan, Rule, VariableSeries } from "../types";
 
 const VARIABLES: [string, string, string][] = [
-  ["desplazamiento_vertical_mm", "mm", "Desplazamiento vertical (GNSS, nivelación, InSAR externo)"],
-  ["ndvi_medio", "adimensional", "NDVI medio de la parcela"],
-  ["condicion_inspeccion", "1-5", "Condición asignada en inspección"],
-  ["superficie_edificada_ha", "ha", "Superficie edificada"],
-  ["linea_costa", "", "Línea de costa o margen (geometría lineal)"],
-  ["zona_afectada", "", "Zona afectada (polígono)"],
-  ["superficie_agua", "", "Superficie de agua (polígono)"],
+  ["desplazamiento_vertical_mm", "mm", L("Desplazamiento vertical (GNSS, nivelación, InSAR externo)", "Vertical displacement (GNSS, levelling, external InSAR)")],
+  ["ndvi_medio", "adimensional", L("NDVI medio de la parcela", "Mean NDVI of the plot")],
+  ["condicion_inspeccion", "1-5", L("Condición asignada en inspección", "Condition assigned at inspection")],
+  ["superficie_edificada_ha", "ha", L("Superficie edificada", "Built-up area")],
+  ["linea_costa", "", L("Línea de costa o margen (geometría lineal)", "Shoreline or bank (line geometry)")],
+  ["zona_afectada", "", L("Zona afectada (polígono)", "Affected zone (polygon)")],
+  ["superficie_agua", "", L("Superficie de agua (polígono)", "Water surface (polygon)")],
 ];
 
 export default function AreaDetail() {
@@ -32,21 +33,21 @@ export default function AreaDetail() {
   const catIdx = Object.fromEntries(cat.data.indicators.map((i) => [i.code, i]));
   return <div className="page">
     <div className="page-h">
-      <p className="crumbs"><Link to="/areas">Áreas</Link> / {a.code}</p>
+      <p className="crumbs"><Link to="/areas">{L("Áreas", "Areas")}</Link> / {a.code}</p>
       <h1>{a.name} <SimBadge show={a.is_simulated} /></h1>
-      <p className="muted">{DOMAIN[a.domain]} · {a.geometry_type} · {a.observation_type || "sin tipo"} · {a.stats?.observaciones ?? 0} observaciones · {a.stats?.alertas_activas ?? 0} alertas activas</p>
+      <p className="muted">{DOMAIN[a.domain]} · {a.geometry_type} · {a.observation_type || L("sin tipo", "no type")} · {a.stats?.observaciones ?? 0} {L("observaciones", "observations")} · {a.stats?.alertas_activas ?? 0} {L("alertas activas", "active alerts")}</p>
     </div>
     <Tabs initial={(a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
-      { id: "linea", label: "Línea de tiempo", content: () => <TimelineTab a={a} /> },
-      { id: "ficha", label: "Ficha técnica", content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
-      { id: "obs", label: "Observaciones y línea de tiempo", content: () => <Observations a={a} onChange={area.reload} /> },
-      { id: "env", label: "Clima y relieve", content: () => <EnvironmentTab a={a} /> },
-      { id: "cmp", label: "Comparar fechas", content: () => <Compare a={a} /> },
-      { id: "ind", label: "Indicadores", content: () => <Indicators a={a} cat={catIdx} /> },
-      { id: "rules", label: "Umbrales y reglas", content: () => <Rules a={a} cat={catIdx} /> },
-      { id: "alerts", label: "Alertas y planes", content: () => <AreaAlerts a={a} /> },
-      { id: "hist", label: "Historial", content: () => <History a={a} /> },
-      { id: "exp", label: "Informes y exportación", content: () => <Exports a={a} /> },
+      { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <TimelineTab a={a} /> },
+      { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
+      { id: "obs", label: L("Observaciones y línea de tiempo", "Observations and records"), content: () => <Observations a={a} onChange={area.reload} /> },
+      { id: "env", label: L("Clima y relieve", "Climate and relief"), content: () => <EnvironmentTab a={a} /> },
+      { id: "cmp", label: L("Comparar fechas", "Compare dates"), content: () => <Compare a={a} /> },
+      { id: "ind", label: L("Indicadores", "Indicators"), content: () => <Indicators a={a} cat={catIdx} /> },
+      { id: "rules", label: L("Umbrales y reglas", "Thresholds and rules"), content: () => <Rules a={a} cat={catIdx} /> },
+      { id: "alerts", label: L("Alertas y planes", "Alerts and plans"), content: () => <AreaAlerts a={a} /> },
+      { id: "hist", label: L("Historial", "History"), content: () => <History a={a} /> },
+      { id: "exp", label: L("Informes y exportación", "Reports and export"), content: () => <Exports a={a} /> },
     ]} />
   </div>;
 }
@@ -59,55 +60,55 @@ function Ficha({ a, onChange, cat }: { a: Area; onChange: () => void; cat: Recor
   const [mode, setMode] = useState<DrawMode>(null);
   const [f, setF] = useState({ name: a.name, responsible: a.responsible, purpose: a.purpose, periodicity_days: a.periodicity_days ?? "", country: a.country, admin_location: a.admin_location, observation_type: a.observation_type });
   const save = async (body: Record<string, unknown>) => {
-    try { await api.patch(`/areas/${a.id}`, body); notice.ok("Cambios guardados y registrados en el historial"); setEdit(false); onChange(); }
+    try { await api.patch(`/areas/${a.id}`, body); notice.ok(L("Cambios guardados y registrados en el historial", "Changes saved and recorded in the history")); setEdit(false); onChange(); }
     catch (e) { notice.err((e as Error).message); }
   };
   const m = a.metrics;
   return <div className="grid-2">
     <div>
       {notice.node}
-      <Card title="Identificación" actions={canWrite && <button className="btn sm" onClick={() => setEdit(!edit)}>{edit ? "Cancelar" : "Editar metadatos"}</button>}>
+      <Card title={L("Identificación", "Identification")} actions={canWrite && <button className="btn sm" onClick={() => setEdit(!edit)}>{edit ? L("Cancelar", "Cancel") : L("Editar metadatos", "Edit metadata")}</button>}>
         {edit ? <form onSubmit={(e) => { e.preventDefault(); save({ ...f, periodicity_days: f.periodicity_days ? +f.periodicity_days : null }); }}>
           {(["name", "observation_type", "country", "admin_location", "responsible"] as const).map((k) =>
-            <Field key={k} label={{ name: "Nombre", observation_type: "Tipo de observación", country: "País", admin_location: "Localización administrativa", responsible: "Responsable" }[k]}>
+            <Field key={k} label={{ name: L("Nombre", "Name"), observation_type: L("Tipo de observación", "Observation type"), country: L("País", "Country"), admin_location: L("Localización administrativa", "Administrative location"), responsible: L("Responsable", "Owner") }[k]}>
               <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}
-          <Field label="Periodicidad (días)"><input type="number" value={f.periodicity_days} onChange={(e) => setF({ ...f, periodicity_days: e.target.value })} /></Field>
-          <Field label="Finalidad"><textarea value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} /></Field>
-          <button className="btn primary">Guardar</button>
+          <Field label={L("Periodicidad (días)", "Frequency (days)")}><input type="number" value={f.periodicity_days} onChange={(e) => setF({ ...f, periodicity_days: e.target.value })} /></Field>
+          <Field label={L("Finalidad", "Purpose")}><textarea value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} /></Field>
+          <button className="btn primary">{L("Guardar", "Save")}</button>
         </form> : <dl className="dl">
-          <dt>Identificador</dt><dd><code>{a.id}</code> · {a.code}</dd>
-          <dt>Dominio</dt><dd>{DOMAIN[a.domain]}</dd>
-          <dt>Localización</dt><dd>{[a.country, a.admin_location].filter(Boolean).join(" · ") || "—"}</dd>
-          <dt>Responsable</dt><dd>{a.responsible || "—"}</dd>
-          <dt>Finalidad</dt><dd>{a.purpose || "—"}</dd>
-          <dt>Periodicidad</dt><dd>{a.periodicity_days ? `${a.periodicity_days} días` : "no definida"}</dd>
-          <dt>Monitoreo</dt><dd>{fmtDate(a.monitoring_start)} → {fmtDate(a.monitoring_end)}</dd>
-          <dt>Creada</dt><dd>{fmtDate(a.created_at, true)}</dd>
-          <dt>Fuentes</dt><dd>{a.source_codes.join(", ")}</dd>
+          <dt>{L("Identificador", "Identifier")}</dt><dd><code>{a.id}</code> · {a.code}</dd>
+          <dt>{L("Dominio", "Domain")}</dt><dd>{DOMAIN[a.domain]}</dd>
+          <dt>{L("Localización", "Location")}</dt><dd>{[a.country, a.admin_location].filter(Boolean).join(" · ") || "—"}</dd>
+          <dt>{L("Responsable", "Owner")}</dt><dd>{a.responsible || "—"}</dd>
+          <dt>{L("Finalidad", "Purpose")}</dt><dd>{a.purpose || "—"}</dd>
+          <dt>{L("Periodicidad", "Frequency")}</dt><dd>{a.periodicity_days ? `${a.periodicity_days} ${L("días", "days")}` : L("no definida", "not set")}</dd>
+          <dt>{L("Monitoreo", "Monitoring")}</dt><dd>{fmtDate(a.monitoring_start)} → {fmtDate(a.monitoring_end)}</dd>
+          <dt>{L("Creada", "Created")}</dt><dd>{fmtDate(a.created_at, true)}</dd>
+          <dt>{L("Fuentes", "Sources")}</dt><dd>{a.source_codes.join(", ")}</dd>
         </dl>}
       </Card>
-      <Card title={<>Geometría y medidas <Help text="Superficie, perímetro y longitud geodésicos sobre el elipsoide WGS 84. Las distancias entre geometrías usan el CRS métrico indicado." /></>}>
+      <Card title={<>{L("Geometría y medidas", "Geometry and measurements")} <Help text={L("Superficie, perímetro y longitud geodésicos sobre el elipsoide WGS 84. Las distancias entre geometrías usan el CRS métrico indicado.", "Geodesic area, perimeter and length on the WGS 84 ellipsoid. Distances between geometries use the metric CRS shown.")} /></>}>
         <dl className="dl">
-          <dt>Tipo / CRS</dt><dd>{a.geometry_type} · {a.crs}</dd>
-          <dt>CRS métrico</dt><dd><code>{a.metric_crs}</code></dd>
-          {m && m.area_m2 > 0 && <><dt>Superficie</dt><dd>{fmtNum(m.area_m2 / 1e4, 6)} ha ({fmtNum(m.area_m2, 7)} m²)</dd><dt>Perímetro</dt><dd>{fmtNum(m.perimeter_m, 6)} m</dd></>}
-          {m && m.length_m > 0 && <><dt>Longitud</dt><dd>{fmtNum(m.length_m, 6)} m</dd></>}
-          <dt>Extensión</dt><dd className="small">{a.bbox.map((v) => v.toFixed(5)).join(", ")} (O, S, E, N)</dd>
+          <dt>{L("Tipo / CRS", "Type / CRS")}</dt><dd>{a.geometry_type} · {a.crs}</dd>
+          <dt>{L("CRS métrico", "Metric CRS")}</dt><dd><code>{a.metric_crs}</code></dd>
+          {m && m.area_m2 > 0 && <><dt>{L("Superficie", "Area")}</dt><dd>{fmtNum(m.area_m2 / 1e4, 6)} ha ({fmtNum(m.area_m2, 7)} m²)</dd><dt>{L("Perímetro", "Perimeter")}</dt><dd>{fmtNum(m.perimeter_m, 6)} m</dd></>}
+          {m && m.length_m > 0 && <><dt>{L("Longitud", "Length")}</dt><dd>{fmtNum(m.length_m, 6)} m</dd></>}
+          <dt>{L("Extensión", "Extent")}</dt><dd className="small">{a.bbox.map((v) => v.toFixed(5)).join(", ")} {L("(O, S, E, N)", "(W, S, E, N)")}</dd>
         </dl>
-        <h4>Línea base</h4>
-        {Object.keys(a.baseline).length === 0 ? <p className="small muted">No fijada: se usa la primera observación válida de cada variable. Puede fijarla desde la pestaña Observaciones.</p> :
-          <ul className="plain small">{Object.entries(a.baseline).map(([v, o]) => <li key={v}>{v}: observación <code>{o.slice(0, 8)}</code></li>)}</ul>}
-        <h4>Indicadores activos</h4>
+        <h4>{L("Línea base", "Baseline")}</h4>
+        {Object.keys(a.baseline).length === 0 ? <p className="small muted">{L("No fijada: se usa la primera observación válida de cada variable. Puede fijarla desde la pestaña Observaciones.", "Not set: the first valid observation of each variable is used. You can set it from the Observations tab.")}</p> :
+          <ul className="plain small">{Object.entries(a.baseline).map(([v, o]) => <li key={v}>{v}: {L("observación", "observation")} <code>{o.slice(0, 8)}</code></li>)}</ul>}
+        <h4>{L("Indicadores activos", "Active indicators")}</h4>
         <ul className="plain small">{a.indicators.map((c) => <li key={c}>{cat[c]?.name ?? c} <span className="muted">({c})</span></li>)}</ul>
       </Card>
       <Availability a={a} />
-      {user?.role === "admin" && <button className="btn danger sm" onClick={async () => { if (confirm("¿Archivar el área? Dejará de mostrarse, pero se conserva su historial.")) { await api.del(`/areas/${a.id}`); nav("/areas"); } }}>Archivar área</button>}
+      {user?.role === "admin" && <button className="btn danger sm" onClick={async () => { if (confirm(L("¿Archivar el área? Dejará de mostrarse, pero se conserva su historial.", "Archive the area? It will no longer be shown, but its history is kept."))) { await api.del(`/areas/${a.id}`); nav("/areas"); } }}>{L("Archivar área", "Archive area")}</button>}
     </div>
-    <Card title="Mapa del área" actions={canWrite && <div className="row gap">
-      {([["polygon", "Redibujar polígono"], ["line", "Redibujar línea"], ["point", "Mover punto"]] as const).map(([k, l]) =>
+    <Card title={L("Mapa del área", "Area map")} actions={canWrite && <div className="row gap">
+      {([["polygon", L("Redibujar polígono", "Redraw polygon")], ["line", L("Redibujar línea", "Redraw line")], ["point", L("Mover punto", "Move point")]] as const).map(([k, l]) =>
         <button key={k} className={`btn sm ${mode === k ? "primary" : ""}`} onClick={() => setMode(mode === k ? null : k)}>{l}</button>)}</div>}>
       <MapView areas={[a]} fitBbox={a.bbox} height={460}
-        draw={{ mode, onCancel: () => setMode(null), onComplete: (g: Geometry) => { setMode(null); if (confirm("¿Reemplazar la geometría del área? La anterior queda en el historial.")) save({ geometry: g }); } }} />
+        draw={{ mode, onCancel: () => setMode(null), onComplete: (g: Geometry) => { setMode(null); if (confirm(L("¿Reemplazar la geometría del área? La anterior queda en el historial.", "Replace the area geometry? The previous one stays in the history."))) save({ geometry: g }); } }} />
     </Card>
   </div>;
 }
@@ -125,18 +126,18 @@ function Availability({ a }: { a: Area }) {
     try { setRes(await api.get(`/sources/copernicus/search?area_id=${a.id}&date_from=${from}&date_to=${to}`)); }
     catch (e) { setErr((e as Error).message); setRes(null); } finally { setBusy(false); }
   };
-  return <Card title={<>Disponibilidad de escenas Sentinel-2 L2A <Help text="Consulta en vivo al catálogo STAC de Copernicus Data Space sobre la extensión del área. Fase 1: solo catálogo; la descarga y el procesamiento llegan en la Fase 2." /></>}>
+  return <Card title={<>{L("Disponibilidad de escenas Sentinel-2 L2A", "Sentinel-2 L2A scene availability")} <Help text={L("Consulta en vivo al catálogo STAC de Copernicus Data Space sobre la extensión del área. Fase 1: solo catálogo; la descarga y el procesamiento llegan en la Fase 2.", "Live query to the Copernicus Data Space STAC catalog over the area extent. This view lists scenes only; the past analysis tab processes them.")} /></>}>
     <div className="row gap wrap">
-      <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} aria-label="Desde" />
-      <input type="date" value={to} max={today} onChange={(e) => setTo(e.target.value)} aria-label="Hasta" />
-      <button className="btn sm" onClick={search} disabled={busy}>{busy ? "Consultando…" : "Consultar catálogo"}</button>
+      <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} aria-label={L("Desde", "From")} />
+      <input type="date" value={to} max={today} onChange={(e) => setTo(e.target.value)} aria-label={L("Hasta", "To")} />
+      <button className="btn sm" onClick={search} disabled={busy}>{busy ? L("Consultando…", "Querying…") : L("Consultar catálogo", "Query catalog")}</button>
     </div>
     {err && <ErrorBox error={err} />}
-    {res && (res.n === 0 ? <p className="muted small">El catálogo no devolvió escenas para ese periodo.</p> :
-      <table className="tbl compact"><thead><tr><th>Adquisición (UTC)</th><th>Nubosidad</th><th>Plataforma</th><th>Producto</th></tr></thead>
+    {res && (res.n === 0 ? <p className="muted small">{L("El catálogo no devolvió escenas para ese periodo.", "The catalog returned no scenes for that period.")}</p> :
+      <table className="tbl compact"><thead><tr><th>{L("Adquisición (UTC)", "Acquisition (UTC)")}</th><th>{L("Nubosidad", "Cloud cover")}</th><th>{L("Plataforma", "Platform")}</th><th>{L("Producto", "Product")}</th></tr></thead>
         <tbody>{res.items.map((s) => <tr key={s.id}><td className="nowrap">{fmtDate(s.fecha, true)}</td>
           <td>{s.nubosidad != null ? `${fmtNum(s.nubosidad, 3)} %` : "—"}</td><td>{s.plataforma ?? "—"}</td><td className="small"><code className="wrap">{s.id}</code></td></tr>)}</tbody></table>)}
-    {res && <p className="small muted">Fuente: {res.fuente}. Se muestran hasta 20 escenas. Resolución nominal 10/20/60 m según banda.</p>}
+    {res && <p className="small muted">{L(L("Fuente", "Source"), "Source")}: {res.fuente}. {L("Se muestran hasta 20 escenas. Resolución nominal 10/20/60 m según banda.", "Up to 20 scenes are shown. Nominal resolution 10/20/60 m by band.")}</p>}
   </Card>;
 }
 
@@ -170,17 +171,17 @@ function Observations({ a, onChange }: { a: Area; onChange: () => void }) {
         notes: f.notes, source_code: f.source_code, geometry: geom, image_bounds: f.useBounds ? a.bbox : null };
       const r = await api.post<{ observation: Observation; alerts: { code: string; level: string }[] }>(correcting ? `/observations/${correcting.id}/correct` : `/areas/${a.id}/observations`, body);
       if (file) await api.upload(`/observations/${r.observation.id}/evidence`, file);
-      notice.ok(`${correcting ? "Corrección registrada como versión " + r.observation.version : "Observación registrada"}. ${r.alerts.length ? `Alertas: ${r.alerts.map((x) => `${x.code} (${LEVEL[x.level]})`).join(", ")}` : "Sin alertas nuevas."}`);
+      notice.ok(`${correcting ? L("Corrección registrada como versión ", "Correction recorded as version ") + r.observation.version : L("Observación registrada", "Observation recorded")}. ${r.alerts.length ? `${L(L("Alertas", "Alerts"), "Alerts")}: ${r.alerts.map((x) => `${x.code} (${LEVEL[x.level]})`).join(", ")}` : L("Sin alertas nuevas.", "No new alerts.")}`);
       setF({ ...emptyObs }); setGeom(null); setFile(null); setCorrecting(null); setOpen(false);
       obs.reload(); onChange(); bump();
     } catch (x) { notice.err((x as Error).message); } finally { setBusy(false); }
   };
   const importCsv = async (file: File) => {
-    try { const r = await api.upload<{ importadas: number; alerts: unknown[] }>(`/areas/${a.id}/observations/import-csv`, file); notice.ok(`${r.importadas} filas importadas; ${r.alerts.length} alertas afectadas`); obs.reload(); onChange(); bump(); }
+    try { const r = await api.upload<{ importadas: number; alerts: unknown[] }>(`/areas/${a.id}/observations/import-csv`, file); notice.ok(L(`${r.importadas} filas importadas; ${r.alerts.length} alertas afectadas`, `${r.importadas} rows imported; ${r.alerts.length} alerts affected`)); obs.reload(); onChange(); bump(); }
     catch (e) { notice.err((e as Error).message); }
   };
   const setBaseline = async (o: Observation) => {
-    try { await api.put(`/areas/${a.id}/baseline`, { variable: o.variable, observation_id: o.id }); notice.ok(`Línea base de «${o.variable}» fijada en ${fmtDate(o.acquisition_date)}`); onChange(); }
+    try { await api.put(`/areas/${a.id}/baseline`, { variable: o.variable, observation_id: o.id }); notice.ok(L(`Línea base de «${o.variable}» fijada en ${fmtDate(o.acquisition_date)}`, `Baseline for “${o.variable}” set at ${fmtDate(o.acquisition_date)}`)); onChange(); }
     catch (e) { notice.err((e as Error).message); }
   };
   const list = (obs.data ?? []).filter((o) => inRange(o.acquisition_date));
@@ -190,68 +191,68 @@ function Observations({ a, onChange }: { a: Area; onChange: () => void }) {
   return <div>
     {notice.node}
     <div className="row between wrap">
-      <label className="chk"><input type="checkbox" checked={sup} onChange={(e) => setSup(e.target.checked)} /> Mostrar versiones reemplazadas</label>
+      <label className="chk"><input type="checkbox" checked={sup} onChange={(e) => setSup(e.target.checked)} /> {L("Mostrar versiones reemplazadas", "Show replaced versions")}</label>
       {canWrite && <div className="row gap">
-        <label className="btn sm">Importar CSV<input type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && importCsv(e.target.files[0])} /></label>
-        <Help text="Columnas: fecha_adquisicion, variable, valor (obligatorias); unidad, tipo, calidad, incertidumbre, nubosidad_pct, resolucion_m, naturaleza, metodo, notas, fuente. Si una fila falla no se importa ninguna." />
-        <button className="btn primary sm" onClick={() => { setOpen(!open); setCorrecting(null); setF({ ...emptyObs }); setGeom(null); }}>{open ? "Cerrar formulario" : "+ Registrar observación"}</button>
+        <label className="btn sm">{L("Importar CSV", "Import CSV")}<input type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && importCsv(e.target.files[0])} /></label>
+        <Help text={L("Columnas: fecha_adquisicion, variable, valor (obligatorias); unidad, tipo, calidad, incertidumbre, nubosidad_pct, resolucion_m, naturaleza, metodo, notas, fuente. Si una fila falla no se importa ninguna.", "Columns: fecha_adquisicion, variable, valor (required); unidad, tipo, calidad, incertidumbre, nubosidad_pct, resolucion_m, naturaleza, metodo, notas, fuente. If one row fails, none are imported.")} />
+        <button className="btn primary sm" onClick={() => { setOpen(!open); setCorrecting(null); setF({ ...emptyObs }); setGeom(null); }}>{open ? L("Cerrar formulario", "Close form") : L("+ Registrar observación", "+ Record observation")}</button>
       </div>}
     </div>
-    {open && <Card title={correcting ? `Corregir observación (se creará la versión ${correcting.version + 1}; la original se conserva)` : "Nueva observación"}>
+    {open && <Card title={correcting ? L(`Corregir observación (se creará la versión ${correcting.version + 1}; la original se conserva)`, `Correct observation (version ${correcting.version + 1} will be created; the original is kept)`) : L("Nueva observación", "New observation")}>
       <form onSubmit={submit} className="grid-2">
         <div>
           <div className="row gap">
-            <Field label="Tipo"><select value={f.kind} onChange={set("kind")}>{Object.entries(OBS_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label="Variable *" hint="minúsculas y _"><input list="vars" required value={f.variable} onChange={(e) => { const v = VARIABLES.find((x) => x[0] === e.target.value); setF({ ...f, variable: e.target.value, unit: v ? v[1] : f.unit }); }} />
+            <Field label={L("Tipo", "Type")}><select value={f.kind} onChange={set("kind")}>{Object.entries(OBS_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label={L("Variable *", "Variable *")} hint={L("minúsculas y _", "lowercase and _")}><input list="vars" required value={f.variable} onChange={(e) => { const v = VARIABLES.find((x) => x[0] === e.target.value); setF({ ...f, variable: e.target.value, unit: v ? v[1] : f.unit }); }} />
               <datalist id="vars">{VARIABLES.map(([v, , d]) => <option key={v} value={v}>{d}</option>)}</datalist></Field>
           </div>
           <div className="row gap">
-            <Field label="Valor"><input type="number" step="any" value={f.value} onChange={set("value")} /></Field>
-            <Field label="Unidad"><input value={f.unit} onChange={set("unit")} /></Field>
-            <Field label="Incertidumbre (±)"><input type="number" step="any" min={0} value={f.uncertainty} onChange={set("uncertainty")} /></Field>
+            <Field label={L("Valor", "Value")}><input type="number" step="any" value={f.value} onChange={set("value")} /></Field>
+            <Field label={L("Unidad", "Unit")}><input value={f.unit} onChange={set("unit")} /></Field>
+            <Field label={L("Incertidumbre (±)", "Uncertainty (±)")}><input type="number" step="any" min={0} value={f.uncertainty} onChange={set("uncertainty")} /></Field>
           </div>
           <div className="row gap">
-            <Field label="Fecha de adquisición *" hint="Fecha de la toma, no del procesamiento (UTC)"><input type="datetime-local" required value={f.acquisition_date} onChange={set("acquisition_date")} /></Field>
-            <Field label="Calidad"><select value={f.quality} onChange={set("quality")}>{Object.entries(QUALITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label={L("Fecha de adquisición *", "Acquisition date *")} hint={L("Fecha de la toma, no del procesamiento (UTC)", "Date the data was taken, not processed (UTC)")}><input type="datetime-local" required value={f.acquisition_date} onChange={set("acquisition_date")} /></Field>
+            <Field label={L("Calidad", "Quality")}><select value={f.quality} onChange={set("quality")}>{Object.entries(QUALITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           </div>
           <div className="row gap">
-            <Field label="Nubosidad (%)"><input type="number" min={0} max={100} value={f.cloud_cover_pct} onChange={set("cloud_cover_pct")} /></Field>
-            <Field label="Resolución (m)"><input type="number" step="any" min={0} value={f.spatial_resolution_m} onChange={set("spatial_resolution_m")} /></Field>
-            <Field label="Naturaleza"><select value={f.nature} onChange={set("nature")}>{Object.entries(NATURE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label={L("Nubosidad (%)", "Cloud cover (%)")}><input type="number" min={0} max={100} value={f.cloud_cover_pct} onChange={set("cloud_cover_pct")} /></Field>
+            <Field label={L("Resolución (m)", "Resolution (m)")}><input type="number" step="any" min={0} value={f.spatial_resolution_m} onChange={set("spatial_resolution_m")} /></Field>
+            <Field label={L("Naturaleza", "Nature")}><select value={f.nature} onChange={set("nature")}>{Object.entries(NATURE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           </div>
-          <Field label="Fuente"><select value={f.source_code} onChange={set("source_code")}>{["manual", "gnss_topo", "copernicus_stac"].map((s) => <option key={s}>{s}</option>)}</select></Field>
-          <Field label="Método"><input value={f.method} onChange={set("method")} placeholder="p. ej., GNSS estático, digitalización" /></Field>
-          <Field label="Notas"><textarea rows={2} value={f.notes} onChange={set("notes")} /></Field>
-          <Field label="Archivo de evidencia (imagen, PDF, CSV)"><input type="file" accept="image/png,image/jpeg,image/webp,image/tiff,application/pdf,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-          <label className="chk"><input type="checkbox" checked={f.useBounds} onChange={(e) => setF({ ...f, useBounds: e.target.checked })} /> Georreferenciar la imagen con la extensión del área</label>
-          <button className="btn primary" disabled={busy}>{busy ? "Guardando…" : correcting ? "Guardar corrección" : "Registrar"}</button>
+          <Field label={L("Fuente", "Source")}><select value={f.source_code} onChange={set("source_code")}>{["manual", "gnss_topo", "copernicus_stac"].map((s) => <option key={s}>{s}</option>)}</select></Field>
+          <Field label={L("Método", "Method")}><input value={f.method} onChange={set("method")} placeholder={L("p. ej., GNSS estático, digitalización", "e.g. static GNSS, digitizing")} /></Field>
+          <Field label={L("Notas", "Notes")}><textarea rows={2} value={f.notes} onChange={set("notes")} /></Field>
+          <Field label={L("Archivo de evidencia (imagen, PDF, CSV)", "Evidence file (image, PDF, CSV)")}><input type="file" accept="image/png,image/jpeg,image/webp,image/tiff,application/pdf,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+          <label className="chk"><input type="checkbox" checked={f.useBounds} onChange={(e) => setF({ ...f, useBounds: e.target.checked })} /> {L("Georreferenciar la imagen con la extensión del área", "Georeference the image with the area extent")}</label>
+          <button className="btn primary" disabled={busy}>{busy ? L("Guardando…", "Saving…") : correcting ? L("Guardar corrección", "Save correction") : L("Registrar", "Record")}</button>
         </div>
         <div>
-          <p className="small muted">Geometría opcional (línea de costa, zona afectada, superficie de agua…)</p>
-          <div className="row gap">{([["line", "Línea"], ["polygon", "Polígono"], ["point", "Punto"]] as const).map(([k, l]) => <button type="button" key={k} className={`btn sm ${mode === k ? "primary" : ""}`} onClick={() => setMode(mode === k ? null : k)}>{l}</button>)}
-            {geom && <button type="button" className="btn sm" onClick={() => setGeom(null)}>Quitar</button>}</div>
+          <p className="small muted">{L("Geometría opcional (línea de costa, zona afectada, superficie de agua…)", "Optional geometry (shoreline, affected zone, water surface…)")}</p>
+          <div className="row gap">{([["line", L("Línea", "Line")], ["polygon", L("Polígono", "Polygon")], ["point", L("Punto", "Point")]] as const).map(([k, l]) => <button type="button" key={k} className={`btn sm ${mode === k ? "primary" : ""}`} onClick={() => setMode(mode === k ? null : k)}>{l}</button>)}
+            {geom && <button type="button" className="btn sm" onClick={() => setGeom(null)}>{L("Quitar", "Remove")}</button>}</div>
           <MapView areas={[a]} overlays={preview} fitBbox={a.bbox} height={340} draw={{ mode, onComplete: (g) => { setGeom(g); setMode(null); }, onCancel: () => setMode(null) }} />
         </div>
       </form>
     </Card>}
-    {obs.error ? <ErrorBox error={obs.error} onRetry={obs.reload} /> : obs.loading ? <Loading /> : list.length === 0 ? <Empty>Sin observaciones {obs.data?.length ? "en la ventana temporal seleccionada" : "registradas"}. Registre al menos dos con fechas distintas para comparar.</Empty> :
+    {obs.error ? <ErrorBox error={obs.error} onRetry={obs.reload} /> : obs.loading ? <Loading /> : list.length === 0 ? <Empty>{obs.data?.length ? L("Sin observaciones en la ventana temporal seleccionada.", "No observations in the selected time window.") : L("Sin observaciones registradas.", "No recorded observations.")} {L("Registre al menos dos con fechas distintas para comparar.", "Record at least two with different dates to compare.")}</Empty> :
       <ol className="timeline">{list.slice().reverse().map((o) => <li key={o.id} className={`${o.superseded ? "superseded" : ""} ${o.valid ? "" : "invalid"}`}>
-        <div className="t-date">{fmtDate(o.acquisition_date, true)}<small>captura{o.origin === "captura_campo" ? " declarada por el teléfono" : ""}</small><small>recibida {fmtDate(o.received_at, true)}</small></div>
+        <div className="t-date">{fmtDate(o.acquisition_date, true)}<small>{L("captura", "capture")}{o.origin === "captura_campo" ? L(" declarada por el teléfono", " declared by the phone") : ""}</small><small>{L("recibida", "received")} {fmtDate(o.received_at, true)}</small></div>
         <div className="t-body">
           <div className="row gap wrap"><b>{OBS_KIND[o.kind]}</b> · <code>{o.variable}</code>{o.value !== null && <> = <b>{fmtNum(o.value, 6)}</b> {o.unit}{o.uncertainty !== null && ` ± ${fmtNum(o.uncertainty)}`}</>}
             {o.geometry && <span className="badge">{o.geometry.type}</span>}<SimBadge show={o.is_simulated} />
-            {a.baseline[o.variable] === o.id && <span className="badge badge-base">Línea base</span>}
-            {o.superseded && <span className="badge">Reemplazada (v{o.version})</span>}
-            {!o.valid && <span className="badge badge-rs-datos_insuficientes" title={o.invalid_reason ?? ""}>Excluida: {o.invalid_reason}</span>}</div>
-          {o.integrity_flags?.length > 0 && <div className="small"><span className="badge badge-int-bad">✘ Integridad</span> {o.integrity_flags.map((f) => INTEGRITY[f] ?? f).join("; ")}</div>}
-          <div className="small muted">Origen {ORIGIN[o.origin] ?? o.origin}{o.gps_accuracy_m != null && ` · GPS ±${Math.round(o.gps_accuracy_m)} m`} · Calidad {QUALITY[o.quality]} · {NATURE[o.nature]} · fuente {o.source_code}{o.cloud_cover_pct != null && ` · nubes ${o.cloud_cover_pct}%`}{o.spatial_resolution_m != null && ` · res. ${o.spatial_resolution_m} m`}{o.method && ` · ${o.method}`} · v{o.version}</div>
+            {a.baseline[o.variable] === o.id && <span className="badge badge-base">{L("Línea base", "Baseline")}</span>}
+            {o.superseded && <span className="badge">{L("Reemplazada", "Replaced")} (v{o.version})</span>}
+            {!o.valid && <span className="badge badge-rs-datos_insuficientes" title={o.invalid_reason ?? ""}>{L("Excluida", "Excluded")}: {o.invalid_reason}</span>}</div>
+          {o.integrity_flags?.length > 0 && <div className="small"><span className="badge badge-int-bad">✘ {L("Integridad", "Integrity")}</span> {o.integrity_flags.map((f) => INTEGRITY[f] ?? f).join("; ")}</div>}
+          <div className="small muted">{L("Origen", "Origin")} {ORIGIN[o.origin] ?? o.origin}{o.gps_accuracy_m != null && ` · GPS ±${Math.round(o.gps_accuracy_m)} m`} · {L("Calidad", "Quality")} {QUALITY[o.quality]} · {NATURE[o.nature]} · {L("fuente", "source")} {o.source_code}{o.cloud_cover_pct != null && ` · ${L("nubes", "clouds")} ${o.cloud_cover_pct}%`}{o.spatial_resolution_m != null && ` · res. ${o.spatial_resolution_m} m`}{o.method && ` · ${o.method}`} · v{o.version}</div>
           {o.notes && <div className="small">{o.notes}</div>}
-          {o.evidence.length > 0 && <div className="small">Evidencia: {o.evidence.map((e) => <span key={e.id}><EvidenceLink id={e.id} name={e.filename} /><code title={e.sha256}>{e.sha256.slice(0, 12)}…</code>{" "}
-            {e.hash_match === true && <span className="badge badge-int-ok" title="El servidor recalculó el hash y coincide con el del teléfono">✔ hash del teléfono</span>}
-            {e.hash_match === false && <span className="badge badge-int-bad">✘ hash distinto al del teléfono</span>} </span>)}</div>}
+          {o.evidence.length > 0 && <div className="small">{L("Evidencia", "Evidence")}: {o.evidence.map((e) => <span key={e.id}><EvidenceLink id={e.id} name={e.filename} /><code title={e.sha256}>{e.sha256.slice(0, 12)}…</code>{" "}
+            {e.hash_match === true && <span className="badge badge-int-ok" title={L("El servidor recalculó el hash y coincide con el del teléfono", "The server recomputed the hash and it matches the phone’s")}>✔ {L("hash del teléfono", "phone hash")}</span>}
+            {e.hash_match === false && <span className="badge badge-int-bad">✘ {L("hash distinto al del teléfono", "hash differs from the phone’s")}</span>} </span>)}</div>}
           {canWrite && !o.superseded && <div className="row gap">
-            <button className="btn xs" onClick={() => startCorrect(o)}>Corregir</button>
-            {a.baseline[o.variable] !== o.id && o.valid && <button className="btn xs" onClick={() => setBaseline(o)}>Fijar como línea base</button>}
+            <button className="btn xs" onClick={() => startCorrect(o)}>{L("Corregir", "Correct")}</button>
+            {a.baseline[o.variable] !== o.id && o.valid && <button className="btn xs" onClick={() => setBaseline(o)}>{L("Fijar como línea base", "Set as baseline")}</button>}
           </div>}
         </div>
       </li>)}</ol>}
@@ -310,35 +311,35 @@ function Compare({ a }: { a: Area }) {
   ], [oa, ob]);
   if (obs.loading) return <Loading />;
   if (obs.error) return <ErrorBox error={obs.error} onRetry={obs.reload} />;
-  if (list.length < 2) return <Empty>Se necesitan al menos dos observaciones vigentes para comparar. Hay {list.length}.</Empty>;
+  if (list.length < 2) return <Empty>{L(`Se necesitan al menos dos observaciones vigentes para comparar. Hay ${list.length}.`, `At least two current observations are needed to compare. There are ${list.length}.`)}</Empty>;
   const imgA = oa?.evidence.find((e) => e.content_type.startsWith("image/"));
   const imgB = ob?.evidence.find((e) => e.content_type.startsWith("image/"));
   const label = (o: Observation) => `${fmtDate(o.acquisition_date)} · ${o.variable}${o.value !== null ? ` = ${fmtNum(o.value)}` : o.geometry ? ` (${o.geometry.type})` : ""}${o.evidence.length ? " · 🖼" : ""}`;
   return <div className="grid-2">
     <div>
-      <Card title="Selección de fechas">
+      <Card title={L("Selección de fechas", "Date selection")}>
         <div className="row gap">
-          <Field label="A (antes)"><select value={ia} onChange={(e) => setIa(e.target.value)}>{list.map((o) => <option key={o.id} value={o.id}>{label(o)}</option>)}</select></Field>
-          <Field label="B (después)"><select value={ib} onChange={(e) => setIb(e.target.value)}>{list.map((o) => <option key={o.id} value={o.id}>{label(o)}</option>)}</select></Field>
+          <Field label={L("A (antes)", "A (before)")}><select value={ia} onChange={(e) => setIa(e.target.value)}>{list.map((o) => <option key={o.id} value={o.id}>{label(o)}</option>)}</select></Field>
+          <Field label={L("B (después)", "B (after)")}><select value={ib} onChange={(e) => setIb(e.target.value)}>{list.map((o) => <option key={o.id} value={o.id}>{label(o)}</option>)}</select></Field>
         </div>
         {err && <ErrorBox error={err} />}
         {res && <>
           <dl className="dl">
-            <dt>Intervalo</dt><dd>{fmtDate(res.fecha_a)} → {fmtDate(res.fecha_b)} ({fmtNum(res.dias)} días)</dd>
-            {res.diferencia !== undefined && <><dt>Diferencia B − A</dt><dd><b>{fmtNum(res.diferencia, 6)} {res.unidad}</b>{res.incertidumbre_diferencia !== undefined && ` ± ${fmtNum(res.incertidumbre_diferencia)}`} ({fmtNum(res.valor_a)} → {fmtNum(res.valor_b)})</dd></>}
-            {res.geometria?.tipo === "poligonos" && <><dt>Superficie</dt><dd>{fmtNum(+res.geometria.area_a_ha)} → {fmtNum(+res.geometria.area_b_ha)} ha (Δ {fmtNum(+res.geometria.diferencia_ha)} ha; ganada {fmtNum(+res.geometria.ganada_ha)}, perdida {fmtNum(+res.geometria.perdida_ha)})</dd></>}
-            {res.geometria?.tipo === "lineas" && <><dt>Desplazamiento de línea</dt><dd>media {fmtNum(+res.geometria.mean_m)} m · máx. {fmtNum(+res.geometria.max_m)} m · σ {fmtNum(+res.geometria.std_m)} m ({res.geometria.samples} muestras, {res.geometria.crs_metrico})</dd></>}
+            <dt>{L("Intervalo", "Interval")}</dt><dd>{fmtDate(res.fecha_a)} → {fmtDate(res.fecha_b)} ({fmtNum(res.dias)} {L("días", "days")})</dd>
+            {res.diferencia !== undefined && <><dt>{L("Diferencia B − A", "Difference B − A")}</dt><dd><b>{fmtNum(res.diferencia, 6)} {res.unidad}</b>{res.incertidumbre_diferencia !== undefined && ` ± ${fmtNum(res.incertidumbre_diferencia)}`} ({fmtNum(res.valor_a)} → {fmtNum(res.valor_b)})</dd></>}
+            {res.geometria?.tipo === "poligonos" && <><dt>{L("Superficie", "Area")}</dt><dd>{fmtNum(+res.geometria.area_a_ha)} → {fmtNum(+res.geometria.area_b_ha)} ha (Δ {fmtNum(+res.geometria.diferencia_ha)} ha; {L("ganada", "gained")} {fmtNum(+res.geometria.ganada_ha)}, {L("perdida", "lost")} {fmtNum(+res.geometria.perdida_ha)})</dd></>}
+            {res.geometria?.tipo === "lineas" && <><dt>{L("Desplazamiento de línea", "Line displacement")}</dt><dd>{L("media", "mean")} {fmtNum(+res.geometria.mean_m)} m · {L("máx.", "max.")} {fmtNum(+res.geometria.max_m)} m · σ {fmtNum(+res.geometria.std_m)} m ({res.geometria.samples} {L("muestras", "samples")}, {res.geometria.crs_metrico})</dd></>}
           </dl>
-          {res.advertencias.length > 0 ? <div className="warn"><b>Limitaciones de esta comparación:</b><ul>{res.advertencias.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
-            : <p className="small muted">Sin advertencias automáticas. Revise igualmente marea, iluminación y geometría de adquisición.</p>}
+          {res.advertencias.length > 0 ? <div className="warn"><b>{L("Limitaciones de esta comparación:", "Limitations of this comparison:")}</b><ul>{res.advertencias.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
+            : <p className="small muted">{L("Sin advertencias automáticas. Revise igualmente marea, iluminación y geometría de adquisición.", "No automatic warnings. Still check tide, lighting and acquisition geometry.")}</p>}
         </>}
       </Card>
-      {imgA && imgB && oa && ob && <Card title="Comparación visual de imágenes"><ImageCompare a={imgA.id} b={imgB.id} labelA={fmtDate(oa.acquisition_date)} labelB={fmtDate(ob.acquisition_date)} /></Card>}
-      {(!imgA || !imgB) && <p className="small muted">La comparación de imágenes requiere una imagen adjunta en ambas observaciones.</p>}
+      {imgA && imgB && oa && ob && <Card title={L("Comparación visual de imágenes", "Visual image comparison")}><ImageCompare a={imgA.id} b={imgB.id} labelA={fmtDate(oa.acquisition_date)} labelB={fmtDate(ob.acquisition_date)} /></Card>}
+      {(!imgA || !imgB) && <p className="small muted">{L("La comparación de imágenes requiere una imagen adjunta en ambas observaciones.", "The image comparison needs an attached image in both observations.")}</p>}
     </div>
-    <Card title="Superposición en el mapa" actions={imgs.length > 1 && <label className="row gap small">Opacidad B <input type="range" min={0} max={1} step={0.05} value={op} onChange={(e) => setOp(+e.target.value)} /></label>}>
+    <Card title={L("Superposición en el mapa", "Map overlay")} actions={imgs.length > 1 && <label className="row gap small">{L("Opacidad B", "B opacity")} <input type="range" min={0} max={1} step={0.05} value={op} onChange={(e) => setOp(+e.target.value)} /></label>}>
       <MapView areas={[a]} overlays={overlays} images={imgs} fitBbox={a.bbox} height={460} />
-      <p className="small muted"><span className="sw" style={{ background: "#f59e0b" }} /> A (antes) · <span className="sw" style={{ background: "#38bdf8" }} /> B (después)</p>
+      <p className="small muted"><span className="sw" style={{ background: "#f59e0b" }} /> {L("A (antes)", "A (before)")} · <span className="sw" style={{ background: "#38bdf8" }} /> {L("B (después)", "B (after)")}</p>
     </Card>
   </div>;
 }
@@ -354,16 +355,16 @@ function Indicators({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
   const [open, setOpen] = useState<string | null>(null);
   const hist = useAsync(() => (open ? api.get<IndicatorResult[]>(`/areas/${a.id}/indicators/${open}/history`) : Promise.resolve([])), [open]);
   const run = async () => {
-    try { const r = await api.post<{ alerts: { code: string }[] }>(`/areas/${a.id}/analysis`); notice.ok(`Análisis ejecutado. Alertas nuevas o actualizadas: ${r.alerts.length ? r.alerts.map((x) => x.code).join(", ") : "ninguna"}`); res.reload(); bump(); }
+    try { const r = await api.post<{ alerts: { code: string }[] }>(`/areas/${a.id}/analysis`); notice.ok(`${L("Análisis ejecutado. Alertas nuevas o actualizadas", "Analysis run. New or updated alerts")}: ${r.alerts.length ? r.alerts.map((x) => x.code).join(", ") : L("ninguna", "none")}`); res.reload(); bump(); }
     catch (e) { notice.err((e as Error).message); }
   };
   return <div>
     {notice.node}
-    <div className="row between"><p className="muted small">Último cálculo: {res.data?.[0] ? fmtDate(res.data[0].computed_at, true) : "—"}. Cada valor enlaza con sus observaciones de origen.</p>
-      {canWrite && <button className="btn primary sm" onClick={run}>Ejecutar análisis</button>}</div>
-    {res.loading ? <Loading /> : !res.data?.length ? <Empty>Sin resultados. Ejecute el análisis.</Empty> :
+    <div className="row between"><p className="muted small">{L("Último cálculo", "Latest calculation")}: {res.data?.[0] ? fmtDate(res.data[0].computed_at, true) : "—"}. {L("Cada valor enlaza con sus observaciones de origen.", "Each value links to its source observations.")}</p>
+      {canWrite && <button className="btn primary sm" onClick={run}>{L("Ejecutar análisis", "Run analysis")}</button>}</div>
+    {res.loading ? <Loading /> : !res.data?.length ? <Empty>{L("Sin resultados. Ejecute el análisis.", "No results. Run the analysis.")}</Empty> :
       <table className="tbl">
-        <thead><tr><th>Indicador</th><th>Clase</th><th>Estado</th><th>Valor</th><th>Referencia</th><th>Naturaleza</th><th>Medido</th><th>Método</th><th /></tr></thead>
+        <thead><tr><th>{L("Indicador", "Indicator")}</th><th>{L("Clase", "Class")}</th><th>{L("Estado", "Status")}</th><th>{L("Valor", "Value")}</th><th>{L("Referencia", "Reference")}</th><th>{L("Naturaleza", "Nature")}</th><th>{L("Medido", "Measured")}</th><th>{L("Método", "Method")}</th><th /></tr></thead>
         <tbody>{res.data.map((r) => { const i = cat[r.indicator_code]; return [
           <tr key={r.id}>
             <td><b>{i?.name ?? r.indicator_code}</b><div className="small muted">{r.indicator_code}</div></td>
@@ -372,25 +373,25 @@ function Indicators({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
             <td>{r.value !== null ? <><b>{fmtNum(r.value, 5)}</b> {r.unit}{r.uncertainty !== null && <span className="muted"> ± {fmtNum(r.uncertainty, 3)}</span>}</> : "—"}</td>
             <td>{fmtNum(r.reference_value)}</td><td className="small">{r.status === "datos_insuficientes" ? "—" : NATURE[r.nature]}</td><td className="small">{fmtDate(r.measured_at)}</td>
             <td className="small"><code>{r.method_version}</code></td>
-            <td><button className="btn xs" onClick={() => setOpen(open === r.indicator_code ? null : r.indicator_code)}>{open === r.indicator_code ? "Cerrar" : "Detalle"}</button></td>
+            <td><button className="btn xs" onClick={() => setOpen(open === r.indicator_code ? null : r.indicator_code)}>{open === r.indicator_code ? L("Cerrar", "Close") : L("Detalle", "Detail")}</button></td>
           </tr>,
           open === r.indicator_code && <tr key={r.id + "d"} className="detail"><td colSpan={9}>
             <div className="grid-2">
               <div className="small">
-                {i && <><p><b>Fórmula:</b> {i.formula}</p><p><b>Método:</b> {i.method} · <b>Fuente:</b> {i.source}</p><p><b>Incertidumbre:</b> {i.uncertainty}</p><p><b>Limitaciones:</b> {i.limitations}</p><p><b>Requisitos:</b> {i.requirements}</p></>}
+                {i && <><p><b>{L("Fórmula:", "Formula:")}</b> {i.formula}</p><p><b>{L("Método:", "Method:")}</b> {i.method} · <b>{L("Fuente:", "Source:")}</b> {i.source}</p><p><b>{L("Incertidumbre:", "Uncertainty:")}</b> {i.uncertainty}</p><p><b>{L("Limitaciones:", "Limitations:")}</b> {i.limitations}</p><p><b>{L("Requisitos:", "Requirements:")}</b> {i.requirements}</p></>}
                 {Object.keys(r.details).length > 0 && <pre className="json">{JSON.stringify(r.details, null, 2)}</pre>}
-                <p><b>Observaciones de origen:</b> {r.input_observation_ids.map((x) => <code key={x}>{x.slice(0, 8)} </code>)}</p>
+                <p><b>{L("Observaciones de origen:", "Source observations:")}</b> {r.input_observation_ids.map((x) => <code key={x}>{x.slice(0, 8)} </code>)}</p>
               </div>
-              <div><h4>Evolución del indicador</h4>{hist.loading ? <Loading /> : <HistoryChart unit={r.unit} rows={(hist.data ?? []).filter((h) => h.measured_at).map((h) => ({ t: toTs(h.measured_at!), v: h.value }))} />}</div>
+              <div><h4>{L("Evolución del indicador", "Indicator evolution")}</h4>{hist.loading ? <Loading /> : <HistoryChart unit={r.unit} rows={(hist.data ?? []).filter((h) => h.measured_at).map((h) => ({ t: toTs(h.measured_at!), v: h.value }))} />}</div>
             </div>
           </td></tr>,
         ]; })}</tbody>
       </table>}
-    <h3 style={{ margin: "18px 0 10px" }}>Series temporales</h3>
-    {vars.data?.filter((v) => v.numeric).length === 0 && <p className="muted">No hay variables numéricas.</p>}
+    <h3 style={{ margin: "18px 0 10px" }}>{L("Series temporales", "Time series")}</h3>
+    {vars.data?.filter((v) => v.numeric).length === 0 && <p className="muted">{L("No hay variables numéricas.", "There are no numeric variables.")}</p>}
     <div className="grid-2">{vars.data?.filter((v) => v.numeric).map((v) => {
       const rule = rules.data?.find((r) => r.enabled && cat[r.indicator_code]?.variable === v.variable && cat[r.indicator_code]?.algorithm === "last_value");
-      return <Card key={v.variable} title={`${v.variable} (${v.unit || "—"}) · ${v.points.length} valores`}><SeriesChart s={v} baselineId={a.baseline[v.variable]} threshold={rule?.threshold} inRange={inRange} /></Card>;
+      return <Card key={v.variable} title={`${v.variable} (${v.unit || "—"}) · ${v.points.length} ${L("valores", "values")}`}><SeriesChart s={v} baselineId={a.baseline[v.variable]} threshold={rule?.threshold} inRange={inRange} /></Card>;
     })}</div>
   </div>;
 }
@@ -404,42 +405,42 @@ function Rules({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
   const [f, setF] = useState(blank);
   const add = async (e?: FormEvent, body?: Record<string, unknown>) => {
     e?.preventDefault();
-    try { await api.post(`/areas/${a.id}/rules`, body ?? { ...f, threshold: Number(f.threshold) }); notice.ok("Regla guardada. Se aplicará en el próximo análisis u observación."); setF(blank); rules.reload(); }
+    try { await api.post(`/areas/${a.id}/rules`, body ?? { ...f, threshold: Number(f.threshold) }); notice.ok(L("Regla guardada. Se aplicará en el próximo análisis u observación.", "Rule saved. It will apply at the next analysis or observation.")); setF(blank); rules.reload(); }
     catch (x) { notice.err((x as Error).message); }
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return <div className="grid-2">
     <div>
       {notice.node}
-      <Card title="Reglas de alerta configuradas">
-        {rules.data?.length === 0 ? <Empty>Sin reglas. Las alertas solo se generan a partir de reglas explícitas.</Empty> :
-          <table className="tbl compact"><thead><tr><th>Regla</th><th>Condición</th><th>Nivel</th><th>Tipo</th><th>Estado</th><th /></tr></thead>
+      <Card title={L("Reglas de alerta configuradas", "Configured alert rules")}>
+        {rules.data?.length === 0 ? <Empty>{L("Sin reglas. Las alertas solo se generan a partir de reglas explícitas.", "No rules. Alerts are only generated from explicit rules.")}</Empty> :
+          <table className="tbl compact"><thead><tr><th>{L("Regla", "Rule")}</th><th>{L("Condición", "Condition")}</th><th>{L(L("Nivel", "Level"), "Level")}</th><th>{L("Tipo", "Type")}</th><th>{L("Estado", "Status")}</th><th /></tr></thead>
             <tbody>{rules.data?.map((r) => <tr key={r.id} className={r.enabled ? "" : "muted"}>
               <td>{r.name}</td><td><code>{r.indicator_code}</code> {OPERATOR[r.operator]} {r.threshold} {cat[r.indicator_code]?.unit}</td>
-              <td><LevelBadge level={r.level} /></td><td className="small">{ALERT_TYPE[r.alert_type] ?? r.alert_type}</td><td>{r.enabled ? "Activa" : "Desactivada"}</td>
-              <td>{canWrite && r.enabled && <button className="btn xs" onClick={async () => { await api.del(`/rules/${r.id}`); rules.reload(); }}>Desactivar</button>}</td>
+              <td><LevelBadge level={r.level} /></td><td className="small">{ALERT_TYPE[r.alert_type] ?? r.alert_type}</td><td>{r.enabled ? L("Activa", "Active") : L("Desactivada", "Disabled")}</td>
+              <td>{canWrite && r.enabled && <button className="btn xs" onClick={async () => { await api.del(`/rules/${r.id}`); rules.reload(); }}>{L("Desactivar", "Disable")}</button>}</td>
             </tr>)}</tbody></table>}
       </Card>
-      {sug.data && sug.data.length > 0 && <Card title="Reglas sugeridas por el catálogo">
+      {sug.data && sug.data.length > 0 && <Card title={L("Reglas sugeridas por el catálogo", "Rules suggested by the catalog")}>
         <p className="small muted">{sug.data[0].nota}.</p>
         <ul className="plain">{sug.data.map((s) => <li key={s.indicator_code} className="row between">
           <span><b>{s.indicator_name}</b> {OPERATOR[s.operator]} {s.threshold} {s.unit} → <LevelBadge level={s.level} /></span>
-          {canWrite && <button className="btn xs" onClick={() => add(undefined, { name: `${s.indicator_name} ${OPERATOR[s.operator]} ${s.threshold}`, indicator_code: s.indicator_code, operator: s.operator, threshold: s.threshold, level: s.level, alert_type: s.alert_type })}>Aplicar</button>}
+          {canWrite && <button className="btn xs" onClick={() => add(undefined, { name: `${s.indicator_name} ${OPERATOR[s.operator]} ${s.threshold}`, indicator_code: s.indicator_code, operator: s.operator, threshold: s.threshold, level: s.level, alert_type: s.alert_type })}>{L("Aplicar", "Apply")}</button>}
         </li>)}</ul>
       </Card>}
     </div>
-    {canWrite && <Card title="Nueva regla">
+    {canWrite && <Card title={L("Nueva regla", "New rule")}>
       <form onSubmit={add}>
-        <Field label="Nombre *"><input required minLength={2} value={f.name} onChange={set("name")} /></Field>
-        <Field label="Indicador *"><select value={f.indicator_code} onChange={set("indicator_code")}>{a.indicators.map((c) => <option key={c} value={c}>{cat[c]?.name ?? c} ({cat[c]?.unit})</option>)}</select></Field>
+        <Field label={L("Nombre *", "Name *")}><input required minLength={2} value={f.name} onChange={set("name")} /></Field>
+        <Field label={L("Indicador *", "Indicator *")}><select value={f.indicator_code} onChange={set("indicator_code")}>{a.indicators.map((c) => <option key={c} value={c}>{cat[c]?.name ?? c} ({cat[c]?.unit})</option>)}</select></Field>
         <div className="row gap">
-          <Field label="Operador"><select value={f.operator} onChange={set("operator")}>{Object.entries(OPERATOR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-          <Field label={`Umbral * (${cat[f.indicator_code]?.unit ?? ""})`}><input type="number" step="any" required value={f.threshold} onChange={set("threshold")} /></Field>
-          <Field label="Nivel"><select value={f.level} onChange={set("level")}>{Object.entries(LEVEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label={L("Operador", "Operator")}><select value={f.operator} onChange={set("operator")}>{Object.entries(OPERATOR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label={`${L("Umbral *", "Threshold *")} (${cat[f.indicator_code]?.unit ?? ""})`}><input type="number" step="any" required value={f.threshold} onChange={set("threshold")} /></Field>
+          <Field label={L("Nivel", "Level")}><select value={f.level} onChange={set("level")}>{Object.entries(LEVEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         </div>
-        <Field label="Tipo de alerta"><select value={f.alert_type} onChange={set("alert_type")}>{Object.entries(ALERT_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-        <Field label="Acción recomendada" hint="Si se deja vacía, se recomienda inspección o estudio especializado"><textarea rows={2} value={f.recommended_action} onChange={set("recommended_action")} /></Field>
-        <button className="btn primary">Guardar regla</button>
+        <Field label={L("Tipo de alerta", "Alert type")}><select value={f.alert_type} onChange={set("alert_type")}>{Object.entries(ALERT_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label={L("Acción recomendada", "Recommended action")} hint={L("Si se deja vacía, se recomienda inspección o estudio especializado", "If left empty, inspection or a specialized study is recommended")}><textarea rows={2} value={f.recommended_action} onChange={set("recommended_action")} /></Field>
+        <button className="btn primary">{L("Guardar regla", "Save rule")}</button>
       </form>
     </Card>}
   </div>;
@@ -449,12 +450,12 @@ function AreaAlerts({ a }: { a: Area }) {
   const alerts = useAsync(() => api.get<Alert[]>(`/alerts?area_id=${a.id}`), [a.id]);
   const plans = useAsync(() => api.get<Plan[]>(`/plans?area_id=${a.id}`), [a.id]);
   return <div className="grid-2">
-    <Card title="Alertas">
-      {alerts.data?.length === 0 ? <Empty>Sin alertas.</Empty> : <ul className="plain">{alerts.data?.map((x) => <li key={x.id}>
+    <Card title={L("Alertas", "Alerts")}>
+      {alerts.data?.length === 0 ? <Empty>{L("Sin alertas.", "No alerts.")}</Empty> : <ul className="plain">{alerts.data?.map((x) => <li key={x.id}>
         <Link to={`/alertas/${x.id}`} className="mini-alert"><LevelBadge level={x.level} /> <AlertStatusBadge s={x.status} /> <b>{x.code}</b> {x.title}<br /><small className="muted">{fmtDate(x.created_at, true)} · {ALERT_TYPE[x.alert_type]}</small></Link></li>)}</ul>}
     </Card>
-    <Card title="Planes de acción" actions={<Link className="btn sm" to={`/planes?nuevo=${a.id}`}>+ Plan sin alerta</Link>}>
-      {plans.data?.length === 0 ? <Empty>Sin planes.</Empty> : <ul className="plain">{plans.data?.map((p) => <li key={p.id}>
+    <Card title={L("Planes de acción", "Action plans")} actions={<Link className="btn sm" to={`/planes?nuevo=${a.id}`}>{L("+ Plan sin alerta", "+ Plan without alert")}</Link>}>
+      {plans.data?.length === 0 ? <Empty>{L("Sin planes.", "No plans.")}</Empty> : <ul className="plain">{plans.data?.map((p) => <li key={p.id}>
         <Link to={`/planes/${p.id}`}><PlanStatusBadge s={p.status} /> <b>{p.code}</b> {p.title}</Link></li>)}</ul>}
     </Card>
   </div>;
@@ -464,7 +465,7 @@ function History({ a }: { a: Area }) {
   const h = useAsync(() => api.get<{ at: string; tipo: string; usuario: string; accion: string; entidad: string; detalle: unknown }[]>(`/areas/${a.id}/history`), [a.id]);
   if (h.loading) return <Loading />;
   return <table className="tbl compact">
-    <thead><tr><th>Fecha (UTC)</th><th>Tipo</th><th>Acción</th><th>Usuario</th><th>Detalle</th></tr></thead>
+    <thead><tr><th>{L("Fecha (UTC)", "Date (UTC)")}</th><th>{L("Tipo", "Type")}</th><th>{L("Acción", "Action")}</th><th>{L("Usuario", "User")}</th><th>{L("Detalle", "Detail")}</th></tr></thead>
     <tbody>{h.data?.map((e, i) => <tr key={i}><td className="nowrap">{fmtDate(e.at, true)}</td><td>{e.tipo}</td><td>{e.accion}</td><td>{e.usuario}</td>
       <td className="small"><code className="wrap">{typeof e.detalle === "string" ? e.detalle : JSON.stringify(e.detalle).slice(0, 220)}</code></td></tr>)}</tbody>
   </table>;
@@ -473,23 +474,23 @@ function History({ a }: { a: Area }) {
 export function Exports({ a }: { a: Area }) {
   const notice = useNotice();
   const dl = (p: string, n: string) => api.download(p, n).catch((e) => notice.err(e.message));
-  return <Card title="Informes y conjuntos de datos">
+  return <Card title={L("Informes y conjuntos de datos", "Reports and datasets")}>
     {notice.node}
     <div className="row gap wrap">
-      <button className="btn primary" onClick={() => dl(`/areas/${a.id}/report.pdf`, `${a.code}_informe.pdf`)}>Informe técnico (PDF)</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/observations.csv`, `${a.code}_observaciones.csv`)}>Observaciones (CSV)</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/indicators.csv`, `${a.code}_indicadores.csv`)}>Indicadores (CSV)</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/alerts.csv`, `${a.code}_alertas.csv`)}>Alertas (CSV)</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/geojson`, `${a.code}.geojson`)}>Geometrías (GeoJSON)</button>
+      <button className="btn primary" onClick={() => dl(`/areas/${a.id}/report.pdf`, `${a.code}_informe.pdf`)}>{L("Informe técnico (PDF)", "Technical report (PDF)")}</button>
+      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/observations.csv`, `${a.code}_observaciones.csv`)}>{L("Observaciones (CSV)", "Observations (CSV)")}</button>
+      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/indicators.csv`, `${a.code}_indicadores.csv`)}>{L("Indicadores (CSV)", "Indicators (CSV)")}</button>
+      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/alerts.csv`, `${a.code}_alertas.csv`)}>{L("Alertas (CSV)", "Alerts (CSV)")}</button>
+      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/geojson`, `${a.code}.geojson`)}>{L("Geometrías (GeoJSON)", "Geometries (GeoJSON)")}</button>
     </div>
-    <h4>Expediente verificable</h4>
+    <h4>{L("Expediente verificable", "Verifiable case file")}</h4>
     <div className="row gap wrap">
-      <button className="btn primary" onClick={() => dl(`/areas/${a.id}/expediente.zip`, `${a.code}_expediente.zip`)}>Expediente completo (ZIP con evidencias)</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/expediente.json`, `${a.code}_expediente.json`)}>Expediente (JSON firmado)</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/expediente.pdf`, `${a.code}_expediente.pdf`)}>Expediente (PDF)</button>
-      <a className="btn" href="/verificador.html" target="_blank" rel="noopener">Abrir el verificador público</a>
+      <button className="btn primary" onClick={() => dl(`/areas/${a.id}/expediente.zip`, `${a.code}_expediente.zip`)}>{L("Expediente completo (ZIP con evidencias)", "Full case file (ZIP with evidence)")}</button>
+      <button className="btn" onClick={() => dl(`/areas/${a.id}/expediente.json`, `${a.code}_expediente.json`)}>{L("Expediente (JSON firmado)", "Case file (signed JSON)")}</button>
+      <button className="btn" onClick={() => dl(`/areas/${a.id}/expediente.pdf`, `${a.code}_expediente.pdf`)}>{L("Expediente (PDF)", "Case file (PDF)")}</button>
+      <a className="btn" href="/verificador.html" target="_blank" rel="noopener">{L("Abrir el verificador público", "Open the public verifier")}</a>
     </div>
-    <p className="small muted">El expediente incluye cada observación con su hash, origen, fecha de captura, fecha de recepción e historial de versiones, en una cadena de registros firmada. Cualquiera puede comprobarlo en el verificador público, sin cuenta.</p>
-    <p className="small muted">El PDF incluye identificación, periodo, fuentes, indicadores, cambios, gráficos, alertas, limitaciones, recomendaciones y planes. Toda cifra del CSV de indicadores lleva los identificadores de sus observaciones de origen y la versión del método.</p>
+    <p className="small muted">{L("El expediente incluye cada observación con su hash, origen, fecha de captura, fecha de recepción e historial de versiones, en una cadena de registros firmada. Cualquiera puede comprobarlo en el verificador público, sin cuenta.", "The case file includes each observation with its hash, origin, capture date, reception date and version history, in a signed chain of records. Anyone can check it in the public verifier, without an account.")}</p>
+    <p className="small muted">{L("El PDF incluye identificación, periodo, fuentes, indicadores, cambios, gráficos, alertas, limitaciones, recomendaciones y planes. Toda cifra del CSV de indicadores lleva los identificadores de sus observaciones de origen y la versión del método.", "The PDF includes identification, period, sources, indicators, changes, charts, alerts, limitations, recommendations and plans. Every figure in the indicators CSV carries the identifiers of its source observations and the method version.")}</p>
   </Card>;
 }

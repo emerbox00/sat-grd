@@ -1,17 +1,48 @@
 import { unzipSync } from "fflate";
 import { Expediente, Report, verifyExpediente } from "../src/verify/core";
+import "../src/tokens.css";
+import "../src/module-entry.css";
 import "./style.css";
+import { L, LOC, lang, setLang } from "../src/i18n";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-const ORIGEN: Record<string, string> = { web: "aplicación web", csv: "importación CSV", captura_campo: "captura en campo con teléfono", demo: "demostración (simulado)" };
+const ORIGEN: Record<string, string> = lang === "en"
+  ? { web: "web app", csv: "CSV import", captura_campo: "field capture with a phone", demo: "demo (simulated)", sentinel2: "Sentinel-2 (satellite)" }
+  : { web: "aplicación web", csv: "importación CSV", captura_campo: "captura en campo con teléfono", demo: "demostración (simulado)", sentinel2: "Sentinel-2 (satélite)" };
 const MARCA: Record<string, string> = {
-  hash_archivo_no_coincide: "el archivo que llegó al servidor no es el que el teléfono resumió al capturarlo",
-  hash_registro_no_coincide: "los datos de la captura (hora, ubicación o nota) cambiaron entre el teléfono y el servidor",
-  hora_dispositivo_en_el_futuro: "la hora del teléfono estaba adelantada respecto del servidor",
-  sin_precision_gps: "el teléfono no informó la precisión del GPS",
+  hash_archivo_no_coincide: L("el archivo que llegó al servidor no es el que el teléfono resumió al capturarlo", "the file that reached the server is not the one the phone hashed at capture"),
+  hash_registro_no_coincide: L("los datos de la captura (hora, ubicación o nota) cambiaron entre el teléfono y el servidor", "the capture data (time, location or note) changed between the phone and the server"),
+  hora_dispositivo_en_el_futuro: L("la hora del teléfono estaba adelantada respecto del servidor", "the phone clock was ahead of the server"),
+  sin_precision_gps: L("el teléfono no informó la precisión del GPS", "the phone did not report GPS accuracy"),
 };
-const fecha = (s?: string | null) => (s ? new Date(s).toLocaleString("es-CO", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : "—");
+const fecha = (s?: string | null) => (s ? new Date(s).toLocaleString(LOC, { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : "—");
+
+const LIMITS = lang === "en" ? [
+  "That the GPS location is true. The phone declares it and it may be wrong or faked.",
+  "That the capture time is true. It is the phone's clock. The reception time is set by the server.",
+  "That the photo shows what the note says, or who took it.",
+  "That the file was not changed on the phone before its hash was computed.",
+  "That the server administrator did not rebuild the whole chain before signing it. Covering that needs a timestamp from an independent third party, which this version does not have yet.",
+] : [
+  "Que la ubicación GPS sea verdadera. La declara el teléfono y puede estar equivocada o falseada.",
+  "Que la hora de captura sea verdadera. Es la hora del reloj del teléfono. La hora de recepción sí la fija el servidor.",
+  "Que la foto muestre lo que dice la nota, ni quién la tomó.",
+  "Que el archivo no se haya cambiado en el teléfono antes de calcular su hash.",
+  "Que el administrador del servidor no haya rehecho toda la cadena antes de firmarla. Para cubrir eso hace falta un sellado de tiempo de un tercero independiente, que esta versión todavía no tiene.",
+];
+
+// Textos fijos de la página: cada elemento con data-en trae su versión en inglés.
+if (lang === "en") {
+  document.title = "VERIFY · SAT-GRD";
+  document.querySelectorAll<HTMLElement>("[data-en]").forEach((el) => { el.innerHTML = el.dataset.en!; });
+  document.querySelectorAll<HTMLInputElement>("[data-en-ph]").forEach((el) => { el.placeholder = el.dataset.enPh!; });
+  document.querySelectorAll<HTMLElement>("[data-en-label]").forEach((el) => { el.setAttribute("aria-label", el.dataset.enLabel!); });
+}
+document.querySelectorAll<HTMLButtonElement>(".lang-switch button").forEach((b) => {
+  b.setAttribute("aria-pressed", String(b.lang === lang));
+  b.addEventListener("click", () => { if (b.lang !== lang) setLang(b.lang as "es" | "en"); });
+});
 
 let pending: { doc: Expediente | null; files: { name: string; data: Uint8Array }[] } = { doc: null, files: [] };
 
@@ -40,14 +71,14 @@ async function readFiles(list: FileList | File[]) {
 
 function renderPending() {
   $("#pending").innerHTML = `
-    <p>${pending.doc ? `✔ Expediente cargado: <b>${esc(pending.doc.area?.nombre)}</b> (${esc(pending.doc.area?.codigo)})` : "○ Falta el expediente (archivo <code>expediente.json</code> o el ZIP completo)."}</p>
-    <p>${pending.files.length ? `✔ ${pending.files.length} archivo(s) de evidencia: ${pending.files.map((f) => esc(f.name)).join(", ")}` : "○ Sin archivos de evidencia (opcional, pero sin ellos no se comprueban las fotos)."}</p>`;
+    <p>${pending.doc ? `✔ ${L("Expediente cargado", "Case file loaded")}: <b>${esc(pending.doc.area?.nombre)}</b> (${esc(pending.doc.area?.codigo)})` : L("○ Falta el expediente (archivo <code>expediente.json</code> o el ZIP completo).", "○ The case file is missing (<code>expediente.json</code> or the full ZIP).")}</p>
+    <p>${pending.files.length ? `✔ ${pending.files.length} ${L("archivo(s) de evidencia", "evidence file(s)")}: ${pending.files.map((f) => esc(f.name)).join(", ")}` : L("○ Sin archivos de evidencia (opcional, pero sin ellos no se comprueban las fotos).", "○ No evidence files (optional, but without them the photos are not checked).")}</p>`;
   ($("#run") as HTMLButtonElement).disabled = !pending.doc;
 }
 
 function item(state: "ok" | "bad" | "na", title: string, body = "") {
   const icon = state === "ok" ? "✔" : state === "bad" ? "✘" : "○";
-  const label = state === "ok" ? "Verificado" : state === "bad" ? "Falla" : "No verificado";
+  const label = state === "ok" ? L("Verificado", "Verified") : state === "bad" ? L("Falla", "Failed") : L("No verificado", "Not verified");
   return `<li class="it ${state}"><span class="ic" aria-hidden="true">${icon}</span><div><b>${label}:</b> ${title}${body ? `<div class="sub">${body}</div>` : ""}</div></li>`;
 }
 
@@ -61,55 +92,51 @@ function render(doc: Expediente, r: Report) {
   const obs = [...r.parsed.observations.values()];
   const items: string[] = [];
   items.push(chainOk
-    ? item("ok", `La cadena de ${n} registros está completa y ningún registro fue cambiado, borrado ni reordenado después de entrar al sistema.`)
-    : item("bad", "La cadena de registros está alterada.", r.chainProblems.map(esc).join("<br>")));
+    ? item("ok", L(`La cadena de ${n} registros está completa y ningún registro fue cambiado, borrado ni reordenado después de entrar al sistema.`, `The chain of ${n} records is complete and no record was changed, deleted or reordered after entering the system.`))
+    : item("bad", L("La cadena de registros está alterada.", "The chain of records has been altered."), r.chainProblems.map(esc).join("<br>")));
   items.push(r.signature.ok
-    ? item("ok", `La firma digital es válida. El expediente lo emitió la instancia «${esc(doc.instancia?.nombre ?? "sin nombre")}» y nadie lo editó después de firmarlo.`,
-      `Huella de la clave: <code>${esc(r.fingerprint)}</code>. ${published ? (published === fp ? "Coincide con la huella publicada que usted escribió." : "<b class='bad-t'>NO coincide con la huella publicada que usted escribió: el expediente pudo emitirlo otra instancia.</b>") : "Compárela con la huella que la organización publica por otro medio (su sitio web, el repositorio o un documento impreso)."}`)
-    : item("bad", "La firma digital no es válida.", esc(r.signature.motivo)));
+    ? item("ok", L(`La firma digital es válida. El expediente lo emitió la instancia «${esc(doc.instancia?.nombre ?? "sin nombre")}» y nadie lo editó después de firmarlo.`, `The digital signature is valid. The case file was issued by the instance “${esc(doc.instancia?.nombre ?? "unnamed")}” and nobody edited it after signing.`),
+      `${L("Huella de la clave", "Key fingerprint")}: <code>${esc(r.fingerprint)}</code>. ${published ? (published === fp ? L("Coincide con la huella publicada que usted escribió.", "It matches the published fingerprint you entered.") : L("<b class='bad-t'>NO coincide con la huella publicada que usted escribió: el expediente pudo emitirlo otra instancia.</b>", "<b class='bad-t'>It does NOT match the published fingerprint you entered: another instance may have issued this case file.</b>")) : L("Compárela con la huella que la organización publica por otro medio (su sitio web, el repositorio o un documento impreso).", "Compare it with the fingerprint the organization publishes elsewhere (its website, the repository or a printed document).")}`)
+    : item("bad", L("La firma digital no es válida.", "The digital signature is not valid."), esc(r.signature.motivo)));
   for (const f of r.files) {
-    if (!f.matches.length) { items.push(item("bad", `El archivo «${esc(f.name)}» no corresponde a ninguna evidencia del expediente.`, "Fue modificado después de registrarse o pertenece a otro expediente.")); continue; }
+    if (!f.matches.length) { items.push(item("bad", L(`El archivo «${esc(f.name)}» no corresponde a ninguna evidencia del expediente.`, `The file “${esc(f.name)}” does not match any evidence in the case file.`), L("Fue modificado después de registrarse o pertenece a otro expediente.", "It was modified after being recorded or belongs to another case file."))); continue; }
     const ev = f.matches[0];
     const o = r.parsed.observations.get(ev.observacion_id);
-    const dev = ev.sha256_dispositivo == null ? "La evidencia no se capturó con la aplicación de campo; no hay hash calculado en el teléfono."
-      : ev.hash_coincide ? "El hash coincide también con el que calculó el teléfono al capturar." : "<b class='bad-t'>Atención: el teléfono había calculado otro hash; el archivo cambió entre la captura y el envío.</b>";
-    items.push(item("ok", `El archivo «${esc(f.name)}» es idéntico al registrado.`,
-      `Recibido por el servidor: ${fecha(ev.fecha_recepcion)}. ${o ? `Captura declarada: ${fecha(o.fecha_captura)} · origen: ${esc(ORIGEN[o.origen] ?? o.origen)}.` : ""} ${dev}`));
+    const dev = ev.sha256_dispositivo == null ? L("La evidencia no se capturó con la aplicación de campo; no hay hash calculado en el teléfono.", "This evidence was not captured with the field app; there is no hash computed on a phone.")
+      : ev.hash_coincide ? L("El hash coincide también con el que calculó el teléfono al capturar.", "The hash also matches the one the phone computed at capture.") : L("<b class='bad-t'>Atención: el teléfono había calculado otro hash; el archivo cambió entre la captura y el envío.</b>", "<b class='bad-t'>Warning: the phone had computed a different hash; the file changed between capture and upload.</b>");
+    items.push(item("ok", L(`El archivo «${esc(f.name)}» es idéntico al registrado.`, `The file “${esc(f.name)}” is identical to the recorded one.`),
+      `${L("Recibido por el servidor", "Received by the server")}: ${fecha(ev.fecha_recepcion)}. ${o ? `${L("Captura declarada", "Declared capture")}: ${fecha(o.fecha_captura)} · ${L("origen", "origin")}: ${esc(ORIGEN[o.origen] ?? o.origen)}.` : ""} ${dev}`));
   }
-  if (r.missing.length) items.push(item("na", `${r.missing.length} evidencia(s) registradas no se cargaron, así que no se comprobaron.`, r.missing.map((m) => esc(m.archivo)).join(", ")));
-  if (r.parsed.retro) items.push(item("na", `${r.parsed.retro} registro(s) se incorporaron a la cadena después de creados (registro retroactivo).`, "Para esos registros la cadena solo protege desde el momento en que se incorporaron."));
+  if (r.missing.length) items.push(item("na", L(`${r.missing.length} evidencia(s) registradas no se cargaron, así que no se comprobaron.`, `${r.missing.length} recorded evidence file(s) were not loaded, so they were not checked.`), r.missing.map((m) => esc(m.archivo)).join(", ")));
+  if (r.parsed.retro) items.push(item("na", L(`${r.parsed.retro} registro(s) se incorporaron a la cadena después de creados (registro retroactivo).`, `${r.parsed.retro} record(s) joined the chain after they were created (retroactive entry).`), L("Para esos registros la cadena solo protege desde el momento en que se incorporaron.", "For those records the chain only protects from the moment they joined.")));
   const flagged = obs.filter((o) => o.marcas_integridad?.length);
-  for (const o of flagged) items.push(item("bad", `La observación del ${fecha(o.fecha_captura)} tiene marcas de integridad.`, o.marcas_integridad.map((m) => esc(MARCA[m] ?? m)).join("; ")));
+  for (const o of flagged) items.push(item("bad", L(`La observación del ${fecha(o.fecha_captura)} tiene marcas de integridad.`, `The observation from ${fecha(o.fecha_captura)} has integrity flags.`), o.marcas_integridad.map((m) => esc(MARCA[m] ?? m)).join("; ")));
 
   $("#result").innerHTML = `
     <section class="verdict ${allOk ? "ok" : "bad"}" role="status">
-      <h2>${allOk ? "✔ El expediente pasó todas las comprobaciones posibles" : "✘ El expediente tiene problemas o no pudo comprobarse por completo"}</h2>
-      <p>${esc(doc.area.nombre)} · ${esc(doc.area.codigo)} · generado ${fecha(doc.generado_en)}${doc.area.simulada ? " · <b>DATOS SIMULADOS de demostración</b>" : ""}</p>
+      <h2>${allOk ? L("✔ El expediente pasó todas las comprobaciones posibles", "✔ The case file passed every possible check") : L("✘ El expediente tiene problemas o no pudo comprobarse por completo", "✘ The case file has problems or could not be fully checked")}</h2>
+      <p>${esc(doc.area.nombre)} · ${esc(doc.area.codigo)} · ${L("generado", "generated")} ${fecha(doc.generado_en)}${doc.area.simulada ? L(" · <b>DATOS SIMULADOS de demostración</b>", " · <b>SIMULATED demo data</b>") : ""}</p>
     </section>
-    <h3>Qué se comprobó</h3><ul class="items">${items.join("")}</ul>
-    <h3>Lo que esta verificación no demuestra</h3>
+    <h3>${L("Qué se comprobó", "What was checked")}</h3><ul class="items">${items.join("")}</ul>
+    <h3>${L("Lo que esta verificación no demuestra", "What this check does not prove")}</h3>
     <ul class="limits">
-      <li>Que la ubicación GPS sea verdadera. La declara el teléfono y puede estar equivocada o falseada.</li>
-      <li>Que la hora de captura sea verdadera. Es la hora del reloj del teléfono. La hora de recepción sí la fija el servidor.</li>
-      <li>Que la foto muestre lo que dice la nota, ni quién la tomó.</li>
-      <li>Que el archivo no se haya cambiado en el teléfono antes de calcular su hash.</li>
-      <li>Que el administrador del servidor no haya rehecho toda la cadena antes de firmarla. Para cubrir eso hace falta un sellado de tiempo de un tercero independiente, que esta versión todavía no tiene.</li>
+      ${LIMITS.map((x) => `<li>${x}</li>`).join("")}
     </ul>
-    <h3>Observaciones en la cadena (${obs.length})</h3>
-    <table><thead><tr><th>Captura declarada</th><th>Recepción</th><th>Qué</th><th>Ubicación declarada</th><th>Versión</th></tr></thead><tbody>
+    <h3>${L("Observaciones en la cadena", "Observations in the chain")} (${obs.length})</h3>
+    <table><thead><tr><th>${L("Captura declarada", "Declared capture")}</th><th>${L("Recepción", "Received")}</th><th>${L("Qué", "What")}</th><th>${L("Ubicación declarada", "Declared location")}</th><th>${L("Versión", "Version")}</th></tr></thead><tbody>
     ${obs.map((o) => `<tr class="${r.parsed.superseded.has(o.observacion_id) ? "old" : ""}"><td>${fecha(o.fecha_captura)}</td><td>${fecha(o.fecha_recepcion)}</td>
-      <td>${esc(ORIGEN[o.origen] ?? o.origen)} · ${esc(o.variable)}${o.valor != null ? ` = ${esc(o.valor)} ${esc(o.unidad)}` : ""}${o.notas ? `<div class="sub">${esc(o.notas)}</div>` : ""}${o.simulada ? " <span class='sim'>SIMULADO</span>" : ""}</td>
+      <td>${esc(ORIGEN[o.origen] ?? o.origen)} · ${esc(o.variable)}${o.valor != null ? ` = ${esc(o.valor)} ${esc(o.unidad)}` : ""}${o.notas ? `<div class="sub">${esc(o.notas)}</div>` : ""}${o.simulada ? ` <span class='sim'>${L("SIMULADO", "SIMULATED")}</span>` : ""}</td>
       <td>${o.geometria?.type === "Point" ? `${o.geometria.coordinates[1].toFixed(6)}, ${o.geometria.coordinates[0].toFixed(6)}${o.gps_precision_m ? ` (±${Math.round(o.gps_precision_m)} m)` : ""}` : esc(o.geometria?.type ?? "—")}</td>
-      <td>v${o.version}${r.parsed.superseded.has(o.observacion_id) ? " (corregida después)" : ""}</td></tr>`).join("") || "<tr><td colspan=5>Sin observaciones.</td></tr>"}
+      <td>v${o.version}${r.parsed.superseded.has(o.observacion_id) ? L(" (corregida después)", " (corrected later)") : ""}</td></tr>`).join("") || `<tr><td colspan=5>${L("Sin observaciones.", "No observations.")}</td></tr>`}
     </tbody></table>`;
   $("#result").scrollIntoView({ behavior: "smooth" });
 }
 
 async function run() {
   if (!pending.doc) return;
-  $("#result").innerHTML = "<p>Calculando hashes…</p>";
+  $("#result").innerHTML = `<p>${L("Calculando hashes…", "Computing hashes…")}</p>`;
   try { render(pending.doc, await verifyExpediente(pending.doc, pending.files)); }
-  catch (e) { $("#result").innerHTML = `<section class="verdict bad"><h2>✘ No se pudo verificar</h2><p>${esc((e as Error).message)}</p></section>`; }
+  catch (e) { $("#result").innerHTML = `<section class="verdict bad"><h2>✘ ${L("No se pudo verificar", "Could not verify")}</h2><p>${esc((e as Error).message)}</p></section>`; }
 }
 
 $("#file").addEventListener("change", (e) => { const t = e.target as HTMLInputElement; if (t.files) readFiles(t.files); t.value = ""; });
@@ -136,6 +163,6 @@ $("#example").addEventListener("click", async () => {
     pending = { doc, files };
     renderPending();
     await run();
-  } catch (e) { $("#result").innerHTML = `<p>No hay un expediente de ejemplo en este sitio (${esc((e as Error).message)}).</p>`; }
+  } catch (e) { $("#result").innerHTML = `<p>${L("No hay un expediente de ejemplo en este sitio", "There is no example case file on this site")} (${esc((e as Error).message)}).</p>`; }
 });
 renderPending();

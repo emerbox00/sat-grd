@@ -1,0 +1,41 @@
+/* SAT-GRD · tema oscuro de sala de monitoreo.
+   Los niveles de alerta se distinguen por texto y símbolo, además del color. */
+:root {
+  color-scheme: dark;
+  --bg: #0b1117; --bg2: #0e161e; --panel: #111b24; --panel2: #16222d; --raise: #1b2a37;
+  --line: #1f2e3b; --line2: #2a3d4d;
+  --ink: #e6edf3; --ink2: #b4c2cf; --muted: #7d8fa0;
+  --brand: #22d3ee; --brand-d: #0e7490; --brand-ink: #04222b; --link: #67e8f9;
+  --side: #080d12; --side2: #121d27;
+  --info: #60a5fa; --prev: #f59e0b; --high: #f87171; --crit: #e11d48; --ok: #34d399; --sim: #facc15; --warn: #facc15;
+  --brand-strong: #22d3ee; --brand-soft: rgba(34, 211, 238, .09); --glow: rgba(34, 211, 238, .55);
+  --topbar: rgba(8, 13, 18, .94); --overlay: rgba(14, 22, 30, .88); --nav-ink: #9fb0bf; --card-shadow: 0 1px 0 rgba(255, 255, 255, .02) inset;
+  --d-infra: #a78bfa; --d-riesgos: #f87171; --d-agri: #4ade80; --d-urbano: #94a3b8; --d-hidro: #22d3ee; --d-geo: #fb923c;
+  --logo-l1: #22d3ee; --logo-l2: #1b8fa6; --logo-l3: #0f5566; --logo-axis: #e6edf3; --logo-cut: #0b1117;
+  --mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-family: "Inter", "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px;
+  color: var(--ink); background: var(--bg);
+}
+
+/* Tema claro: fondo gris claro, paneles blancos. Mismos nombres de variables. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef1f4; --bg2: #f5f7f9; --panel: #ffffff; --panel2: #f7f9fb; --raise: #e8edf2;
+  --line: #dde3e9; --line2: #c9d2db;
+  --ink: #0f1a24; --ink2: #33424f; --muted: #5d6c79;
+  --brand: #0891b2; --brand-d: #0e7490; --brand-ink: #ffffff; --link: #0e7490;
+  --brand-strong: #0e7490; --brand-soft: rgba(8, 145, 178, .10); --glow: rgba(8, 145, 178, .35);
+  --side: #f7f9fb; --side2: #e9eef3; --topbar: rgba(255, 255, 255, .92); --overlay: rgba(255, 255, 255, .92); --nav-ink: #3e4d5a;
+  --info: #1d4ed8; --prev: #b45309; --high: #b91c1c; --crit: #9f1239; --ok: #047857; --sim: #a16207; --warn: #a16207;
+  --logo-l1: #0891b2; --logo-l2: #5fb6c9; --logo-l3: #b9dde6; --logo-axis: #0f1a24; --logo-cut: #ffffff;
+  --d-infra: #6d28d9; --d-riesgos: #b91c1c; --d-agri: #15803d; --d-urbano: #475569; --d-hidro: #0e7490; --d-geo: #c2410c;
+  --card-shadow: 0 1px 2px rgba(15, 26, 36, .06), 0 1px 0 rgba(255, 255, 255, .6) inset;
+}
+
+/* Color propio de cada módulo: OBSERVAR, CAPTURAR, VERIFICAR. */
+:root, [data-module="observar"] { --mod: #22d3ee; --mod-2: #0e7490; --mod-ink: #04222b; --mod-soft: rgba(34, 211, 238, .10); }
+[data-module="capturar"] { --mod: #fbbf24; --mod-2: #b45309; --mod-ink: #2b1a02; --mod-soft: rgba(251, 191, 36, .10); }
+[data-module="verificar"] { --mod: #34d399; --mod-2: #047857; --mod-ink: #022b1c; --mod-soft: rgba(52, 211, 153, .10); }
+:root[data-theme="light"] [data-module="observar"], :root[data-theme="light"][data-module="observar"] { --mod: #0891b2; --mod-2: #0e7490; --mod-ink: #fff; --mod-soft: rgba(8, 145, 178, .09); }
+:root[data-theme="light"] [data-module="capturar"], :root[data-theme="light"][data-module="capturar"] { --mod: #d97706; --mod-2: #b45309; --mod-ink: #fff; --mod-soft: rgba(217, 119, 6, .09); }
+:root[data-theme="light"] [data-module="verificar"], :root[data-theme="light"][data-module="verificar"] { --mod: #059669; --mod-2: #047857; --mod-ink: #fff; --mod-soft: rgba(5, 150, 105, .09); }

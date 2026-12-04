@@ -25,8 +25,6 @@ services:
         value: satgrd-demo
       - key: INSTANCE_NAME
         value: SAT-GRD · demostración pública (datos simulados)
-      - key: DEMO_NOTICE
-        value: "Demostración pública con datos simulados. Entre con analista@satgrd.local y la contraseña satgrd-demo. Los datos se reinician cuando el servidor se duerme tras 15 minutos sin uso; el primer acceso puede tardar un minuto."
       - key: TOKEN_TTL_HOURS
         value: "72"
       - key: NOMINATIM_USER_AGENT

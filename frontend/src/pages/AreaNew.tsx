@@ -1,3 +1,4 @@
+import { L } from "../i18n";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
@@ -46,7 +47,7 @@ export default function AreaNew() {
       else if (pts.length === 2) setGeom({ type: "LineString", coordinates: pts });
       else setGeom({ type: "Polygon", coordinates: [[...pts, pts[0]]] });
       setFly({ lon: pts[0][0], lat: pts[0][1] });
-      notice.ok(`Geometría creada con ${pts.length} vértice(s)`);
+      notice.ok(L(`Geometría creada con ${pts.length} vértice(s)`, `Geometry created with ${pts.length} vertex(es)`));
     } catch (e) { notice.err((e as Error).message); }
   };
   const importFile = async (file: File) => {
@@ -54,21 +55,21 @@ export default function AreaNew() {
       const gj = JSON.parse(await file.text());
       const feats = gj.type === "FeatureCollection" ? gj.features : [gj.type === "Feature" ? gj : { type: "Feature", geometry: gj }];
       if (feats.length > 1) {
-        if (!confirm(`El archivo contiene ${feats.length} entidades. ¿Crear ${feats.length} áreas de dominio «${DOMAIN[f.domain]}»?`)) return;
+        if (!confirm(L(`El archivo contiene ${feats.length} entidades. ¿Crear ${feats.length} áreas de dominio «${DOMAIN[f.domain]}»?`, `The file has ${feats.length} features. Create ${feats.length} areas in the “${DOMAIN[f.domain]}” domain?`))) return;
         const r = await api.post<Area[]>("/areas/import", { geojson: gj, domain: f.domain });
-        notice.ok(`${r.length} áreas importadas`); nav("/areas"); return;
+        notice.ok(L(`${r.length} áreas importadas`, `${r.length} areas imported`)); nav("/areas"); return;
       }
       setGeom(feats[0].geometry);
       if (!f.name && feats[0].properties?.name) setF({ ...f, name: feats[0].properties.name });
-      notice.ok("Geometría importada desde GeoJSON");
-    } catch (e) { notice.err(`No se pudo leer el GeoJSON: ${(e as Error).message}`); }
+      notice.ok(L("Geometría importada desde GeoJSON", "Geometry imported from GeoJSON"));
+    } catch (e) { notice.err(`${L("No se pudo leer el GeoJSON", "Could not read the GeoJSON")}: ${(e as Error).message}`); }
   };
-  const overlays = useMemo(() => (geom ? [{ id: "new", geometry: geom, color: "#38bdf8", label: "Área nueva" }] : []), [geom]);
+  const overlays = useMemo(() => (geom ? [{ id: "new", geometry: geom, color: "#38bdf8", label: L("Área nueva", "New area") }] : []), [geom]);
   const bbox = useMemo(() => { if (!geom) return null; const c = JSON.stringify(geom.coordinates).match(/-?\d+\.?\d*/g)!.map(Number); const xs = c.filter((_, i) => i % 2 === 0), ys = c.filter((_, i) => i % 2 === 1); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }, [geom]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!geom) { notice.err("Delimite el área en el mapa, por coordenadas o con un GeoJSON"); return; }
+    if (!geom) { notice.err(L("Delimite el área en el mapa, por coordenadas o con un GeoJSON", "Outline the area on the map, with coordinates or with a GeoJSON file")); return; }
     setBusy(true);
     try {
       const body = { ...f, geometry: geom, indicators: inds, source_codes: srcs, periodicity_days: f.periodicity_days ? +f.periodicity_days : null,
@@ -77,65 +78,65 @@ export default function AreaNew() {
       nav(`/areas/${a.id}`);
     } catch (x) { notice.err((x as Error).message); } finally { setBusy(false); }
   };
-  if (!canWrite) return <div className="page"><p>Su rol no permite crear áreas.</p></div>;
+  if (!canWrite) return <div className="page"><p>{L("Su rol no permite crear áreas.", "Your role cannot create areas.")}</p></div>;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   return <form className="page" onSubmit={submit}>
-    <div className="page-h row between"><h1>Nueva área de monitoreo</h1><button className="btn primary" disabled={busy}>{busy ? "Guardando…" : "Guardar área"}</button></div>
+    <div className="page-h row between"><h1>{L("Nueva área de monitoreo", "New monitoring area")}</h1><button className="btn primary" disabled={busy}>{busy ? L("Guardando…", "Saving…") : L("Guardar área", "Save area")}</button></div>
     {notice.node}
     <div className="grid-new">
       <div>
-        <Card title="1. Ubicar y delimitar">
+        <Card title={L("1. Ubicar y delimitar", "1. Locate and outline")}>
           <div className="row gap wrap">
-            <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="País, ciudad, dirección o «lat, lon»" aria-label="Buscar lugar" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findPlace(); } }} />
-            <button type="button" className="btn" onClick={findPlace}>Buscar</button>
-            {places.length > 1 && <select onChange={(e) => setFly({ ...places[+e.target.value] })} aria-label="Resultados">{places.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select>}
+            <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder={L("País, ciudad, dirección o «lat, lon»", "Country, city, address or “lat, lon”")} aria-label={L("Buscar lugar", "Search place")} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findPlace(); } }} />
+            <button type="button" className="btn" onClick={findPlace}>{L("Buscar", "Search")}</button>
+            {places.length > 1 && <select onChange={(e) => setFly({ ...places[+e.target.value] })} aria-label={L("Resultados", "Results")}>{places.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select>}
           </div>
           <div className="row gap wrap tools">
-            <span className="small muted">Dibujar:</span>
-            {([["point", "Punto"], ["line", "Corredor / línea"], ["polygon", "Polígono"], ["rectangle", "Rectángulo"]] as const).map(([m, l]) =>
+            <span className="small muted">{L("Dibujar:", "Draw:")}</span>
+            {([["point", L("Punto", "Point")], ["line", L("Corredor / línea", "Corridor / line")], ["polygon", L("Polígono", "Polygon")], ["rectangle", L("Rectángulo", "Rectangle")]] as const).map(([m, l]) =>
               <button type="button" key={m} className={`btn sm ${mode === m ? "primary" : ""}`} onClick={() => setMode(mode === m ? null : m)}>{l}</button>)}
-            {geom && <button type="button" className="btn sm" onClick={() => setGeom(null)}>Borrar geometría</button>}
-            <label className="btn sm">Importar GeoJSON<input type="file" accept=".geojson,.json,application/geo+json" hidden onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} /></label>
+            {geom && <button type="button" className="btn sm" onClick={() => setGeom(null)}>{L("Borrar geometría", "Clear geometry")}</button>}
+            <label className="btn sm">{L("Importar GeoJSON", "Import GeoJSON")}<input type="file" accept=".geojson,.json,application/geo+json" hidden onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} /></label>
           </div>
           <MapView height={420} overlays={overlays} flyTo={fly} fitBbox={bbox}
             draw={{ mode, onComplete: (g) => { setGeom(g); setMode(null); }, onCancel: () => setMode(null) }} />
           <details className="coords">
-            <summary>Introducir coordenadas (latitud, longitud)</summary>
-            <textarea rows={4} value={coordText} onChange={(e) => setCoordText(e.target.value)} placeholder={"10.9878, -74.7889\n(1 línea = punto, 2 = línea, ≥3 = polígono)"} />
-            <button type="button" className="btn sm" onClick={fromCoords}>Crear geometría</button>
+            <summary>{L("Introducir coordenadas (latitud, longitud)", "Enter coordinates (latitude, longitude)")}</summary>
+            <textarea rows={4} value={coordText} onChange={(e) => setCoordText(e.target.value)} placeholder={L("10.9878, -74.7889\n(1 línea = punto, 2 = línea, ≥3 = polígono)", "10.9878, -74.7889\n(1 line = point, 2 = line, ≥3 = polygon)")} />
+            <button type="button" className="btn sm" onClick={fromCoords}>{L("Crear geometría", "Create geometry")}</button>
           </details>
-          <p className="small muted">{geom ? `Geometría: ${geom.type} (WGS 84). Las superficies y longitudes se calculan sobre el elipsoide al guardar.` : "Sin geometría todavía."}</p>
+          <p className="small muted">{geom ? L(`Geometría: ${geom.type} (WGS 84). Las superficies y longitudes se calculan sobre el elipsoide al guardar.`, `Geometry: ${geom.type} (WGS 84). Areas and lengths are computed on the ellipsoid when saving.`) : L("Sin geometría todavía.", "No geometry yet.")}</p>
         </Card>
       </div>
       <div>
-        <Card title="2. Metadatos">
-          <Field label="Nombre *"><input required minLength={2} value={f.name} onChange={set("name")} /></Field>
+        <Card title={L("2. Metadatos", "2. Metadata")}>
+          <Field label={L("Nombre *", "Name *")}><input required minLength={2} value={f.name} onChange={set("name")} /></Field>
           <div className="row gap">
-            <Field label="Categoría de observación *"><select value={f.domain} onChange={set("domain")}>{Object.entries(DOMAIN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label="Tipo de observación"><input value={f.observation_type} onChange={set("observation_type")} placeholder="p. ej., talud, puente, playa" /></Field>
+            <Field label={L("Categoría de observación *", "Observation category *")}><select value={f.domain} onChange={set("domain")}>{Object.entries(DOMAIN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label={L("Tipo de observación", "Observation type")}><input value={f.observation_type} onChange={set("observation_type")} placeholder={L("p. ej., talud, puente, playa", "e.g. slope, bridge, beach")} /></Field>
           </div>
           <div className="row gap">
-            <Field label="País"><input value={f.country} onChange={set("country")} /></Field>
-            <Field label="Localización administrativa"><input value={f.admin_location} onChange={set("admin_location")} /></Field>
+            <Field label={L("País", "Country")}><input value={f.country} onChange={set("country")} /></Field>
+            <Field label={L("Localización administrativa", "Administrative location")}><input value={f.admin_location} onChange={set("admin_location")} /></Field>
           </div>
           <div className="row gap">
-            <Field label="Responsable"><input value={f.responsible} onChange={set("responsible")} /></Field>
-            <Field label="Periodicidad deseada (días)" hint="Se usa para detectar falta de datos"><input type="number" min={1} value={f.periodicity_days} onChange={set("periodicity_days")} /></Field>
+            <Field label={L("Responsable", "Owner")}><input value={f.responsible} onChange={set("responsible")} /></Field>
+            <Field label={L("Periodicidad deseada (días)", "Desired frequency (days)")} hint={L("Se usa para detectar falta de datos", "Used to detect missing data")}><input type="number" min={1} value={f.periodicity_days} onChange={set("periodicity_days")} /></Field>
           </div>
           <div className="row gap">
-            <Field label="Inicio del monitoreo"><input type="date" value={f.monitoring_start} onChange={set("monitoring_start")} /></Field>
-            <Field label="Fin del monitoreo"><input type="date" value={f.monitoring_end} onChange={set("monitoring_end")} /></Field>
+            <Field label={L("Inicio del monitoreo", "Monitoring start")}><input type="date" value={f.monitoring_start} onChange={set("monitoring_start")} /></Field>
+            <Field label={L("Fin del monitoreo", "Monitoring end")}><input type="date" value={f.monitoring_end} onChange={set("monitoring_end")} /></Field>
           </div>
-          <Field label="Finalidad"><textarea rows={2} value={f.purpose} onChange={set("purpose")} /></Field>
+          <Field label={L("Finalidad", "Purpose")}><textarea rows={2} value={f.purpose} onChange={set("purpose")} /></Field>
         </Card>
-        <Card title="3. Fuentes de datos y disponibilidad">
+        <Card title={L("3. Fuentes de datos y disponibilidad", "3. Data sources and availability")}>
           {sources.data?.map((s) => <label key={s.code} className="src-pick">
             <input type="checkbox" checked={srcs.includes(s.code)} onChange={(e) => setSrcs(e.target.checked ? [...srcs, s.code] : srcs.filter((x) => x !== s.code))} />
             <div><b>{s.name}</b> <SourceBadge s={s.last_status} /><div className="small muted">{s.spatial_resolution} · {s.update_frequency} · {s.limitations}</div></div>
           </label>)}
         </Card>
-        <Card title="4. Indicadores aplicables">
+        <Card title={L("4. Indicadores aplicables", "4. Applicable indicators")}>
           {cat.data?.indicators.filter((i) => i.implemented).map((i) => <label key={i.code} className="ind-pick">
             <input type="checkbox" checked={inds.includes(i.code)} onChange={(e) => setInds(e.target.checked ? [...inds, i.code] : inds.filter((x) => x !== i.code))} />
             <span><b>{i.name}</b> <small className="muted">{i.code} · {CATEGORY[i.category]} · {i.unit}</small></span>

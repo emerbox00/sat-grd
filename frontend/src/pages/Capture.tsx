@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import Logo from "../components/Logo";
+import Login from "./Login";
+import { LangSwitch, ModuleSwitch } from "../components/ModuleEntry";
+import { L, LOC } from "../i18n";
 import { Capture as Cap, queue, syncPending } from "../capture/queue";
 import { newUuid, recordHash } from "../capture/record";
 import { useAuth } from "../context";
@@ -11,10 +14,10 @@ import type { Area } from "../types";
 type AreaLite = { id: string; code: string; name: string; is_simulated: boolean };
 type Pos = { lat: number; lon: number; acc: number; at: number };
 const MARCA: Record<string, string> = {
-  hash_archivo_no_coincide: "la foto que llegó no es la que se resumió en el teléfono",
-  hash_registro_no_coincide: "los datos cambiaron entre el teléfono y el servidor",
-  hora_dispositivo_en_el_futuro: "la hora del teléfono estaba adelantada",
-  sin_precision_gps: "sin precisión de GPS",
+  hash_archivo_no_coincide: L("la foto que llegó no es la que se resumió en el teléfono", "the photo received is not the one hashed on the phone"),
+  hash_registro_no_coincide: L("los datos cambiaron entre el teléfono y el servidor", "the data changed between the phone and the server"),
+  hora_dispositivo_en_el_futuro: L("la hora del teléfono estaba adelantada", "the phone clock was ahead"),
+  sin_precision_gps: L("sin precisión de GPS", "no GPS accuracy"),
 };
 
 export default function CapturePage() {
@@ -36,7 +39,7 @@ export default function CapturePage() {
   const sync = useCallback(async () => {
     const r = await syncPending(reload);
     await reload();
-    if (r.sent || r.failed) setMsg({ t: r.failed ? "err" : "ok", m: `${r.sent} captura(s) enviada(s)${r.failed ? `, ${r.failed} con error` : ""}.` });
+    if (r.sent || r.failed) setMsg({ t: r.failed ? "err" : "ok", m: L(`${r.sent} captura(s) enviada(s)${r.failed ? `, ${r.failed} con error` : ""}.`, `${r.sent} capture(s) sent${r.failed ? `, ${r.failed} with errors` : ""}.`) });
     else if (r.stopped && navigator.onLine) setMsg({ t: "err", m: r.stopped });
   }, [reload]);
 
@@ -62,9 +65,9 @@ export default function CapturePage() {
     if ("geolocation" in navigator) {
       watch.current = navigator.geolocation.watchPosition(
         (p) => { setPos({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: p.timestamp }); setGpsErr(null); },
-        (e) => setGpsErr(e.code === 1 ? "Permiso de ubicación denegado. Actívelo en el navegador para registrar la posición." : "Buscando señal GPS…"),
+        (e) => setGpsErr(e.code === 1 ? L("Permiso de ubicación denegado. Actívelo en el navegador para registrar la posición.", "Location permission denied. Turn it on in the browser to record the position.") : L("Buscando señal GPS…", "Looking for GPS signal…")),
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
-    } else setGpsErr("Este navegador no ofrece GPS.");
+    } else setGpsErr(L("Este navegador no ofrece GPS.", "This browser does not provide GPS."));
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); if (watch.current != null) navigator.geolocation.clearWatch(watch.current); };
   }, []);
 
@@ -87,77 +90,81 @@ export default function CapturePage() {
         accuracy: pos.acc.toFixed(1), photo_sha256: photo.sha, note: note.trim().slice(0, 500) };
       const c: Cap = { ...base, area_name: area.name, record_hash: await recordHash(base), photo: photo.file,
         photo_name: photo.file.name || "captura.jpg", photo_type: photo.file.type || "image/jpeg",
-        device_info: `${navigator.userAgent.slice(0, 200)} · foto modificada ${new Date(photo.file.lastModified).toISOString()} · gps ${new Date(pos.at).toISOString()}`,
+        device_info: `${navigator.userAgent.slice(0, 200)} · ${L("foto modificada", "photo modified")} ${new Date(photo.file.lastModified).toISOString()} · gps ${new Date(pos.at).toISOString()}`,
         status: "pendiente" };
       await queue.put(c);
       await queue.setKV("lastArea", areaId);
       setPhoto(null); setNote("");
-      setMsg({ t: "ok", m: `Guardada en el teléfono. Hash ${c.photo_sha256.slice(0, 12)}…${navigator.onLine ? " Enviando…" : " Se enviará cuando haya señal."}` });
+      setMsg({ t: "ok", m: L(`Guardada en el teléfono. Hash ${c.photo_sha256.slice(0, 12)}…${navigator.onLine ? " Enviando…" : " Se enviará cuando haya señal."}`, `Saved on the phone. Hash ${c.photo_sha256.slice(0, 12)}…${navigator.onLine ? " Sending…" : " It will be sent when there is signal."}`) });
       await reload();
       if (navigator.onLine) sync();
-    } catch (e) { setMsg({ t: "err", m: `No se pudo guardar: ${(e as Error).message}` }); }
+    } catch (e) { setMsg({ t: "err", m: `${L("No se pudo guardar", "Could not save")}: ${(e as Error).message}` }); }
     finally { setBusy(false); }
   };
 
-  if (!user) return <div className="cap"><h1>Captura en campo</h1><p>Inicie sesión con conexión al menos una vez en este teléfono. Después podrá capturar sin señal.</p><Link className="btn primary" to="/">Iniciar sesión</Link></div>;
-  if (!canWrite) return <div className="cap"><h1>Captura en campo</h1><p>Su rol ({user.role}) no permite registrar observaciones.</p></div>;
+  if (!user) return <Login module="capturar" />;
+  if (!canWrite) return <div className="cap" data-module="capturar"><h1>{L("Captura en campo", "Field capture")}</h1><p>{L(`Su rol (${user.role}) no permite registrar observaciones.`, `Your role (${user.role}) cannot record observations.`)}</p></div>;
   const pending = items.filter((i) => i.status !== "enviada").length;
 
-  return <div className="cap">
+  return <div className="cap" data-module="capturar">
     <header className="cap-h">
-      <Link to="/" className="cap-brand" aria-label="SAT-GRD, inicio"><Logo size={24} /></Link>
-      <span className={`net ${online ? "on" : "off"}`} role="status">{online ? "● Con conexión" : "○ Sin conexión: se guarda en el teléfono"}</span>
+      <Link to="/" className="cap-brand" aria-label={L("SAT-GRD, inicio", "SAT-GRD, home")}><Logo size={30} /></Link>
+      <LangSwitch />
     </header>
-    <h1>Captura en campo</h1>
-    {msg && <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label="Cerrar">×</button></div>}
+    <ModuleSwitch current="capturar" compact />
+    <div className="row between cap-title">
+      <h1>{L("Captura en campo", "Field capture")}</h1>
+      <span className={`net ${online ? "on" : "off"}`} role="status">{online ? L("● Con conexión", "● Online") : L("○ Sin conexión: se guarda en el teléfono", "○ Offline: saved on the phone")}</span>
+    </div>
+    {msg && <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label={L("Cerrar", "Close")}>×</button></div>}
 
-    <label className="field"><span>Área</span>
-      <select value={areaId} onChange={(e) => { setAreaId(e.target.value); queue.setKV("lastArea", e.target.value); }} aria-label="Área">
-        {areas.length === 0 && <option value="">No hay áreas guardadas en el teléfono</option>}
+    <label className="field"><span>{L("Área", "Area")}</span>
+      <select value={areaId} onChange={(e) => { setAreaId(e.target.value); queue.setKV("lastArea", e.target.value); }} aria-label={L("Área", "Area")}>
+        {areas.length === 0 && <option value="">{L("No hay áreas guardadas en el teléfono", "No areas saved on the phone")}</option>}
         {areas.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
       </select>
     </label>
 
     <label className="cap-photo">
-      <input type="file" accept="image/*" capture="environment" onChange={(e) => onPhoto(e.target.files?.[0])} aria-label="Tomar foto" />
-      {photo ? <img src={photo.url} alt="Foto capturada" /> : <span>📷 Tomar foto</span>}
+      <input type="file" accept="image/*" capture="environment" onChange={(e) => onPhoto(e.target.files?.[0])} aria-label={L("Tomar foto", "Take photo")} />
+      {photo ? <img src={photo.url} alt={L("Foto capturada", "Captured photo")} /> : <span>📷 {L("Tomar foto", "Take photo")}</span>}
     </label>
-    {photo && <p className="small mono">SHA-256 calculado en este teléfono: {photo.sha}</p>}
+    {photo && <p className="small mono">{L("SHA-256 calculado en este teléfono", "SHA-256 computed on this phone")}: {photo.sha}</p>}
 
     <div className={`gps ${pos ? "ok" : ""}`}>
-      {pos ? <>📍 {pos.lat.toFixed(6)}, {pos.lon.toFixed(6)} · precisión ±{Math.round(pos.acc)} m</> : <>📍 {gpsErr ?? "Buscando señal GPS…"}</>}
+      {pos ? <>📍 {pos.lat.toFixed(6)}, {pos.lon.toFixed(6)} · {L("precisión", "accuracy")} ±{Math.round(pos.acc)} m</> : <>📍 {gpsErr ?? L("Buscando señal GPS…", "Looking for GPS signal…")}</>}
     </div>
 
-    <label className="field"><span>Nota corta ({note.length}/500)</span>
-      <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Qué se ve, dónde exactamente, desde cuándo" />
+    <label className="field"><span>{L("Nota corta", "Short note")} ({note.length}/500)</span>
+      <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("Qué se ve, dónde exactamente, desde cuándo", "What you see, where exactly, since when")} />
     </label>
 
-    <button className="btn primary big" disabled={!photo || !pos || !areaId || busy} onClick={save}>{busy ? "Procesando…" : "Guardar captura"}</button>
-    {!pos && photo && <p className="small muted">Para guardar hace falta la posición GPS.</p>}
+    <button className="btn primary big" disabled={!photo || !pos || !areaId || busy} onClick={save}>{busy ? L("Procesando…", "Processing…") : L("Guardar captura", "Save capture")}</button>
+    {!pos && photo && <p className="small muted">{L("Para guardar hace falta la posición GPS.", "A GPS position is needed to save.")}</p>}
 
     <div className="cap-honest">
-      <b>Qué prueba esta captura.</b> El hash demuestra que la foto no cambió desde que este teléfono lo calculó. La hora y la ubicación las informa el teléfono: quedan registradas, pero no quedan demostradas. La hora de captura es el momento en que la foto entra a esta aplicación.
+      <b>{L("Qué prueba esta captura.", "What this capture proves.")}</b> {L("El hash demuestra que la foto no cambió desde que este teléfono lo calculó. La hora y la ubicación las informa el teléfono: quedan registradas, pero no quedan demostradas. La hora de captura es el momento en que la foto entra a esta aplicación.", "The hash shows the photo has not changed since this phone computed it. Time and location are reported by the phone: they are recorded but not proven. The capture time is the moment the photo enters this app.")}
     </div>
 
     <div className="row between">
-      <h2>En este teléfono ({items.length}) · pendientes {pending}</h2>
-      <button className="btn sm" disabled={!online || !pending} onClick={sync}>Enviar ahora</button>
+      <h2>{L("En este teléfono", "On this phone")} ({items.length}) · {L("pendientes", "pending")} {pending}</h2>
+      <button className="btn sm" disabled={!online || !pending} onClick={sync}>{L("Enviar ahora", "Send now")}</button>
     </div>
     <ul className="cap-list">
       {items.map((c) => <li key={c.client_uuid} className={c.status}>
-        <div><b>{new Date(c.captured_at).toLocaleString("es-CO")}</b> · {c.area_name}</div>
+        <div><b>{new Date(c.captured_at).toLocaleString(LOC)}</b> · {c.area_name}</div>
         <div className="small mono">{c.photo_sha256.slice(0, 16)}… · {c.lat}, {c.lon} ±{Math.round(+c.accuracy)} m</div>
         {c.note && <div className="small">{c.note}</div>}
         <div className="small">
-          {c.status === "pendiente" && "⏳ Pendiente de envío"}
-          {c.status === "error" && <span className="danger-text">✘ Error: {c.error}</span>}
-          {c.status === "enviada" && <>✔ Recibida por el servidor {c.server?.received_at ? new Date(c.server.received_at + (c.server.received_at.endsWith("Z") ? "" : "Z")).toLocaleString("es-CO") : ""}
-            {c.server?.hash_coincide === false ? <b className="danger-text"> · el hash NO coincide</b> : " · hash verificado por el servidor"}
+          {c.status === "pendiente" && L("⏳ Pendiente de envío", "⏳ Waiting to be sent")}
+          {c.status === "error" && <span className="danger-text">✘ {L("Error", "Error")}: {c.error}</span>}
+          {c.status === "enviada" && <>✔ {L("Recibida por el servidor", "Received by the server")} {c.server?.received_at ? new Date(c.server.received_at + (c.server.received_at.endsWith("Z") ? "" : "Z")).toLocaleString(LOC) : ""}
+            {c.server?.hash_coincide === false ? <b className="danger-text"> · {L("el hash NO coincide", "the hash does NOT match")}</b> : L(" · hash verificado por el servidor", " · hash verified by the server")}
             {c.server?.marcas?.length ? <span className="danger-text"> · {c.server.marcas.map((m) => MARCA[m] ?? m).join("; ")}</span> : null}</>}
         </div>
-        {c.status === "enviada" && <button className="btn xs" onClick={async () => { await queue.remove(c.client_uuid); reload(); }}>Quitar del teléfono</button>}
+        {c.status === "enviada" && <button className="btn xs" onClick={async () => { await queue.remove(c.client_uuid); reload(); }}>{L("Quitar del teléfono", "Remove from phone")}</button>}
       </li>)}
     </ul>
-    <p className="small muted">Sesión: {user.name}. <button className="link" onClick={logout}>Salir</button> · Las capturas pendientes se conservan aunque cierre la aplicación.</p>
+    <p className="small muted">{L("Sesión", "Session")}: {user.name}. <button className="link" onClick={logout}>{L("Salir", "Sign out")}</button> · {L("Las capturas pendientes se conservan aunque cierre la aplicación.", "Pending captures are kept even if you close the app.")}</p>
   </div>;
 }

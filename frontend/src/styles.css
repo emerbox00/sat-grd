@@ -1,21 +1,5 @@
-/* SAT-GRD · tema oscuro de sala de monitoreo.
-   Los niveles de alerta se distinguen por texto y símbolo, además del color. */
-:root {
-  color-scheme: dark;
-  --bg: #0b1117; --bg2: #0e161e; --panel: #111b24; --panel2: #16222d; --raise: #1b2a37;
-  --line: #1f2e3b; --line2: #2a3d4d;
-  --ink: #e6edf3; --ink2: #b4c2cf; --muted: #7d8fa0;
-  --brand: #22d3ee; --brand-d: #0e7490; --brand-ink: #04222b; --link: #67e8f9;
-  --side: #080d12; --side2: #121d27;
-  --info: #60a5fa; --prev: #f59e0b; --high: #f87171; --crit: #e11d48; --ok: #34d399; --sim: #facc15; --warn: #facc15;
-  --brand-strong: #22d3ee; --brand-soft: rgba(34, 211, 238, .09); --glow: rgba(34, 211, 238, .55);
-  --topbar: rgba(8, 13, 18, .94); --overlay: rgba(14, 22, 30, .88); --nav-ink: #9fb0bf; --card-shadow: 0 1px 0 rgba(255, 255, 255, .02) inset;
-  --d-infra: #a78bfa; --d-riesgos: #f87171; --d-agri: #4ade80; --d-urbano: #94a3b8; --d-hidro: #22d3ee; --d-geo: #fb923c;
-  --logo-l1: #22d3ee; --logo-l2: #1b8fa6; --logo-l3: #0f5566; --logo-axis: #e6edf3; --logo-cut: #0b1117;
-  --mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-family: "Inter", "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px;
-  color: var(--ink); background: var(--bg);
-}
+@import "./tokens.css";
+@import "./module-entry.css";
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
 ::selection { background: rgba(34, 211, 238, .3); }
@@ -45,20 +29,6 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .btn.sm { padding: 4px 9px; font-size: .84rem; } .btn.xs { padding: 2px 7px; font-size: .76rem; }
 .link { background: none; border: 0; color: var(--link); cursor: pointer; padding: 0 6px 0 0; font: inherit; text-decoration: underline; }
 
-/* Tema claro: fondo gris claro, paneles blancos. Mismos nombres de variables. */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #eef1f4; --bg2: #f5f7f9; --panel: #ffffff; --panel2: #f7f9fb; --raise: #e8edf2;
-  --line: #dde3e9; --line2: #c9d2db;
-  --ink: #0f1a24; --ink2: #33424f; --muted: #5d6c79;
-  --brand: #0891b2; --brand-d: #0e7490; --brand-ink: #ffffff; --link: #0e7490;
-  --brand-strong: #0e7490; --brand-soft: rgba(8, 145, 178, .10); --glow: rgba(8, 145, 178, .35);
-  --side: #f7f9fb; --side2: #e9eef3; --topbar: rgba(255, 255, 255, .92); --overlay: rgba(255, 255, 255, .92); --nav-ink: #3e4d5a;
-  --info: #1d4ed8; --prev: #b45309; --high: #b91c1c; --crit: #9f1239; --ok: #047857; --sim: #a16207; --warn: #a16207;
-  --logo-l1: #0891b2; --logo-l2: #5fb6c9; --logo-l3: #b9dde6; --logo-axis: #0f1a24; --logo-cut: #ffffff;
-  --d-infra: #6d28d9; --d-riesgos: #b91c1c; --d-agri: #15803d; --d-urbano: #475569; --d-hidro: #0e7490; --d-geo: #c2410c;
-  --card-shadow: 0 1px 2px rgba(15, 26, 36, .06), 0 1px 0 rgba(255, 255, 255, .6) inset;
-}
 :root[data-theme="light"] .btn.primary { color: #fff; }
 :root[data-theme="light"] .btn.primary:hover:not(:disabled) { background: #0e7490; border-color: #0e7490; }
 :root[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator { filter: none; }
@@ -77,11 +47,11 @@ fieldset { border: 0; padding: 0; margin: 0; }
 :root[data-theme="light"] stop[stop-color="#22d3ee"] { stop-color: #0891b2; }
 
 /* Estructura */
-.shell { background: linear-gradient(90deg, var(--side) 236px, var(--bg) 236px); display: grid; grid-template-columns: 236px 1fr; grid-template-rows: 26px 54px 1fr; min-height: 100vh; }
-.status-strip { grid-column: 1 / -1; position: sticky; top: 0; z-index: 21; height: 26px; display: flex; align-items: center; gap: 22px; padding: 0 16px; background: var(--side2); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.shell { background: linear-gradient(90deg, var(--side) 236px, var(--bg) 236px); display: grid; grid-template-columns: 236px 1fr; grid-template-rows: 36px 58px 1fr; min-height: 100vh; }
+.status-strip { grid-column: 1 / -1; position: sticky; top: 0; z-index: 21; height: 36px; display: flex; align-items: center; gap: 22px; padding: 0 16px; background: var(--side2); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .status-strip .live { display: flex; align-items: center; gap: 7px; color: var(--ink2); }
 .status-strip .ver { margin-left: auto; color: var(--brand); }
-.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--topbar); backdrop-filter: blur(8px); color: var(--ink2); position: sticky; top: 26px; z-index: 20; border-bottom: 1px solid var(--line); }
+.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--topbar); backdrop-filter: blur(8px); color: var(--ink2); position: sticky; top: 36px; z-index: 20; border-bottom: 1px solid var(--line); }
 .brand { color: var(--ink); font-weight: 750; letter-spacing: .14em; display: flex; align-items: center; gap: 9px; font-size: .98rem; }
 .brand:hover { text-decoration: none; }
 .logo-full { display: inline-flex; align-items: center; gap: 10px; }
@@ -451,3 +421,17 @@ g[transform] > .v-label { fill: var(--ink2); }
 .vec .v-rest { fill: var(--panel2); }
 .sw-water, .sw-bare, .sw-was { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .sw-water { background: #3b82f6; } .sw-bare { background: #b0814f; } .sw-was { border: 1px dashed var(--muted); }
+.mod-chip { font-size: .72rem; font-weight: 800; letter-spacing: .14em; color: var(--mod-ink); background: var(--mod); padding: 3px 9px; border-radius: 999px; }
+
+.cap[data-module] .btn.primary { background: var(--mod); border-color: var(--mod); color: var(--mod-ink); }
+.cap[data-module] .cap-honest { background: var(--mod-soft); border-left-color: var(--mod); }
+.cap[data-module] { border-top: 3px solid var(--mod); }
+.status-strip .me-mods { flex-wrap: nowrap; }
+.status-strip .me-mods a { padding: 3px 10px; font-family: "Inter", system-ui, sans-serif; font-size: .66rem; }
+.status-strip .lang-switch { margin-left: auto; }
+.status-strip .lang-switch button { padding: 3px 9px; font-family: "Inter", system-ui, sans-serif; }
+.status-strip .ver { margin-left: 0; }
+@media (max-width: 900px) { .status-strip .live, .status-strip > span:not(.ver) { display: none; } }
+.cap .me-mods { margin: 2px 0 10px; }
+.cap-title { gap: 8px; flex-wrap: wrap; }
+.cap-title h1 { margin: 4px 0; }

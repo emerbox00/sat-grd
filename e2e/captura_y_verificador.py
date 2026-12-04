@@ -127,7 +127,7 @@ with sync_playwright() as p:
         raise
 
     step(7, "Escritorio: descargar el expediente del área desde la ficha")
-    desk = browser.new_context(viewport={"width": 1366, "height": 860}, accept_downloads=True)
+    desk = browser.new_context(viewport={"width": 1366, "height": 860}, accept_downloads=True, locale="es-CO")
     dp = desk.new_page()
     watch(dp)
     try:
@@ -158,15 +158,15 @@ with sync_playwright() as p:
         z.extractall(SHOTS / "expediente")
 
     step(8, "Verificador público, sin sesión: el expediente íntegro pasa")
-    pub = browser.new_context(viewport={"width": 1280, "height": 900})
+    pub = browser.new_context(viewport={"width": 1280, "height": 900}, locale="es-CO")
     vp = pub.new_page()
     watch(vp)
     try:
         vp.goto(args.url + "/verificador.html")
-        expect(vp.get_by_role("heading", name="Verificador público de expedientes")).to_be_visible()
+        expect(vp.get_by_role("heading", name="VERIFICAR")).to_be_visible()
         vp.locator("#file").set_input_files(str(zpath))
         expect(vp.locator("#pending")).to_contain_text("Expediente cargado")
-        vp.get_by_role("button", name="2. Verificar").click()
+        vp.get_by_role("button", name="Verificar", exact=True).click()
         expect(vp.locator(".verdict.ok")).to_contain_text("pasó todas las comprobaciones")
         expect(vp.get_by_text("Que la ubicación GPS sea verdadera")).to_be_visible()
         expect(vp.locator(".it.ok", has_text="es idéntico al registrado")).to_have_count(2)
@@ -178,7 +178,7 @@ with sync_playwright() as p:
         (SHOTS / "foto_orilla_alterada.jpg").write_bytes(bytes(tampered))
         vp.get_by_role("button", name="Empezar de nuevo").click()
         vp.locator("#file").set_input_files([str(SHOTS / "expediente" / "expediente.json"), str(SHOTS / "foto_orilla_alterada.jpg")])
-        vp.get_by_role("button", name="2. Verificar").click()
+        vp.get_by_role("button", name="Verificar", exact=True).click()
         expect(vp.locator(".verdict.bad")).to_be_visible()
         expect(vp.locator(".it.bad", has_text="foto_orilla_alterada.jpg")).to_contain_text("no corresponde a ninguna evidencia")
         vp.screenshot(path=SHOTS / "c5_verificador_alterado.png", full_page=True)
@@ -190,7 +190,7 @@ with sync_playwright() as p:
         (SHOTS / "expediente_editado.json").write_text(edited, encoding="utf-8")
         vp.get_by_role("button", name="Empezar de nuevo").click()
         vp.locator("#file").set_input_files(str(SHOTS / "expediente_editado.json"))
-        vp.get_by_role("button", name="2. Verificar").click()
+        vp.get_by_role("button", name="Verificar", exact=True).click()
         expect(vp.locator(".it.bad", has_text="La cadena de registros está alterada")).to_contain_text("fue modificado")
 
         step(11, "Verificador: el expediente de ejemplo (simulado) carga y pasa")

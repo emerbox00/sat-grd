@@ -1,3 +1,4 @@
+import { L, LOC, lang } from "../i18n";
 import { History as HistoryIcon, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
@@ -8,11 +9,25 @@ interface Job { id: string; estado: "en_cola" | "en_curso" | "terminado" | "fall
 interface State { max_km2: number; km2: number; trabajos: Job[] }
 
 const OPTIONS: { id: string; label: string; hint: string }[] = [
-  { id: "verdor", label: "Verdor", hint: "cuánta vegetación hay y si crece o se seca" },
-  { id: "orilla", label: "Orillas y erosión costera", hint: "dónde está la línea entre el agua y la tierra" },
-  { id: "suelo", label: "Suelo desnudo y erosión", hint: "terreno sin cubierta: deslaves, quemas, cosechas, obras" },
-  { id: "agua", label: "Agua", hint: "cuánta superficie cubre el agua: ciénagas, embalses, inundaciones" },
+  { id: "verdor", label: L("Verdor", "Greenness"), hint: L("cuánta vegetación hay y si crece o se seca", "how much vegetation there is and whether it grows or dries out") },
+  { id: "orilla", label: L("Orillas y erosión costera", "Shorelines and coastal erosion"), hint: L("dónde está la línea entre el agua y la tierra", "where the line between water and land is") },
+  { id: "suelo", label: L("Suelo desnudo y erosión", "Bare soil and erosion"), hint: L("terreno sin cubierta: deslaves, quemas, cosechas, obras", "uncovered ground: landslides, burns, harvests, works") },
+  { id: "agua", label: L("Agua", "Water"), hint: L("cuánta superficie cubre el agua: ciénagas, embalses, inundaciones", "how much surface the water covers: wetlands, reservoirs, floods") },
 ];
+/** Los mensajes del trabajo vienen del servidor en español; en inglés se traducen los conocidos. */
+function msg(m: string | null): string {
+  if (!m || lang !== "en") return m ?? "";
+  const rules: [RegExp, string][] = [
+    [/^En cola$/, "Queued"], [/^Buscando escenas Sentinel-2…$/, "Searching Sentinel-2 scenes…"],
+    [/^(\d+) meses con escena disponible$/, "$1 months with an available scene"],
+    [/^Escena (\d+) de (\d+) · (.+)$/, "Scene $1 of $2 · $3"],
+    [/^Listo: (\d+) meses revisados · (\d+) sin dato utilizable$/, "Done: $1 months checked · $2 without usable data"],
+    [/^Interrumpido por un reinicio del servidor; puede pedirlo de nuevo$/, "Interrupted by a server restart; you can request it again"],
+    [/^El área o el usuario ya no existen$/, "The area or the user no longer exists"],
+  ];
+  for (const [re, en] of rules) if (re.test(m)) return m.replace(re, en);
+  return m;
+}
 const THIS_YEAR = new Date().getFullYear();
 const running = (j?: Job) => j && (j.estado === "en_cola" || j.estado === "en_curso");
 
@@ -46,37 +61,37 @@ export default function HistoryCard({ a, onDone, compact = false }: { a: Area; o
   return <section className="hist">
     <header>
       <HistoryIcon size={16} aria-hidden />
-      <div><b>Analizar el pasado</b><span className="muted"> · imágenes Sentinel-2 desde 2017, una por mes</span></div>
-      {!running(last) && compact && <button className="btn" onClick={() => setOpen(!open)}>{open ? "Cerrar" : "Pedir análisis"}</button>}
+      <div><b>{L("Analizar el pasado", "Analyze the past")}</b><span className="muted"> · {L("imágenes Sentinel-2 desde 2017, una por mes", "Sentinel-2 images since 2017, one per month")}</span></div>
+      {!running(last) && compact && <button className="btn" onClick={() => setOpen(!open)}>{open ? L("Cerrar", "Close") : L("Pedir análisis", "Request analysis")}</button>}
     </header>
 
     {running(last) && <div className="hist-run" role="status">
       <Loader2 size={15} className="spin" aria-hidden />
-      <div><b>{last!.estado === "en_cola" ? "En cola" : last!.mensaje}</b>
+      <div><b>{last!.estado === "en_cola" ? L("En cola", "Queued") : msg(last!.mensaje)}</b>
         {last!.total > 0 && <div className="hist-bar"><i style={{ width: `${(100 * last!.avance) / last!.total}%` }} /></div>}
-        <small className="muted">Puede seguir usando la plataforma; los resultados aparecen en la línea de tiempo al terminar.</small></div>
+        <small className="muted">{L("Puede seguir usando la plataforma; los resultados aparecen en la línea de tiempo al terminar.", "You can keep using the platform; the results appear in the timeline when it finishes.")}</small></div>
     </div>}
 
     {!running(last) && last && <p className={`hist-last ${last.estado === "fallido" ? "bad" : ""}`}>
-      {last.estado === "terminado" ? `Último análisis (desde ${last.desde_anio}): ${last.mensaje}` : `El último análisis no terminó: ${last.mensaje}`}
+      {last.estado === "terminado" ? L(`Último análisis (desde ${last.desde_anio}): ${last.mensaje}`, `Latest analysis (since ${last.desde_anio}): ${msg(last.mensaje)}`) : L(`El último análisis no terminó: ${last.mensaje}`, `The latest analysis did not finish: ${msg(last.mensaje)}`)}
     </p>}
 
     {open && !running(last) && st && <div className="hist-form">
-      {tooBig ? <p className="hist-last bad">Esta área ocupa {st.km2.toLocaleString("es")} km² contando el rectángulo que la contiene. El análisis del pasado admite hasta {st.max_km2} km²: dibuje un área más ajustada o divídala.</p> : <>
-        <label className="hist-year">Desde el año
+      {tooBig ? <p className="hist-last bad">{L(`Esta área ocupa ${st.km2.toLocaleString(LOC)} km² contando el rectángulo que la contiene. El análisis del pasado admite hasta ${st.max_km2} km²: dibuje un área más ajustada o divídala.`, `This area covers ${st.km2.toLocaleString(LOC)} km² counting its bounding rectangle. The past analysis accepts up to ${st.max_km2} km²: draw a tighter area or split it.`)}</p> : <>
+        <label className="hist-year">{L("Desde el año", "From year")}
           <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {Array.from({ length: THIS_YEAR - 2016 }, (_, i) => 2017 + i).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
-          <small className="muted">hasta hoy · unos {months} meses</small>
+          <small className="muted">{L(`hasta hoy · unos ${months} meses`, `to today · about ${months} months`)}</small>
         </label>
-        <fieldset className="hist-opts"><legend>Qué buscar</legend>
+        <fieldset className="hist-opts"><legend>{L("Qué buscar", "What to look for")}</legend>
           {OPTIONS.map((o) => <label key={o.id}>
             <input type="checkbox" checked={sel.includes(o.id)} onChange={(e) => setSel(e.target.checked ? [...sel, o.id] : sel.filter((x) => x !== o.id))} />
             <span><b>{o.label}</b><small>{o.hint}</small></span>
           </label>)}
         </fieldset>
-        <p className="muted small">Se toma la imagen menos nublada de cada mes. Los meses en que las nubes tapan el área quedan vacíos; no se rellenan. Puede tardar entre 2 y 15 minutos.</p>
-        <button className="btn primary" disabled={!sel.length || sending} onClick={submit}>{sending ? "Enviando…" : "Analizar"}</button>
+        <p className="muted small">{L("Se toma la imagen menos nublada de cada mes. Los meses en que las nubes tapan el área quedan vacíos; no se rellenan. Puede tardar entre 2 y 15 minutos.", "The least cloudy image of each month is used. Months when clouds cover the area stay empty; they are not filled in. It can take 2 to 15 minutes.")}</p>
+        <button className="btn primary" disabled={!sel.length || sending} onClick={submit}>{sending ? L("Enviando…", "Sending…") : L("Analizar", "Analyze")}</button>
       </>}
     </div>}
     {err && <p className="hist-last bad" role="alert">{err}</p>}
