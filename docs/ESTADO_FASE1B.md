@@ -105,3 +105,14 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 - Persistencia: con `DATABASE_URL` apuntando a PostgreSQL (Neon, plan gratuito) y `FILES_IN_DB=1`, áreas, análisis y evidencias sobreviven a los reinicios de Render. La semilla es idempotente.
 - Probado: 44 pruebas de backend en SQLite y en PostgreSQL 16 con PostGIS, 10 de frontend, los dos E2E, un análisis real de 24 meses en Puerto Colombia (2 min 17 s) y uno de 12 meses en el servidor público (unos 45 s).
 - Sin hacer: superficie construida, corrección de marea para la orilla, análisis de áreas mayores por teselas.
+
+## Caso principal: erosión costera en Palomino (diciembre de 2026)
+
+- Nueva área «Litoral de Palomino» (Dibulla, La Guajira) con datos reales: 3,5 km de playa, de 1,1 km al oeste de la desembocadura del río Palomino a 2,4 km al este, frente al pueblo y la zona hotelera. Aparece primera en la lista de áreas.
+- Nueve líneas de costa, una por año de 2018 a 2026, trazadas con Sentinel-2 L2A a 10 m. En 2017 no hubo ninguna escena sin nubes sobre el área. Para cada año se elige, entre las escenas de temporada seca, la de menos nubes dentro del área según la capa SCL.
+- Ajustes del método respecto de Puerto Colombia: la espuma del oleaje se cuenta como mar (MNDWI con la banda B11), una apertura morfológica de 5 píxeles y una máscara del cauce evitan que la orilla se meta río arriba. El script `backend/scripts/generar_costa.py palomino` reproduce los datos.
+- Resultado con los perfiles cada 50 m de la aplicación: la orilla se movió en promedio 24,9 m entre febrero de 2018 y marzo de 2026, unos 3 m por año. El indicador HID-TASA-COSTA da 2,8 ± 1,8 m/año.
+- Por tramos, sin contar 300 m alrededor de la desembocadura (la boca del río se desplaza y eso no es erosión): al este del río, frente al pueblo y los hoteles, el retroceso mediano es de 22,7 m y todos los perfiles retroceden más de 10 m; el mayor, unos 41 m, está cerca de la playa del pueblo (-73,5615; 11,2572). Al oeste del río el cambio mediano es de unos 4 m, dentro del margen de error.
+- Dos reglas generan alertas reales: retroceso medio mayor de 15 m (preventiva) y tasa mayor de 2 m/año (alta).
+- Una instalación con la demostración ya cargada en una base persistente recibe el área de Palomino en el siguiente arranque con `DEMO_SEED=true`.
+- Limitaciones: sin corrección de marea ni de oleaje; resolución de 10 m; el valor máximo de la aplicación (unos 280 m) cae en la desembocadura y no debe leerse como retroceso.

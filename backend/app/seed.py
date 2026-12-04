@@ -118,6 +118,12 @@ COSTA_PC_BBOX = (-74.9680, 10.9800, -74.9430, 11.0130)
 COSTA_PC = {"type": "Polygon", "coordinates": [[[-74.9680, 10.9800], [-74.9560, 10.9800], [-74.9430, 11.0020],
                                                  [-74.9430, 11.0130], [-74.9530, 11.0130], [-74.9680, 10.9890],
                                                  [-74.9680, 10.9800]]]}
+# Palomino (Dibulla, La Guajira): franja de unos 400 m centrada en la orilla de 2020 trazada con Sentinel-2,
+# de 1,1 km al oeste de la desembocadura del río Palomino a 2,4 km al este. Cabe en el límite de 5 km² del
+# análisis del pasado.
+COSTA_PAL_BBOX = (-73.5780, 11.2509, -73.5430, 11.2618)
+COSTA_PAL = {"type": "Polygon", "coordinates": [[[-73.5780, 11.2582], [-73.5430, 11.2509], [-73.5430, 11.2545],
+                                                  [-73.5780, 11.2618], [-73.5780, 11.2582]]]}
 # Trazado aproximado de la orilla, ajustado con el modelo de elevación (cota ≈ 0 m).
 COSTA_LINEA = [[-74.9635 + j * 0.0016, 10.9845 + j * 0.00245 + 0.00012 * math.sin(j)] for j in range(11)]
 BANANERA = {"type": "Polygon", "coordinates": [[[-74.1735, 10.7790], [-74.1645, 10.7790], [-74.1645, 10.7860],
@@ -146,10 +152,65 @@ def _demo_png(label: str, shift: int) -> bytes:
     return b.getvalue()
 
 
+PALOMINO = "Litoral de Palomino"
+
+
+def cargar_costa(db: Session, area, analyst: User, archivo: str, carpeta: str, bbox) -> None:
+    """Una línea de costa real por año (Sentinel-2), con su recorte en color verdadero como evidencia."""
+    from .api.observations import add_observation
+    from .services import ledger, storage
+
+    costa = json.loads((Path(__file__).parent / "data" / archivo).read_text(encoding="utf-8"))
+    for e in costa["escenas"]:
+        o = add_observation(db, area, analyst, ObservationIn(
+            kind="geometria", variable="linea_costa", geometry={"type": "LineString", "coordinates": e["line"]},
+            image_bounds=list(bbox), cloud_cover_pct=e["cloud_pct_area"], spatial_resolution_m=10,
+            acquisition_date=datetime.fromisoformat(e["acquired"].replace("Z", "+00:00")).replace(tzinfo=None),
+            quality="buena", nature="medicion_calculada", source_code="sentinel2",
+            method=costa["metodo"] + ", Sentinel-2 L2A",
+            notes=f"Escena {e['scene_id']} · marea no registrada"), simulated=False, origin="sentinel2")
+        content = (Path(__file__).parent / "data" / carpeta / e["image"]).read_bytes()
+        rel, digest = storage.save(area.org_id, area.id, content, ".png", db=db)
+        ev = Evidence(area_id=area.id, observation_id=o.id, filename=f"sentinel2_color_real_{e['acquired'][:10]}.png",
+                      content_type="image/png", size_bytes=len(content), sha256=digest, storage_path=rel,
+                      created_by=analyst.id)
+        db.add(ev)
+        ledger.record_evidence(db, ev)
+
+
+def seed_palomino(db: Session, analyst: User):
+    """Caso principal: erosión costera REAL en Palomino (Dibulla, La Guajira), trazada con Sentinel-2."""
+    from .api.areas import create_area
+
+    a0 = create_area(db, analyst, AreaIn(
+        name=PALOMINO, domain="riesgos", observation_type="Erosión costera",
+        geometry=COSTA_PAL, country="Colombia", admin_location="Palomino, Dibulla (La Guajira)",
+        responsible="Analista Demo", periodicity_days=365, monitoring_start=datetime(2018, 1, 1),
+        purpose="Posición de la orilla en 3,5 km de playa, de 1,1 km al oeste de la desembocadura del río Palomino a "
+                "2,4 km al este, frente al pueblo y la zona hotelera. Una escena despejada por año desde 2018 (en 2017 "
+                "no hubo ninguna sin nubes sobre el área). La orilla se trazó con NDWI de Sentinel-2 a 10 m; la espuma "
+                "del oleaje se cuenta como mar con MNDWI y el cauce del río se excluye para que la línea no lo recorra. "
+                "Cerca de la desembocadura la orilla cambia porque la boca del río se desplaza, no solo por erosión: "
+                "los valores máximos de esa zona no deben leerse como retroceso. No hay corrección de marea ni de "
+                "oleaje: diferencias menores de 10 a 15 m pueden deberse a eso.",
+        indicators=["GEN-SUPERFICIE", "CAL-DIAS-ULTIMA-OBS", "HID-DESPL-COSTA", "HID-TASA-COSTA"]))
+    cargar_costa(db, a0, analyst, "costa_palomino.json", "costa_palomino", COSTA_PAL_BBOX)
+    _rule(db, a0, analyst, "HID-DESPL-COSTA", "gt", 15, "preventiva", "Retroceso medio de la costa > 15 m", "cambio_fisico",
+          "Contrastar con datos de marea, repetir la medición con imagen de alta resolución y registrar fotos de campo "
+          "en los tramos con mayor retroceso")
+    _rule(db, a0, analyst, "HID-TASA-COSTA", "gt", 2, "alta", "Retroceso de la costa > 2 m/año", "tendencia_anormal",
+          "Priorizar el tramo para un estudio de dinámica litoral y avisar a la autoridad ambiental y de gestión del riesgo")
+    return a0
+
+
+def _rule(db: Session, area, analyst: User, code, op, thr, level, name, atype="umbral_superado", action=""):
+    db.add(AlertRule(area_id=area.id, indicator_code=code, operator=op, threshold=thr, level=level, name=name,
+                     alert_type=atype, recommended_action=action, created_by=analyst.id))
+
+
 def seed_demo(db: Session, users: dict[str, User]) -> None:
     from .api.areas import create_area
     from .api.observations import add_observation
-    from .services import ledger, storage
     from .services.alerts import evaluate_rules
     from .services.indicators import run_analysis
 
@@ -171,6 +232,8 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     aviso = ("Lugar real; las observaciones, inspecciones e imágenes de esta área son SIMULADAS para mostrar el "
              "funcionamiento de SAT-GRD y no describen el estado real del sitio. El clima y el relieve de la pestaña "
              "«Clima y relieve» sí se consultan en vivo en fuentes abiertas.")
+
+    a0 = seed_palomino(db, analyst)
 
     # 1. Infraestructura: Puente Pumarejo (geometría de OpenStreetMap)
     a1 = create_area(db, analyst, AreaIn(
@@ -210,23 +273,9 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
                 "Cada línea se trazó con el índice de agua NDWI de Sentinel-2 a 10 m. No hay corrección de marea "
                 "ni de oleaje: diferencias menores de unos 10 a 15 m pueden deberse a eso.",
         indicators=["GEN-SUPERFICIE", "CAL-DIAS-ULTIMA-OBS", "HID-DESPL-COSTA", "HID-TASA-COSTA"]))
-    costa = json.loads((Path(__file__).parent / "data" / "costa_puerto_colombia.json").read_text(encoding="utf-8"))
-    for e in costa["escenas"]:
-        o = obs(a2, kind="geometria", variable="linea_costa", geometry={"type": "LineString", "coordinates": e["line"]},
-                image_bounds=list(COSTA_PC_BBOX), cloud_cover_pct=e["cloud_pct_area"], spatial_resolution_m=10,
-                acquisition_date=datetime.fromisoformat(e["acquired"].replace("Z", "+00:00")).replace(tzinfo=None),
-                quality="buena", nature="medicion_calculada", source_code="sentinel2",
-                method="Orilla por NDWI (B03−B08)/(B03+B08) > 0 conectado al mar, Sentinel-2 L2A",
-                notes=f"Escena {e['scene_id']} · marea no registrada", _real=True)
-        content = (Path(__file__).parent / "data" / "costa" / e["image"]).read_bytes()
-        rel, digest = storage.save(a2.org_id, a2.id, content, ".png", db=db)
-        ev = Evidence(area_id=a2.id, observation_id=o.id, filename=f"sentinel2_color_real_{e['acquired'][:10]}.png",
-                      content_type="image/png", size_bytes=len(content), sha256=digest, storage_path=rel,
-                      created_by=analyst.id)
-        db.add(ev)
-        ledger.record_evidence(db, ev)
+    cargar_costa(db, a2, analyst, "costa_puerto_colombia.json", "costa", COSTA_PC_BBOX)
     rule(a2, "HID-DESPL-COSTA", "gt", 15, "preventiva", "Retroceso medio de la costa > 15 m", "cambio_fisico",
-         "Contrastar con datos de marea y repetir la medición con imagen de alta resolución")
+          "Contrastar con datos de marea y repetir la medición con imagen de alta resolución")
 
     # 3. Agricultura y ganadería: bloque de banano en Zona Bananera, con NDVI REAL de Sentinel-2
     a3 = create_area(db, analyst, AreaIn(
@@ -278,7 +327,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     db.flush()
     from .models import Area
 
-    for area in (a1, a2, a3, a4):
+    for area in (a0, a1, a2, a3, a4):
         r = run_analysis(db, area, "carga_demo", analyst.id)
         evaluate_rules(db, area, r, "sistema (demo)")
 
@@ -295,6 +344,15 @@ def main() -> None:
         if args.demo and not db.scalars(select(Area).where(Area.is_simulated.is_(True))).first():
             seed_demo(db, users)
             print("Datos de demostración SIMULADOS cargados.")
+        elif args.demo and not db.scalars(select(Area).where(Area.name == PALOMINO)).first():
+            # Instalaciones con la demostración ya cargada (base persistente) reciben el caso de Palomino.
+            from .services.alerts import evaluate_rules
+            from .services.indicators import run_analysis
+
+            a0 = seed_palomino(db, users["analista"])
+            db.flush()
+            evaluate_rules(db, a0, run_analysis(db, a0, "carga_demo", users["analista"].id), "sistema (demo)")
+            print("Caso real de Palomino agregado.")
         from .services.ledger import backfill
 
         n = backfill(db)

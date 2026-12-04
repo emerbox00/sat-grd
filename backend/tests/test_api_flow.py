@@ -330,3 +330,28 @@ def test_demo_seed_is_flagged_and_generates_alerts(client, analyst):
     s = client.get("/api/dashboard/summary", headers=analyst).json()
     assert s["areas_simuladas"] == 2
     json.dumps(s)  # serializable
+
+
+def test_demo_seed_palomino_real_shoreline(client, analyst):
+    """Caso principal: orilla real de Palomino trazada con Sentinel-2, una por año, con alertas de retroceso."""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import User
+    from app.seed import seed_demo
+
+    pal = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == "Litoral de Palomino"]
+    if not pal:  # la base de pruebas es compartida: otra prueba pudo cargar ya la demostración
+        with SessionLocal() as db:
+            users = {u.role: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
+            seed_demo(db, users)
+            db.commit()
+        pal = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == "Litoral de Palomino"]
+    assert len(pal) == 1 and not pal[0]["is_simulated"]
+    obs = client.get(f"/api/areas/{pal[0]['id']}/observations", headers=analyst).json()
+    lines = [o for o in obs if o["variable"] == "linea_costa"]
+    assert len(lines) >= 9 and all(o["origin"] == "sentinel2" and not o["is_simulated"] for o in lines)
+    years = sorted({o["acquisition_date"][:4] for o in lines})
+    assert years[0] == "2018" and years[-1] == "2026"
+    alerts = [a for a in client.get("/api/alerts", headers=analyst).json() if a["area_id"] == pal[0]["id"]]
+    assert {"cambio_fisico", "tendencia_anormal"} <= {a["alert_type"] for a in alerts}
