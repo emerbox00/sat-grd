@@ -5,6 +5,11 @@ import os
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
+import unicodedata
+
+
+def _ascii(value: str) -> str:
+    return unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
 
 _DEV_SECRET = "dev-insecure-secret-change-me"
 
@@ -27,8 +32,9 @@ class Settings:
         default_factory=lambda: [o.strip() for o in (os.getenv("CORS_ORIGINS") or "http://localhost:5173").split(",") if o.strip()]
     )
     nominatim_url: str = field(default_factory=lambda: os.getenv("NOMINATIM_URL", "https://nominatim.openstreetmap.org"))
+    # Las cabeceras HTTP solo admiten ASCII: se quitan tildes y otros caracteres del valor configurado.
     nominatim_user_agent: str = field(
-        default_factory=lambda: os.getenv("NOMINATIM_USER_AGENT", "SAT-GRD/0.1 (configure-un-contacto@ejemplo.org)")
+        default_factory=lambda: _ascii(os.getenv("NOMINATIM_USER_AGENT", "SAT-GRD/0.1 (configure-un-contacto@ejemplo.org)"))
     )
     copernicus_stac_url: str = field(
         default_factory=lambda: os.getenv("COPERNICUS_STAC_URL", "https://stac.dataspace.copernicus.eu/v1")
