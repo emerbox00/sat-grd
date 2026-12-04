@@ -135,18 +135,58 @@ def climate(lat: float, lon: float, start: date, end: date) -> dict:
 
 # --------------------------------------------------------------------------- relieve
 
+def _elev_key(lon: float, lat: float) -> str:
+    return f"cache/elevacion/{lat:.5f},{lon:.5f}"
+
+
+def _elev_cache_get(keys: list[str]) -> dict[str, float | None]:
+    """La elevación de un punto no cambia: se guarda en la base para no depender del cupo diario del servicio."""
+    try:
+        from sqlalchemy import select
+
+        from ..db import SessionLocal
+        from ..models import Blob
+
+        with SessionLocal() as db:
+            rows = db.scalars(select(Blob).where(Blob.key.in_(keys))).all()
+            return {r.key: (None if r.content == b"" else float(r.content.decode())) for r in rows}
+    except Exception:  # noqa: BLE001 - sin base disponible se consulta el servicio
+        return {}
+
+
+def _elev_cache_put(items: dict[str, float | None]) -> None:
+    try:
+        from ..db import SessionLocal
+        from ..models import Blob
+
+        with SessionLocal() as db:
+            for k, v in items.items():
+                b = b"" if v is None else repr(v).encode()
+                db.merge(Blob(key=k, content=b, size_bytes=len(b)))
+            db.commit()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def elevations(points: list[tuple[float, float]]) -> list[float | None]:
-    """Elevación (m sobre el geoide EGM2008) para puntos (lon, lat), en lotes de 100."""
-    out: list[float | None] = []
-    for i in range(0, len(points), 100):
-        chunk = points[i:i + 100]
-        data = _get(ELEVATION, {"latitude": ",".join(f"{p[1]:.5f}" for p in chunk),
-                                "longitude": ",".join(f"{p[0]:.5f}" for p in chunk)})
+    """Elevación (m sobre el geoide EGM2008) para puntos (lon, lat), en lotes de 100. Lo ya consultado sale de la base."""
+    keys = [_elev_key(p[0], p[1]) for p in points]
+    known = _elev_cache_get(list(dict.fromkeys(keys)))
+    todo = [(p, k) for p, k in zip(points, keys) if k not in known]
+    fresh: dict[str, float | None] = {}
+    for i in range(0, len(todo), 100):
+        chunk = todo[i:i + 100]
+        data = _get(ELEVATION, {"latitude": ",".join(f"{p[1]:.5f}" for p, _ in chunk),
+                                "longitude": ",".join(f"{p[0]:.5f}" for p, _ in chunk)})
         vals = data.get("elevation")
         if not isinstance(vals, list) or len(vals) != len(chunk):
             raise ExternalError("Respuesta de elevación incompleta")
-        out += [None if v is None or (isinstance(v, float) and math.isnan(v)) else float(v) for v in vals]
-    return out
+        for (_, k), v in zip(chunk, vals):
+            fresh[k] = None if v is None or (isinstance(v, float) and math.isnan(v)) else float(v)
+    if fresh:
+        _elev_cache_put(fresh)
+    known.update(fresh)
+    return [known[k] for k in keys]
 
 
 def _profile_line(geom) -> LineString:
