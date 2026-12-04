@@ -454,6 +454,11 @@ g[transform] > .v-label { fill: var(--ink2); }
 .ns-photo figcaption { display: grid; gap: 2px; font-size: .86rem; }
 .ns-banner { background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .45); border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; }
 .tl-noimg { padding: 16px; text-align: center; color: var(--muted); font-size: .86rem; }
-.exp-bar { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 16px; border-left: 3px solid #34d399; }
-.exp-bar > div:first-child { flex: 1 1 420px; }
+.exp-bar { display: grid; gap: 12px; padding: 14px 16px; border-left: 3px solid #34d399; }
+.exp-main { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.exp-main > div:first-child { flex: 1 1 420px; }
+.exp-pub { display: grid; gap: 8px; padding: 12px; border: 1px dashed #34d399; border-radius: 8px; }
+.exp-pub p { margin: 0; }
+.exp-list h4 { margin: 0 0 6px; }
+.exp-list li { padding: 3px 0; }
 .exp-bar p { margin: 4px 0 0; }

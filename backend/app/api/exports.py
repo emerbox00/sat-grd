@@ -138,8 +138,8 @@ def expediente_pdf(area_id: str, user: User = Depends(current_user), db: Session
 @router.get("/areas/{area_id}/expediente.zip")
 def expediente_zip(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     area = get_area(db, user, area_id)
-    pdf = build_expediente_pdf(exp.build(db, area, user.role))
-    data = exp.build_zip(db, area, user.role, pdf)
+    doc = exp.build(db, area, user.role)
+    data = exp.build_zip(db, area, user.role, build_expediente_pdf(doc), doc)
     audit(db, user, "exportacion", area.id, "expediente_zip", area_id=area.id)
     db.commit()
     return Response(data, media_type="application/zip",

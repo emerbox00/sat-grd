@@ -471,25 +471,70 @@ function History({ a }: { a: Area }) {
   </table>;
 }
 
-/** Exportar desde la línea de tiempo el expediente firmado que se comprueba en VERIFICAR. */
+interface Pub { slug: string; generado_en: string; registros: number; evidencias: number; publicado_en: string; publicado_por: string; nota: string; retirado_en: string | null; motivo_retiro?: string }
+
+/** Exportar y publicar desde la línea de tiempo el expediente firmado que se comprueba en VERIFICAR. */
 function ExpedienteBar({ a }: { a: Area }) {
+  const { canWrite } = useAuth();
   const notice = useNotice();
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [ok, setOk] = useState(false);
+  const [note, setNote] = useState("");
+  const pubs = useAsync(() => api.get<Pub[]>(`/areas/${a.id}/publicaciones`), [a.id]);
+  const link = (slug: string) => `${location.origin}/verificador.html?expediente=${encodeURIComponent(slug)}`;
   const dl = async () => {
     setBusy(true);
     try { await api.download(`/areas/${a.id}/expediente.zip`, `${a.code}_expediente.zip`); }
     catch (e) { notice.err((e as Error).message); } finally { setBusy(false); }
   };
+  const publish = async () => {
+    setBusy(true);
+    try {
+      const p = await api.post<Pub>(`/areas/${a.id}/publicaciones`, { confirmo_revision: ok, nota: note });
+      notice.ok(L(`Publicado como ${p.slug}. Cualquier persona puede verificarlo con el enlace.`, `Published as ${p.slug}. Anyone can verify it with the link.`));
+      setOpen(false); setOk(false); setNote(""); pubs.reload();
+    } catch (e) { notice.err((e as Error).message); } finally { setBusy(false); }
+  };
+  const withdraw = async (slug: string) => {
+    const motivo = prompt(L("¿Por qué se retira? Queda registrado y se muestra a quien abra el enlace.", "Why is it being withdrawn? It is recorded and shown to anyone who opens the link."));
+    if (!motivo || motivo.trim().length < 3) return;
+    try { await api.post(`/publicaciones/${encodeURIComponent(slug)}/retirar`, { motivo }); pubs.reload(); }
+    catch (e) { notice.err((e as Error).message); }
+  };
+  const active = (pubs.data ?? []).filter((p) => !p.retirado_en);
   return <section className="card exp-bar">
-    <div>
-      <b>{L("Expediente firmado de esta área", "Signed case file for this area")}</b>
-      <p className="small muted">{L("Lleva la línea de tiempo, las imágenes de satélite, las fotos de campo, la vista gráfica y las cifras, con la cadena de registros y la firma. Cualquiera puede abrirlo en VERIFICAR, sin cuenta, y comprobar que nada cambió.", "It carries the timeline, satellite images, field photos, graphic view and figures, with the chain of records and the signature. Anyone can open it in VERIFY, without an account, and check that nothing changed.")}</p>
-      {notice.node}
+    <div className="exp-main">
+      <div>
+        <b>{L("Expediente firmado de esta área", "Signed case file for this area")}</b>
+        <p className="small muted">{L("Lleva la línea de tiempo, las imágenes de satélite, las fotos de campo, la vista gráfica y las cifras, con la cadena de registros y la firma. Se comprueba en VERIFICAR, sin cuenta.", "It carries the timeline, satellite images, field photos, graphic view and figures, with the chain of records and the signature. It is checked in VERIFY, without an account.")}</p>
+      </div>
+      <div className="row gap wrap">
+        <button className="btn" disabled={busy} onClick={dl}>{L("Exportar (ZIP)", "Export (ZIP)")}</button>
+        {canWrite && <button className="btn primary" disabled={busy} onClick={() => setOpen(!open)}>{L("Publicar en VERIFICAR", "Publish to VERIFY")}</button>}
+        <a className="btn" href="/verificador.html">{L("Abrir VERIFICAR", "Open VERIFY")}</a>
+      </div>
     </div>
-    <div className="row gap wrap">
-      <button className="btn primary" disabled={busy} onClick={dl}>{busy ? L("Preparando…", "Preparing…") : L("Exportar expediente (ZIP)", "Export case file (ZIP)")}</button>
-      <a className="btn" href="/verificador.html">{L("Abrir VERIFICAR", "Open VERIFY")}</a>
-    </div>
+    {notice.node}
+    {open && <div className="exp-pub">
+      <p className="small">{L("Publicar guarda una copia congelada del expediente tal como está ahora y la deja pública: aparece en el listado de VERIFICAR y cualquiera puede descargarla y comprobarla, sin cuenta. Los datos que lleguen después no cambian esta copia.", "Publishing stores a frozen copy of the case file as it is now and makes it public: it appears in the VERIFY list and anyone can download and check it, without an account. Data that arrives later does not change this copy.")}</p>
+      <label className="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> {L("Revisé las fotos, las notas y la ubicación: no muestran personas identificables ni información que no deba ser pública.", "I reviewed the photos, notes and location: they show no identifiable people or information that should not be public.")}</label>
+      <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={L("Nota opcional (para qué se publica)", "Optional note (why it is published)")} aria-label={L("Nota", "Note")} />
+      <div className="row gap"><button className="btn primary" disabled={!ok || busy} onClick={publish}>{busy ? L("Publicando…", "Publishing…") : L("Publicar", "Publish")}</button>
+        <button className="btn" onClick={() => setOpen(false)}>{L("Cancelar", "Cancel")}</button></div>
+    </div>}
+    {(pubs.data?.length ?? 0) > 0 && <div className="exp-list">
+      <h4>{L("Publicados", "Published")} ({active.length})</h4>
+      <ul className="plain small">{pubs.data!.map((p) => <li key={p.slug} className={p.retirado_en ? "muted" : ""}>
+        <code>{p.slug}</code> · {fmtDate(p.publicado_en, true)} · {p.registros} {L("registros", "records")} · {p.publicado_por}
+        {p.nota && <> · {p.nota}</>}
+        {p.retirado_en ? <> · <b>{L("retirado", "withdrawn")}</b>{p.motivo_retiro && `: ${p.motivo_retiro}`}</> : <>
+          {" "}<a href={link(p.slug)}>{L("verificar", "verify")}</a>
+          {" · "}<button className="link" onClick={() => navigator.clipboard?.writeText(link(p.slug)).then(() => notice.ok(L("Enlace copiado", "Link copied")))}>{L("copiar enlace", "copy link")}</button>
+          {canWrite && <>{" · "}<button className="link" onClick={() => withdraw(p.slug)}>{L("retirar", "withdraw")}</button></>}
+        </>}
+      </li>)}</ul>
+    </div>}
   </section>;
 }
 

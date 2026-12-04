@@ -23,7 +23,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /verificador\.html$/],
+        navigateFallbackDenylist: [/^\/api\//, /verificador\.html/],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),

@@ -423,3 +423,29 @@ class LooseCapture(Base):
     assigned_area_id: Mapped[str | None] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"), nullable=True)
     assigned_observation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     assigned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class PublishedCase(Base):
+    """Expediente publicado: copia congelada y pública del expediente firmado de un área en un momento dado."""
+    __tablename__ = "published_cases"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    slug: Mapped[str] = mapped_column(String(80), unique=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    area_id: Mapped[str | None] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"), nullable=True, index=True)
+    area_code: Mapped[str] = mapped_column(String(40))
+    area_name: Mapped[str] = mapped_column(String(200))
+    area_domain: Mapped[str] = mapped_column(String(40), default="")
+    simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    generated_at: Mapped[str] = mapped_column(String(40))
+    entries: Mapped[int] = mapped_column(Integer)
+    evidences: Mapped[int] = mapped_column(Integer, default=0)
+    chain_head: Mapped[str] = mapped_column(String(64))
+    zip_sha256: Mapped[str] = mapped_column(String(64))
+    zip_bytes: Mapped[int] = mapped_column(Integer)
+    storage_path: Mapped[str] = mapped_column(String(500))
+    note: Mapped[str] = mapped_column(Text, default="")
+    published_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    published_by_name: Mapped[str] = mapped_column(String(200), default="")
+    published_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    withdrawn_reason: Mapped[str] = mapped_column(Text, default="")

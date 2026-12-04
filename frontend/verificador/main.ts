@@ -67,9 +67,12 @@ async function readFiles(list: FileList | File[]) {
     }
   }
   renderPending();
+
 }
 
 function renderPending() {
+  // En la pestaña de publicados no se muestra el aviso de «falta el expediente» mientras no se haya elegido uno.
+  if (!pending.doc && !pending.files.length && !$("#panel-pub").hidden) { $("#pending").innerHTML = ""; ($("#run") as HTMLButtonElement).disabled = true; return; }
   $("#pending").innerHTML = `
     <p>${pending.doc ? `✔ ${L("Expediente cargado", "Case file loaded")}: <b>${esc(pending.doc.area?.nombre)}</b> (${esc(pending.doc.area?.codigo)})` : L("○ Falta el expediente (archivo <code>expediente.json</code> o el ZIP completo).", "○ The case file is missing (<code>expediente.json</code> or the full ZIP).")}</p>
     <p>${pending.files.length ? `✔ ${pending.files.length} ${L("archivo(s) de evidencia", "evidence file(s)")}: ${pending.files.map((f) => esc(f.name)).join(", ")}` : L("○ Sin archivos de evidencia (opcional, pero sin ellos no se comprueban las fotos).", "○ No evidence files (optional, but without them the photos are not checked).")}</p>`;
@@ -175,3 +178,58 @@ $("#example").addEventListener("click", async () => {
   } catch (e) { $("#result").innerHTML = `<p>${L("No hay un expediente de ejemplo en este sitio", "There is no example case file on this site")} (${esc((e as Error).message)}).</p>`; }
 });
 renderPending();
+
+// ---------------------------------------------------------------- expedientes publicados
+type Pub = { slug: string; area_codigo: string; area_nombre: string; simulado: boolean; generado_en: string; registros: number; evidencias: number; publicado_en: string; publicado_por: string; nota: string };
+const showTab = (pub: boolean) => {
+  $("#tab-pub").setAttribute("aria-selected", String(pub)); $("#tab-file").setAttribute("aria-selected", String(!pub));
+  $("#panel-pub").hidden = !pub; $("#panel-file").hidden = pub;
+  renderPending();
+};
+$("#tab-pub").addEventListener("click", () => showTab(true));
+$("#tab-file").addEventListener("click", () => showTab(false));
+
+let listTimer = 0;
+async function loadList(q = "") {
+  const ul = $("#publist");
+  try {
+    const r = await fetch(`/api/public/expedientes?q=${encodeURIComponent(q)}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const items = (await r.json()) as Pub[];
+    ul.innerHTML = items.length ? items.map((p) => `<li><button type="button" data-slug="${esc(p.slug)}">
+      <b>${esc(p.area_nombre)}</b>${p.simulado ? ` <span class="sim">${L("EJEMPLO", "EXAMPLE")}</span>` : ""}
+      <span>${esc(p.slug)} · ${fecha(p.publicado_en)}</span>
+      <span>${p.registros} ${L("registros", "records")} · ${p.evidencias} ${L("archivos", "files")}${p.nota ? ` · ${esc(p.nota)}` : ""}</span></button></li>`).join("")
+      : `<li class="empty">${q ? L("Ningún expediente publicado coincide.", "No published case file matches.") : L("Todavía no hay expedientes publicados.", "There are no published case files yet.")}</li>`;
+  } catch {
+    // Fuera del servidor de SAT-GRD (por ejemplo, abierta desde el disco) no hay listado: queda la carga de archivos.
+    ul.innerHTML = `<li class="empty">${L("El listado solo está disponible en el servidor de SAT-GRD. Puede cargar un archivo.", "The list is only available on the SAT-GRD server. You can load a file.")}</li>`;
+  }
+}
+$("#q").addEventListener("input", (e) => { clearTimeout(listTimer); listTimer = window.setTimeout(() => loadList((e.target as HTMLInputElement).value), 250); });
+$("#publist").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest("button[data-slug]") as HTMLButtonElement | null;
+  if (b) openPublished(b.dataset.slug!);
+});
+
+async function openPublished(slug: string) {
+  pending = { doc: null, files: [] };
+  renderPending();
+  $("#result").innerHTML = `<p>${L("Descargando el expediente publicado…", "Downloading the published case file…")}</p>`;
+  try {
+    const r = await fetch(`/api/public/expedientes/${encodeURIComponent(slug)}/expediente.zip`);
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({ detail: `HTTP ${r.status}` }));
+      throw new Error(d.detail ?? `HTTP ${r.status}`);
+    }
+    await readFiles([new File([await r.blob()], `${slug}_expediente.zip`, { type: "application/zip" })]);
+    history.replaceState(null, "", `?expediente=${encodeURIComponent(slug)}`);
+    await run();
+  } catch (e) {
+    $("#result").innerHTML = `<section class="verdict bad"><h2>✘ ${L("No se pudo abrir el expediente publicado", "Could not open the published case file")}</h2><p>${esc((e as Error).message)}</p></section>`;
+  }
+}
+
+loadList();
+const fromLink = new URLSearchParams(location.search).get("expediente");
+if (fromLink) openPublished(fromLink);

@@ -99,3 +99,14 @@ No demuestra:
 - Que la ubicación ni la hora declaradas por el teléfono sean verdaderas.
 - Que el archivo no se haya cambiado en el teléfono antes de calcular su hash.
 - Que el administrador del servidor no haya rehecho la cadena completa antes de firmarla. Cubrir esto exige un sellado de tiempo de un tercero independiente, previsto como trabajo futuro.
+
+
+## Expedientes publicados
+
+Desde OBSERVAR, quien tiene rol de analista o administrador puede publicar el expediente de un área después de confirmar que revisó fotos, notas y ubicación. Publicar guarda una copia congelada del ZIP (JSON, PDF y evidencias) con su SHA-256 y la deja pública:
+
+- `GET /api/public/expedientes?q=` lista los publicados vigentes, sin cuenta.
+- `GET /api/public/expedientes/{id}/expediente.zip` descarga la copia. El servidor comprueba antes de entregarla que el archivo guardado tiene el SHA-256 con que se publicó.
+- `verificador.html?expediente={id}` abre VERIFICAR, descarga esa copia y la comprueba en el navegador.
+
+Retirar un expediente exige un motivo. Lo saca del listado y su enlace responde 410 con la fecha y el motivo; el registro de que existió queda en la auditoría. La copia publicada no cambia aunque el área reciba datos nuevos: para mostrar lo nuevo hay que publicar otra vez.

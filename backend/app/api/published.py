@@ -1,0 +1,142 @@
+"""Expedientes publicados.
+
+Publicar congela el expediente firmado de un área tal como está en ese momento (ZIP con JSON, PDF y evidencias)
+y lo deja disponible sin cuenta para VERIFICAR. La copia no cambia aunque el área siga recibiendo datos.
+Retirar un expediente lo saca del listado y del enlace público; el registro de que existió se conserva.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import zipfile
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from ..db import get_db
+from ..models import PublishedCase, User, utcnow
+from ..security import current_user, writer
+from ..services import expediente as exp
+from ..services import storage
+from ..services.audit import audit
+from ..services.report import build_expediente_pdf
+from .common import get_area
+
+router = APIRouter(tags=["expedientes publicados"])
+
+
+def _out(p: PublishedCase, private: bool = False) -> dict:
+    d = {"slug": p.slug, "area_codigo": p.area_code, "area_nombre": p.area_name, "dominio": p.area_domain,
+         "simulado": p.simulated, "generado_en": p.generated_at, "registros": p.entries, "evidencias": p.evidences,
+         "cabeza": p.chain_head, "zip_sha256": p.zip_sha256, "bytes": p.zip_bytes, "nota": p.note,
+         "publicado_por": p.published_by_name, "publicado_en": p.published_at.isoformat() + "Z",
+         "retirado_en": p.withdrawn_at.isoformat() + "Z" if p.withdrawn_at else None}
+    if private:
+        d.update(id=p.id, area_id=p.area_id, motivo_retiro=p.withdrawn_reason)
+    return d
+
+
+class PublishIn(BaseModel):
+    nota: str = Field(default="", max_length=500)
+    confirmo_revision: bool = False
+
+
+@router.post("/areas/{area_id}/publicaciones", status_code=201)
+def publish(area_id: str, body: PublishIn, user: User = Depends(writer), db: Session = Depends(get_db)):
+    if not body.confirmo_revision:
+        raise HTTPException(422, "Confirme que revisó las fotos y los datos antes de publicarlos")
+    area = get_area(db, user, area_id)
+    doc = exp.build(db, area, user.role)
+    data = exp.build_zip(db, area, user.role, build_expediente_pdf(doc), doc)
+    n_ev = sum(1 for e in doc["cadena"]["entradas"] if e["tipo"] == "evidencia")
+    day = datetime.utcnow().strftime("%Y%m%d")
+    base = f"{area.code}-{day}"
+    n = db.query(PublishedCase).filter(PublishedCase.slug.like(f"{base}%")).count()
+    slug = base if n == 0 else f"{base}-{n + 1}"
+    rel, digest = storage.save(area.org_id, "publicados", data, ".zip", db=db)
+    p = PublishedCase(slug=slug, org_id=area.org_id, area_id=area.id, area_code=area.code, area_name=area.name,
+                      area_domain=area.domain, simulated=area.is_simulated, generated_at=doc["generado_en"],
+                      entries=len(doc["cadena"]["entradas"]), evidences=n_ev, chain_head=doc["cadena"]["cabeza"],
+                      zip_sha256=digest, zip_bytes=len(data), storage_path=rel, note=body.nota.strip(),
+                      published_by=user.id, published_by_name=user.name)
+    db.add(p)
+    db.flush()
+    audit(db, user, "publicacion", p.id, "publicado", area_id=area.id, slug=slug, cabeza=p.chain_head, zip_sha256=digest)
+    db.commit()
+    return _out(p, private=True)
+
+
+@router.get("/areas/{area_id}/publicaciones")
+def area_publications(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    area = get_area(db, user, area_id)
+    rows = db.scalars(select(PublishedCase).where(PublishedCase.area_id == area.id)
+                      .order_by(PublishedCase.published_at.desc())).all()
+    return [_out(p, private=True) for p in rows]
+
+
+class WithdrawIn(BaseModel):
+    motivo: str = Field(min_length=3, max_length=500)
+
+
+@router.post("/publicaciones/{slug}/retirar")
+def withdraw(slug: str, body: WithdrawIn, user: User = Depends(writer), db: Session = Depends(get_db)):
+    p = db.scalars(select(PublishedCase).where(PublishedCase.slug == slug)).first()
+    if p is None or p.org_id != user.org_id:
+        raise HTTPException(404, "Expediente publicado no encontrado")
+    if p.withdrawn_at:
+        raise HTTPException(409, "Ya estaba retirado")
+    p.withdrawn_at, p.withdrawn_reason = utcnow(), body.motivo.strip()
+    audit(db, user, "publicacion", p.id, "retirado", area_id=p.area_id, slug=slug, motivo=p.withdrawn_reason)
+    db.commit()
+    return _out(p, private=True)
+
+
+# ---------------------------------------------------------------- acceso público, sin cuenta
+
+@router.get("/public/expedientes")
+def public_list(q: str = Query("", max_length=100), db: Session = Depends(get_db)):
+    stmt = select(PublishedCase).where(PublishedCase.withdrawn_at.is_(None))
+    if q.strip():
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(PublishedCase.area_name.ilike(like), PublishedCase.area_code.ilike(like),
+                              PublishedCase.slug.ilike(like)))
+    rows = db.scalars(stmt.order_by(PublishedCase.published_at.desc()).limit(200)).all()
+    return [_out(p) for p in rows]
+
+
+def _public(db: Session, slug: str) -> PublishedCase:
+    p = db.scalars(select(PublishedCase).where(PublishedCase.slug == slug)).first()
+    if p is None:
+        raise HTTPException(404, "No existe un expediente publicado con ese identificador")
+    if p.withdrawn_at:
+        raise HTTPException(410, f"Este expediente fue retirado el {p.withdrawn_at:%Y-%m-%d}: {p.withdrawn_reason}")
+    return p
+
+
+@router.get("/public/expedientes/{slug}")
+def public_meta(slug: str, db: Session = Depends(get_db)):
+    return _out(_public(db, slug))
+
+
+@router.get("/public/expedientes/{slug}/expediente.zip")
+def public_zip(slug: str, db: Session = Depends(get_db)):
+    p = _public(db, slug)
+    data = storage.read(p.storage_path)
+    if data is None:
+        raise HTTPException(404, "El archivo del expediente no está disponible")
+    if hashlib.sha256(data).hexdigest() != p.zip_sha256:
+        raise HTTPException(500, "El archivo guardado no coincide con el que se publicó")
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{p.slug}_expediente.zip"',
+                             "Cache-Control": "public, max-age=3600"})
+
+
+def zip_json(data: bytes) -> dict:
+    """Para pruebas: el expediente.json dentro de un ZIP publicado."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return json.loads(z.read("expediente.json"))

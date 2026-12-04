@@ -141,8 +141,9 @@ def verify_dict(doc: dict, files: dict[str, bytes] | None = None) -> dict:
             "evidencias_registradas": len(registered)}
 
 
-def build_zip(db: Session, area: Area, role: str, pdf: bytes) -> bytes:
-    doc = build(db, area, role)
+def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None = None) -> bytes:
+    """ZIP con expediente.json, el PDF y las evidencias. Si se da `doc`, el PDF y el JSON son el mismo expediente."""
+    doc = doc or build(db, area, role)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("expediente.json", json.dumps(doc, ensure_ascii=False, indent=2))

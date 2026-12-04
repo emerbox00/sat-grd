@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from .api import alerts, analysis, areas, auth, capture, environment, exports, misc, observations, plans
+from .api import alerts, analysis, areas, auth, capture, environment, exports, misc, observations, plans, published
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -34,7 +34,7 @@ async def unhandled(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Error interno; consulte el registro del servidor"})
 
 
-for r in (auth, areas, observations, capture, environment, analysis, alerts, plans, exports, misc):
+for r in (auth, areas, observations, capture, environment, analysis, alerts, plans, exports, misc, published):
     app.include_router(r.router, prefix="/api")
 
 

@@ -132,3 +132,4 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 - OBSERVAR tiene en la línea de tiempo el botón «Exportar expediente (ZIP)» y un enlace a VERIFICAR. La pestaña de informes y exportación no cambió.
 - VERIFICAR, después de comprobar cadena, firma y archivos, muestra el veredicto, un resumen de certeza por vista y la misma línea de tiempo de OBSERVAR (satélite, fotos de campo, vista gráfica y cifras), construida solo con lo verificado. Una imagen que no se cargó o cuya huella no coincide no se muestra.
 - El expediente de ejemplo ahora tiene las orillas y los recortes reales de Sentinel-2 de Puerto Colombia y tres fotos de campo simuladas, marcadas como tales.
+- Expedientes publicados: botón «Publicar en VERIFICAR» con confirmación de revisión, copia congelada y pública, listado con buscador en VERIFICAR, enlace directo `verificador.html?expediente=…` y retiro con motivo. La carga de ZIP o expediente.json sigue igual.

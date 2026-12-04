@@ -28,10 +28,20 @@
     <main class="me-side">
       <section class="me-card">
         <h2 data-en="Check a case file">Comprobar un expediente</h2>
+        <div class="vtabs" role="tablist">
+          <button type="button" role="tab" id="tab-pub" aria-selected="true" data-en="Published case files">Expedientes publicados</button>
+          <button type="button" role="tab" id="tab-file" aria-selected="false" data-en="Load a file">Cargar un archivo</button>
+        </div>
+        <div id="panel-pub" class="vpanel">
+          <input id="q" type="search" placeholder="Buscar por área o código" data-en-ph="Search by area or code" autocomplete="off" />
+          <ul id="publist" class="publist" aria-live="polite"></ul>
+        </div>
+        <div id="panel-file" class="vpanel" hidden>
         <label id="drop" class="drop">
           <input id="file" type="file" multiple accept=".zip,.json,image/*,application/pdf" />
           <span data-en="Drop the case file ZIP here, or <u>choose files</u>: <code>expediente.json</code> plus the photos you want to check.">Arrastre aquí el ZIP del expediente, o <u>elija archivos</u>: <code>expediente.json</code> más las fotos que quiera comprobar.</span>
         </label>
+        </div>
         <div id="pending" aria-live="polite"></div>
         <label class="fp"><span data-en="Key fingerprint published by the organization (optional)">Huella de la clave publicada por la organización (opcional)</span>
           <input id="huella" placeholder="p. ej. 1A2B 3C4D 5E6F 7A8B 9C0D 1E2F" data-en-ph="e.g. 1A2B 3C4D 5E6F 7A8B 9C0D 1E2F" autocomplete="off" />
