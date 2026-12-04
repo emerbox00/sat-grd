@@ -116,3 +116,4 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 - Dos reglas generan alertas reales: retroceso medio mayor de 15 m (preventiva) y tasa mayor de 2 m/año (alta).
 - Una instalación con la demostración ya cargada en una base persistente recibe el área de Palomino en el siguiente arranque con `DEMO_SEED=true`.
 - Limitaciones: sin corrección de marea ni de oleaje; resolución de 10 m; el valor máximo de la aplicación (unos 280 m) cae en la desembocadura y no debe leerse como retroceso.
+- Activado el 4 de diciembre: el servidor público usa Neon (PostgreSQL con PostGIS, plan gratuito) con `FILES_IN_DB=1`. Comprobado con un análisis del pasado real y un reinicio del servicio: las observaciones y las imágenes siguieron ahí. La migración 0005 amplió `method` y `device_info`, que PostgreSQL limitaba a 200 y 300 caracteres.
