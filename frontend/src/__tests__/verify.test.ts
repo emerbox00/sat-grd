@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { entryHash, Expediente, GENESIS, verifyExpediente } from "../verify/core";
+import { entryHash, Expediente, GENESIS, presentation, verifyExpediente } from "../verify/core";
 
 const dir = join(__dirname, "../verify/__fixtures__");
 const load = (): Expediente => JSON.parse(readFileSync(join(dir, "expediente.json"), "utf-8"));
@@ -53,5 +53,16 @@ describe("verificador de expedientes", () => {
 
   it("rechaza archivos que no son expedientes", async () => {
     await expect(verifyExpediente({} as Expediente, [])).rejects.toThrow(/no es un expediente/);
+  });
+
+  it("firma también la presentación (1.1) y sigue aceptando expedientes 1.0", async () => {
+    const d = load();
+    expect(d.version_formato).toBe("1.1");
+    expect(presentation(d)).not.toBeNull();
+    const p = JSON.parse(d.presentacion!); p.imagenes = { ...p.imagenes, falsa: [0, 0, 1, 1] };
+    const bad = { ...d, presentacion: JSON.stringify(p) };
+    expect((await verifyExpediente(bad, [])).signature.ok).toBe(false);
+    const old: Expediente = JSON.parse(readFileSync(join(dir, "expediente-1.0.json"), "utf-8"));
+    expect((await verifyExpediente(old, [])).signature.ok).toBe(true);
   });
 });

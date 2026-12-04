@@ -47,3 +47,19 @@ th { background: var(--panel2); font-size: .72rem; text-transform: uppercase; le
 tr.old td { color: var(--muted); }
 .sim { background: transparent; color: var(--sim); border: 1px dashed var(--sim); font-size: .7rem; padding: 0 4px; border-radius: 4px; }
 @media (max-width: 600px) { th:nth-child(2), td:nth-child(2) { display: none; } }
+/* Vista del expediente (las cinco formas de lectura) */
+#vista:empty { display: none; }
+.vista { margin-bottom: 28px; }
+.vista-h h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.vista-h p { margin: 0 0 12px; color: var(--ink2); }
+.vista-cert { list-style: none; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.vc { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.vc div { display: grid; gap: 2px; font-size: .86rem; }
+.vc span:not(.ic) { color: var(--muted); }
+.vc .ic { font-weight: 800; width: 18px; flex: none; }
+.vc.ok { border-color: var(--ok); } .vc.ok .ic { color: var(--ok); }
+.vc.bad { border-color: var(--high); } .vc.bad .ic { color: var(--high); }
+.vc.na .ic { color: var(--muted); }
+.vista-warn { border-left: 3px solid var(--warn); padding: 6px 10px; color: var(--ink2); }
+.v-out { max-width: 1240px; }
+#veredicto:empty { display: none; }

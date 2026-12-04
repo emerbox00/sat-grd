@@ -14,7 +14,7 @@ from ..models import Area, Evidence, Observation
 from . import ledger, signing, storage
 
 FORMAT = "satgrd-expediente"
-FORMAT_VERSION = "1.0"
+FORMAT_VERSION = "1.1"
 
 LIMITS = [
     "Un hash SHA-256 que coincide demuestra que el archivo es idéntico, bit a bit, al que se registró. "
@@ -37,8 +37,42 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def manifest(area_id: str, generated: str, n: int, head: str) -> str:
-    return f"{FORMAT}/{FORMAT_VERSION}\narea:{area_id}\ngenerado:{generated}\nentradas:{n}\ncabeza:{head}"
+def manifest(area_id: str, generated: str, n: int, head: str, presentation_sha: str | None = None,
+             version: str = FORMAT_VERSION) -> str:
+    """Texto que se firma. Desde 1.1 incluye el SHA-256 de la presentación, así que también queda firmada."""
+    base = f"{FORMAT}/{version}\narea:{area_id}\ngenerado:{generated}\nentradas:{n}\ncabeza:{head}"
+    return base if version == "1.0" else f"{base}\npresentacion:{presentation_sha}"
+
+
+def presentation(db: Session, area: Area) -> dict:
+    """Lo que hace falta para mostrar el expediente como en OBSERVAR y que no está en la cadena: dónde va cada
+    imagen sobre el mapa, el análisis de la orilla por perfiles y las alertas. Se firma junto con la cadena."""
+    from ..models import Alert
+    from . import shoreline
+    from .indicators import is_valid
+
+    obs = db.scalars(select(Observation).where(Observation.area_id == area.id)
+                     .order_by(Observation.acquisition_date)).all()
+    images = {o.id: o.image_bounds for o in obs if o.image_bounds}
+    cloud = {o.id: o.cloud_cover_pct for o in obs if o.cloud_cover_pct is not None}
+    valid = {o.id: is_valid(o)[0] for o in obs}
+    lines = [(o.acquisition_date.isoformat(), o.id, o.geometry) for o in obs
+             if o.variable == "linea_costa" and not o.superseded and o.geometry
+             and o.geometry.get("type") == "LineString" and valid[o.id]]
+    coast = None
+    if lines:
+        try:
+            coast = shoreline.analyze(lines)
+        except Exception as exc:  # noqa: BLE001 - sin relieve el análisis sigue sin signo
+            coast = {"estado": "error", "series": [], "limitaciones": f"No se pudo calcular: {exc}"}
+    alerts = db.scalars(select(Alert).where(Alert.area_id == area.id).order_by(Alert.created_at)).all()
+    return {
+        "imagenes": images, "nubosidad_pct": cloud, "validas": valid, "linea_costa": coast,
+        "alertas": [{"id": a.id, "codigo": a.code, "titulo": a.title, "nivel": a.level, "estado": a.status,
+                     "creada": ledger.iso(a.created_at)} for a in alerts],
+        "nota": "Generada por el servidor al emitir el expediente y cubierta por la firma. Las fotos, valores y "
+                "geometrías salen de la cadena de registros.",
+    }
 
 
 def build(db: Session, area: Area, role: str) -> dict:
@@ -47,7 +81,8 @@ def build(db: Session, area: Area, role: str) -> dict:
               "hash": e.entry_hash} for e in items]
     head = items[-1].entry_hash if items else ledger.GENESIS
     generated = ledger.now_iso()
-    msg = manifest(area.id, generated, len(chain), head)
+    pres = ledger.canonical(presentation(db, area))
+    msg = manifest(area.id, generated, len(chain), head, _sha(pres.encode("utf-8")))
     obs = db.scalars(select(Observation).where(Observation.area_id == area.id)
                      .order_by(Observation.acquisition_date, Observation.version)).all()
     summary = []
@@ -73,6 +108,8 @@ def build(db: Session, area: Area, role: str) -> dict:
                    "cabeza": head, "entradas": chain},
         "firma": {"algoritmo": "Ed25519", "clave_publica": signing.public_key_b64(), "huella": signing.fingerprint(),
                   "mensaje": msg, "firma": signing.sign(msg)},
+        "presentacion": pres,
+        "nota_presentacion": "Texto JSON canónico. Su SHA-256 va en el mensaje firmado (línea «presentacion:»).",
         "observaciones": summary,
         "nota_observaciones": "Resumen legible. El verificador no lo usa: reconstruye todo desde la cadena firmada.",
         "limites": LIMITS,
@@ -86,7 +123,10 @@ def verify_dict(doc: dict, files: dict[str, bytes] | None = None) -> dict:
     problems = ledger.verify(ch)
     head = ch[-1]["hash"] if ch else ledger.GENESIS
     f = doc["firma"]
-    expected = manifest(doc["area"]["id"], doc["generado_en"], len(ch), head)
+    version = doc.get("version_formato", "1.0")
+    pres = doc.get("presentacion")
+    expected = manifest(doc["area"]["id"], doc["generado_en"], len(ch), head,
+                        _sha(pres.encode("utf-8")) if isinstance(pres, str) else None, version)
     sig_ok = f["mensaje"] == expected and signing.verify(f["mensaje"], f["firma"], f["clave_publica"])
     registered = {}
     for it in ch:

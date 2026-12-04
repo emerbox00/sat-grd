@@ -38,7 +38,7 @@ export default function AreaDetail() {
       <p className="muted">{DOMAIN[a.domain]} · {a.geometry_type} · {a.observation_type || L("sin tipo", "no type")} · {a.stats?.observaciones ?? 0} {L("observaciones", "observations")} · {a.stats?.alertas_activas ?? 0} {L("alertas activas", "active alerts")}</p>
     </div>
     <Tabs initial={(a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
-      { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <TimelineTab a={a} /> },
+      { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <TimelineTab a={a} footer={<ExpedienteBar a={a} />} /> },
       { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
       { id: "obs", label: L("Observaciones y línea de tiempo", "Observations and records"), content: () => <Observations a={a} onChange={area.reload} /> },
       { id: "env", label: L("Clima y relieve", "Climate and relief"), content: () => <EnvironmentTab a={a} /> },
@@ -469,6 +469,28 @@ function History({ a }: { a: Area }) {
     <tbody>{h.data?.map((e, i) => <tr key={i}><td className="nowrap">{fmtDate(e.at, true)}</td><td>{e.tipo}</td><td>{e.accion}</td><td>{e.usuario}</td>
       <td className="small"><code className="wrap">{typeof e.detalle === "string" ? e.detalle : JSON.stringify(e.detalle).slice(0, 220)}</code></td></tr>)}</tbody>
   </table>;
+}
+
+/** Exportar desde la línea de tiempo el expediente firmado que se comprueba en VERIFICAR. */
+function ExpedienteBar({ a }: { a: Area }) {
+  const notice = useNotice();
+  const [busy, setBusy] = useState(false);
+  const dl = async () => {
+    setBusy(true);
+    try { await api.download(`/areas/${a.id}/expediente.zip`, `${a.code}_expediente.zip`); }
+    catch (e) { notice.err((e as Error).message); } finally { setBusy(false); }
+  };
+  return <section className="card exp-bar">
+    <div>
+      <b>{L("Expediente firmado de esta área", "Signed case file for this area")}</b>
+      <p className="small muted">{L("Lleva la línea de tiempo, las imágenes de satélite, las fotos de campo, la vista gráfica y las cifras, con la cadena de registros y la firma. Cualquiera puede abrirlo en VERIFICAR, sin cuenta, y comprobar que nada cambió.", "It carries the timeline, satellite images, field photos, graphic view and figures, with the chain of records and the signature. Anyone can open it in VERIFY, without an account, and check that nothing changed.")}</p>
+      {notice.node}
+    </div>
+    <div className="row gap wrap">
+      <button className="btn primary" disabled={busy} onClick={dl}>{busy ? L("Preparando…", "Preparing…") : L("Exportar expediente (ZIP)", "Export case file (ZIP)")}</button>
+      <a className="btn" href="/verificador.html">{L("Abrir VERIFICAR", "Open VERIFY")}</a>
+    </div>
+  </section>;
 }
 
 export function Exports({ a }: { a: Area }) {

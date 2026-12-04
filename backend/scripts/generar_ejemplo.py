@@ -29,7 +29,7 @@ from app.api.observations import add_observation  # noqa: E402
 from app.db import SessionLocal  # noqa: E402
 from app.models import Evidence  # noqa: E402
 from app.schemas import AreaIn, ObservationIn  # noqa: E402
-from app.seed import seed_org, seed_sources  # noqa: E402
+from app.seed import COSTA_PC, COSTA_PC_BBOX, cargar_costa, seed_org, seed_sources  # noqa: E402
 from app.services import expediente, ledger, storage  # noqa: E402
 from app.services.report import build_expediente_pdf  # noqa: E402
 
@@ -54,16 +54,21 @@ with SessionLocal() as db:
     seed_sources(db)
     _, users = seed_org(db)
     u = users["analista"]
+    # Ejemplo mixto y declarado: las orillas y los recortes de satélite son reales (Sentinel-2, Puerto Colombia);
+    # las tres fotos de campo son imágenes SIMULADAS y así se marcan en la imagen y en el registro.
     area = create_area(db, u, AreaIn(
-        name="[SIMULADO] Ciénaga de ejemplo", domain="hidrologia", observation_type="Orilla y canal de la ciénaga",
-        geometry={"type": "Polygon", "coordinates": [[[-74.52, 10.95], [-74.50, 10.95], [-74.50, 10.97], [-74.52, 10.97], [-74.52, 10.95]]]},
-        country="Colombia", admin_location="Caribe colombiano (ubicación ilustrativa)", responsible="Comunidad de ejemplo",
-        purpose="Ejemplo para el verificador público"), simulated=True)
+        name="[EJEMPLO] Litoral de Puerto Colombia", domain="hidrologia", observation_type="Erosión costera",
+        geometry=COSTA_PC, country="Colombia", admin_location="Puerto Colombia (Atlántico)",
+        responsible="Comunidad de ejemplo",
+        purpose="Ejemplo para el verificador público: orillas reales de Sentinel-2 y fotos de campo simuladas"),
+        simulated=True)
+    db.flush()
+    cargar_costa(db, area, u, "costa_puerto_colombia.json", "costa", COSTA_PC_BBOX)
     t0 = datetime(2026, 9, 14, 15, 20)
     capturas = [
-        (t0, foto("orilla, septiembre", (170, 200, 215), 430), "Orilla erosionada junto al muelle (ejemplo)", 10.9612345, -74.5112345, 6.0),
-        (t0 + timedelta(days=60), foto("orilla, noviembre", (160, 190, 205), 380), "La orilla avanzó hacia el camino (ejemplo)", 10.9612401, -74.5112290, 8.5),
-        (t0 + timedelta(days=61), foto("canal sin mantenimiento", (175, 205, 210), 470), "Canal tapado por sedimento (ejemplo)", 10.9581111, -74.5150222, 12.0),
+        (t0, foto("orilla, septiembre", (170, 200, 215), 430), "Orilla erosionada junto al muelle (foto simulada)", 10.9931200, -74.9617800, 6.0),
+        (t0 + timedelta(days=60), foto("orilla, noviembre", (160, 190, 205), 380), "La orilla avanzó hacia el camino (foto simulada)", 10.9933100, -74.9615900, 8.5),
+        (t0 + timedelta(days=61), foto("espolón", (175, 205, 210), 470), "Arena acumulada junto al espolón (foto simulada)", 10.9969000, -74.9585000, 12.0),
     ]
     for i, (when, data, nota, lat, lon, acc) in enumerate(capturas):
         sha = hashlib.sha256(data).hexdigest()

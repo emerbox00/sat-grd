@@ -196,7 +196,12 @@ with sync_playwright() as p:
         step(11, "Verificador: el expediente de ejemplo (simulado) carga y pasa")
         vp.get_by_role("button", name="Probar con un expediente de ejemplo").click()
         expect(vp.locator(".verdict.ok")).to_contain_text("DATOS SIMULADOS")
-        expect(vp.locator(".it.ok", has_text="es idéntico al registrado")).to_have_count(3)
+        expect(vp.locator(".it.ok", has_text="es idéntico al registrado")).to_have_count(12)
+        # Las cinco vistas del expediente se arman en el navegador con lo verificado.
+        expect(vp.locator(".vista-cert")).to_contain_text("9 de 9 imágenes comprobadas")
+        expect(vp.locator(".vista-cert")).to_contain_text("3 de 3 fotos comprobadas")
+        expect(vp.get_by_role("heading", name="Vista satelital")).to_be_visible()
+        expect(vp.get_by_role("heading", name="Lo que dicen los datos")).to_be_visible()
     except Exception:
         vp.screenshot(path=SHOTS / "FALLO_verificador.png", full_page=True)
         raise

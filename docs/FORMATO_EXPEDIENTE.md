@@ -1,4 +1,4 @@
-# Formato del expediente verificable (versión 1.0)
+# Formato del expediente verificable (versión 1.1)
 
 Este documento describe el formato con suficiente detalle para que cualquiera escriba su propio verificador sin usar el código de SAT-GRD. Se publica bajo CC BY 4.0 (ver `docs/LICENSE-CC-BY-4.0.txt`).
 
@@ -58,19 +58,33 @@ El servidor lo recalcula con los valores recibidos. Si no coincide, marca `hash_
 
 ## Firma
 
-`firma.mensaje` es exactamente:
+`firma.mensaje` es exactamente (versión 1.1):
 
 ```
-satgrd-expediente/1.0
+satgrd-expediente/1.1
 area:<id del área>
 generado:<generado_en>
 entradas:<número de entradas>
 cabeza:<hash de la última entrada>
+presentacion:<SHA-256 en hexadecimal del texto de `presentacion`>
 ```
+
+En la versión 1.0 el mensaje termina en la línea `cabeza:` y no existe `presentacion`. Los verificadores aceptan las dos versiones.
+
+### Presentación (desde 1.1)
+
+`presentacion` es un texto JSON canónico (claves ordenadas, sin espacios, UTF-8). El verificador calcula el SHA-256 de ese texto tal cual, sin volver a serializarlo, y lo compara con la línea `presentacion:` del mensaje firmado. Trae lo que hace falta para mostrar el expediente como en OBSERVAR y no está en la cadena:
+
+- `imagenes`: para cada observación con imagen georreferenciada, su extensión `[oeste, sur, este, norte]` en WGS 84.
+- `nubosidad_pct` y `validas`: nubosidad declarada y si la observación entra en los cálculos.
+- `linea_costa`: el análisis de la orilla por perfiles perpendiculares cada 50 m (cambio medio, área neta, punto más afectado, lado del mar según el modelo de elevación).
+- `alertas`: código, título, nivel, estado y fecha de cada alerta del área.
+
+VERIFICAR arma la línea de tiempo, la vista satelital, las fotos de campo, la vista gráfica y las cifras solo con: las entradas de la cadena, esta presentación firmada y los archivos cuyo SHA-256 coincide con el registrado. Si la cadena o la firma fallan, no muestra esas vistas.
 
 `firma.firma` es la firma Ed25519 de ese texto en UTF-8, en base64. `firma.clave_publica` son los 32 bytes de la clave pública en base64. La `huella` son los primeros 32 caracteres hexadecimales en mayúscula del SHA-256 de la clave pública, agrupados de 4 en 4.
 
-Como la firma cubre la cabeza de la cadena, cualquier cambio en una entrada invalida la firma. La firma no cubre `observaciones` (un resumen legible) ni `limites`. Un verificador no debe tomar datos de esas secciones.
+Como la firma cubre la cabeza de la cadena, cualquier cambio en una entrada invalida la firma. Desde 1.1 también cubre `presentacion`. La firma no cubre `observaciones` (un resumen legible) ni `limites`. Un verificador no debe tomar datos de esas secciones.
 
 ## Qué demuestra y qué no
 

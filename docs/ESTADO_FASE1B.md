@@ -125,3 +125,10 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 - En OBSERVAR, «Fotos de sitios nuevos» agrupa las fotos a menos de 150 m entre sí y propone un rectángulo con 50 m de margen alrededor de ellas, de 100 m de lado como mínimo. Si hay un área a menos de 100 m, sugiere agregarlas a esa área.
 - Al crear el área (o elegir la cercana), cada foto pasa a ser una observación del área con su hora de captura, su hora de recepción, sus hashes y sus marcas, y la evidencia entra al registro encadenado.
 - Probado: 47 pruebas de backend, los dos E2E y un recorrido en navegador de teléfono a área nueva.
+
+## Expediente con las cinco vistas (diciembre de 2026)
+
+- Formato 1.1: la firma cubre también una presentación (imágenes georreferenciadas, análisis de la orilla y alertas). Los expedientes 1.0 siguen verificándose.
+- OBSERVAR tiene en la línea de tiempo el botón «Exportar expediente (ZIP)» y un enlace a VERIFICAR. La pestaña de informes y exportación no cambió.
+- VERIFICAR, después de comprobar cadena, firma y archivos, muestra el veredicto, un resumen de certeza por vista y la misma línea de tiempo de OBSERVAR (satélite, fotos de campo, vista gráfica y cifras), construida solo con lo verificado. Una imagen que no se cargó o cuya huella no coincide no se muestra.
+- El expediente de ejemplo ahora tiene las orillas y los recortes reales de Sentinel-2 de Puerto Colombia y tres fotos de campo simuladas, marcadas como tales.

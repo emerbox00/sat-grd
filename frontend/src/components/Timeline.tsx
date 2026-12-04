@@ -2,8 +2,7 @@ import { L, LOC, lang } from "../i18n";
 /** Comparación con canchas de fútbol para leer hectáreas. */
 const fields = (ha: number) => { const n = Math.max(1, Math.round(ha / 0.714 /* cancha de 105 × 68 m */)); return L(`como ${n} ${n === 1 ? "cancha" : "canchas"} de fútbol`, `about ${n} football ${n === 1 ? "pitch" : "pitches"}`); };
 import { ChevronLeft, ChevronRight, Pause, Play, Satellite, Camera, Ruler, TriangleAlert } from "lucide-react";
-import { KeyboardEvent, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { KeyboardEvent, PointerEvent, ReactNode, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, evidenceUrl } from "../api";
 import { useAsync } from "../hooks";
 import { fmtNum, toTs } from "../labels";
@@ -14,7 +13,7 @@ import { Empty, ErrorBox, Loading } from "./ui";
 /* ------------------------------------------------------------------ tipos y utilidades */
 
 interface CoastPoint { fecha: string; observacion_id: string; perfiles: number; punto_max?: number[] | null; cambio_medio_m?: number; area_neta_ha?: number | null; pct_perfiles_retroceso?: number | null; retroceso_max_m?: number | null }
-interface Coast { estado: string; lado_mar?: "izquierda" | "derecha" | null; con_signo?: boolean; perfiles?: number; longitud_km?: number; tasa_m_anio?: number | null; series: CoastPoint[]; metodo?: string; limitaciones?: string }
+export interface Coast { estado: string; lado_mar?: "izquierda" | "derecha" | null; con_signo?: boolean; perfiles?: number; longitud_km?: number; tasa_m_anio?: number | null; series: CoastPoint[]; metodo?: string; limitaciones?: string }
 type Kind = "costa" | "agro" | "agua" | "suelo" | "infra" | "urbano" | "general";
 const KIND_LABEL: Record<Kind, string> = lang === "en"
   ? { costa: "Shoreline", agro: "Greenness", agua: "Water", suelo: "Bare soil", infra: "Embankment", urbano: "Built-up", general: "Data" }
@@ -60,10 +59,29 @@ const otime = (o: Observation) => toTs(o.acquisition_date);
 
 /* ------------------------------------------------------------------ componente principal */
 
-export default function TimelineTab({ a }: { a: Area }) {
+/** De dónde salen las imágenes. En OBSERVAR, del servidor; en VERIFICAR, de los archivos del expediente que el
+ *  navegador comprobó (si una foto no se cargó o no coincide, no hay imagen). */
+export interface TimelineEnv { image: (evidenceId: string) => Promise<string | null>; standalone: boolean }
+export const TimelineEnvCtx = createContext<TimelineEnv>({ image: (id) => evidenceUrl(id), standalone: false });
+
+export default function TimelineTab({ a, footer }: { a: Area; footer?: ReactNode }) {
   const obsQ = useAsync(() => api.get<Observation[]>(`/areas/${a.id}/observations`), [a.id]);
   const alertsQ = useAsync(() => api.get<Alert[]>(`/alerts?area_id=${a.id}`), [a.id]);
   const all = useMemo(() => (obsQ.data ?? []).filter((o) => !o.superseded).sort((x, y) => otime(x) - otime(y)), [obsQ.data]);
+  const hasCoast = all.some((o) => o.variable === "linea_costa");
+  const coastQ = useAsync(() => (hasCoast ? api.get<Coast>(`/areas/${a.id}/linea-costa`) : Promise.resolve(null)), [a.id, hasCoast, all.length]);
+  if (obsQ.error) return <ErrorBox error={obsQ.error} onRetry={obsQ.reload} />;
+  if (!obsQ.data || alertsQ.loading || (hasCoast && coastQ.loading)) return <Loading />;
+  const reload = () => { obsQ.reload(); alertsQ.reload(); coastQ.reload(); };
+  return <TimelineView a={a} all={all} alerts={alertsQ.data ?? []} coast={coastQ.data ?? null}
+    empty={<HistoryCard a={a} onDone={reload} />}
+    after={<>{footer}<HistoryCard a={a} compact onDone={reload} /></>} />;
+}
+
+/** Línea de tiempo con sus cinco vistas, a partir de datos ya cargados. La usan OBSERVAR y VERIFICAR. */
+export function TimelineView({ a, all, alerts, coast, empty, after }: {
+  a: Area; all: Observation[]; alerts: Alert[]; coast: Coast | null; empty?: ReactNode; after?: ReactNode;
+}) {
   const kinds = kindsOf(all);
   const [picked, setPicked] = useState<Kind | null>(null);
   const kind = picked && kinds.includes(picked) ? picked : kinds[0];
@@ -72,9 +90,6 @@ export default function TimelineTab({ a }: { a: Area }) {
     const vars = kinds.length > 1 ? KIND_VARS[kind] : undefined;
     return vars ? all.filter((o) => vars.includes(o.variable) || laneOf(o) === "campo") : all;
   }, [all, kind, kinds.length]);
-  const hasCoast = kinds.includes("costa");
-  const coastQ = useAsync(() => (hasCoast ? api.get<Coast>(`/areas/${a.id}/linea-costa`) : Promise.resolve(null)), [a.id, hasCoast, all.length]);
-  const alerts = alertsQ.data ?? [];
 
   const events = useMemo(() => {
     const ev: { t: number; lane: Lane; id: string; label: string }[] = obs.map((o) => ({ t: otime(o), lane: laneOf(o), id: o.id, label: o.variable }));
@@ -95,11 +110,9 @@ export default function TimelineTab({ a }: { a: Area }) {
     return () => clearInterval(id);
   }, [playing, keys]);
 
-  if (obsQ.error) return <ErrorBox error={obsQ.error} onRetry={obsQ.reload} />;
-  if (!obsQ.data || alertsQ.loading || (kind === "costa" && coastQ.loading)) return <Loading />;
   if (!keys.length || cur === null) return <div className="tl">
     <Empty>{L("Esta área todavía no tiene observaciones. Puede pedir que el sistema revise las imágenes de satélite de años anteriores, o esperar al primer registro de campo.", "This area has no observations yet. You can ask the system to review satellite images from previous years, or wait for the first field record.")}</Empty>
-    <HistoryCard a={a} onDone={() => { obsQ.reload(); alertsQ.reload(); }} />
+    {empty}
   </div>;
 
   const step = (dir: -1 | 1) => {
@@ -108,8 +121,8 @@ export default function TimelineTab({ a }: { a: Area }) {
     const j = Math.max(0, Math.min(keys.length - 1, (keys[i] === cur ? i : dir > 0 ? i - 1 : i) + dir));
     setCur(keys[j]);
   };
-  const series = mainSeries(kind, obs, coastQ.data ?? null);
-  const story = storyAt(kind, cur, obs, coastQ.data ?? null, a);
+  const series = mainSeries(kind, obs, coast);
+  const story = storyAt(kind, cur, obs, coast, a);
   return <div className="tl">
     {kinds.length > 1 && <nav className="tl-layers" aria-label={L("Qué mirar", "What to look at")}>
       {kinds.map((k) => <button key={k} className={k === kind ? "on" : ""} aria-pressed={k === kind} onClick={() => { setPicked(k); setCur(null); }}>{KIND_LABEL[k]}</button>)}
@@ -123,13 +136,13 @@ export default function TimelineTab({ a }: { a: Area }) {
     <div className="tl-grid">
       <SatellitePanel obs={satObs(all, obs)} cur={cur} />
       <FieldPanel obs={obs} cur={cur} />
-      <VectorPanel kind={kind} obs={obs} cur={cur} coast={coastQ.data ?? null} a={a} />
-      <NumbersPanel kind={kind} obs={obs} cur={cur} coast={coastQ.data ?? null} />
+      <VectorPanel kind={kind} obs={obs} cur={cur} coast={coast} a={a} />
+      <NumbersPanel kind={kind} obs={obs} cur={cur} coast={coast} />
     </div>
-    <HistoryCard a={a} compact onDone={() => { obsQ.reload(); alertsQ.reload(); coastQ.reload(); }} />
+    {after}
     <footer className="tl-foot">
-      {L("Fuentes", "Sources")}: {Array.from(new Set(obs.map((o) => o.origin === "sentinel2" ? "Sentinel-2 (Copernicus)" : o.origin === "captura_campo" ? L("fotos de campo verificadas", "verified field photos") : o.is_simulated ? L("registros de ejemplo", "example records") : L("registros técnicos", "technical records")))).join(" · ")} · {L("cada dato queda en el registro encadenado del área.", "every data point stays in the area’s chained record.")}
-      {coastQ.data?.limitaciones && <span className="muted"> {coastQ.data.limitaciones}</span>}
+      {L("Fuentes", "Sources")}: {Array.from(new Set(obs.map((o) => o.is_simulated ? L("registros de ejemplo", "example records") : o.origin === "sentinel2" ? "Sentinel-2 (Copernicus)" : o.origin === "captura_campo" ? L("fotos de campo verificadas", "verified field photos") : L("registros técnicos", "technical records")))).join(" · ")} · {L("cada dato queda en el registro encadenado del área.", "every data point stays in the area’s chained record.")}
+      {coast?.limitaciones && <span className="muted"> {coast.limitaciones}</span>}
     </footer>
   </div>;
 }
@@ -226,9 +239,15 @@ function gapNote(t: number, cur: number, what: "imagen" | "foto") {
   return d > 0 ? L(`${w}: ${dia(t)}, ${d} días antes de la fecha elegida.`, `${w}: ${dia(t)}, ${d} days before the chosen date.`) : L(`${w}: ${dia(t)}, ${-d} días después.`, `${w}: ${dia(t)}, ${-d} days after.`);
 }
 
+/** Mientras carga, un indicador; si la imagen no está disponible (en VERIFICAR: no se cargó o no coincide), lo dice. */
+function Ph({ src }: { src: string | null }) {
+  return <div className="tl-ph">{src === "" ? <span className="tl-noimg">{L("Imagen no disponible: no se cargó con el expediente o su huella no coincide.", "Image not available: it was not loaded with the case file or its fingerprint does not match.")}</span> : <span className="spinner" />}</div>;
+}
+
 function useImage(id: string | undefined) {
   const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => { let ok = true; setSrc(null); if (id) evidenceUrl(id).then((u) => ok && setSrc(u)).catch(() => {}); return () => { ok = false; }; }, [id]);
+  const env = useContext(TimelineEnvCtx);
+  useEffect(() => { let ok = true; setSrc(null); if (id) env.image(id).then((u) => ok && setSrc(u ?? "")).catch(() => ok && setSrc("")); return () => { ok = false; }; }, [id, env]);
   return src;
 }
 
@@ -242,7 +261,7 @@ function SatellitePanel({ obs, cur }: { obs: Observation[]; cur: number }) {
   const proj = (g: Geometry | null) => (g && g.type === "LineString" && b ? (g.coordinates as number[][]).map(([lon, lat]) => `${((lon - b[0]) / (b[2] - b[0])) * 100},${((b[3] - lat) / (b[3] - b[1])) * 100}`).join(" ") : null);
   return <Panel title={L("Vista satelital", "Satellite view")} meta={`${o.origin === "sentinel2" ? "Sentinel-2" : L("Imagen", "Image")} · ${dia(otime(o))}`} note={gapNote(otime(o), cur, "imagen")}>
     <div className="tl-sat"><div className="tl-sat-in">
-      {src ? <img src={src} alt={L(`Imagen satelital del ${dia(otime(o))}`, `Satellite image from ${dia(otime(o))}`)} /> : <div className="tl-ph"><span className="spinner" /></div>}
+      {src ? <img src={src} alt={L(`Imagen satelital del ${dia(otime(o))}`, `Satellite image from ${dia(otime(o))}`)} /> : <Ph src={src} />}
       {src && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
         {base && base !== o && proj(base.geometry) && <polyline className="l-base" points={proj(base.geometry)!} vectorEffect="non-scaling-stroke" />}
         {proj(o.geometry) && <polyline className="l-cur" points={proj(o.geometry)!} vectorEffect="non-scaling-stroke" />}
@@ -257,11 +276,12 @@ function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
   const o = atOrBefore(caps, cur, otime) ?? nearest(caps, cur, otime);
   const ev = o?.evidence.find((e) => e.content_type.startsWith("image/"));
   const src = useImage(ev?.id);
-  if (!o || !ev) return <Panel title={L("Fotos de campo", "Field photos")}><Empty>{L("Todavía no hay fotos tomadas en el sitio.", "No photos have been taken on site yet.")} <Link to="/captura" className="btn sm">{L("Tomar una foto", "Take a photo")}</Link></Empty></Panel>;
+  const { standalone } = useContext(TimelineEnvCtx);
+  if (!o || !ev) return <Panel title={L("Fotos de campo", "Field photos")}><Empty>{L("Todavía no hay fotos tomadas en el sitio.", "No photos have been taken on site yet.")} {!standalone && <a href="/captura" className="btn sm">{L("Tomar una foto", "Take a photo")}</a>}</Empty></Panel>;
   const p = o.geometry?.type === "Point" ? (o.geometry.coordinates as number[]) : null;
   return <Panel title={L("Fotos de campo", "Field photos")} meta={dia(otime(o))} note={gapNote(otime(o), cur, "foto")}>
     <div className="tl-photo">
-      {src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} /> : <div className="tl-ph"><span className="spinner" /></div>}
+      {src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} /> : <Ph src={src} />}
       <dl>
         {o.notes && <><dt>{L("Nota", "Note")}</dt><dd>{o.notes}</dd></>}
         {p && <><dt>{L("Ubicación declarada", "Declared location")}</dt><dd className="mono">{p[1].toFixed(5)}, {p[0].toFixed(5)}{o.gps_accuracy_m != null && ` · ±${Math.round(o.gps_accuracy_m)} m`}</dd></>}

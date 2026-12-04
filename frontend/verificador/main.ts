@@ -1,8 +1,8 @@
 import { unzipSync } from "fflate";
 import { Expediente, Report, verifyExpediente } from "../src/verify/core";
-import "../src/tokens.css";
-import "../src/module-entry.css";
+import "../src/styles.css";
 import "./style.css";
+import { mountVista, unmountVista } from "./Vista";
 import { L, LOC, lang, setLang } from "../src/i18n";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -129,11 +129,20 @@ function render(doc: Expediente, r: Report) {
       <td>${o.geometria?.type === "Point" ? `${o.geometria.coordinates[1].toFixed(6)}, ${o.geometria.coordinates[0].toFixed(6)}${o.gps_precision_m ? ` (±${Math.round(o.gps_precision_m)} m)` : ""}` : esc(o.geometria?.type ?? "—")}</td>
       <td>v${o.version}${r.parsed.superseded.has(o.observacion_id) ? L(" (corregida después)", " (corrected later)") : ""}</td></tr>`).join("") || `<tr><td colspan=5>${L("Sin observaciones.", "No observations.")}</td></tr>`}
     </tbody></table>`;
-  $("#result").scrollIntoView({ behavior: "smooth" });
+  // El veredicto va primero, luego las cinco vistas y al final el detalle técnico.
+  const html = $("#result").innerHTML, cut = html.indexOf("</section>") + "</section>".length;
+  $("#veredicto").innerHTML = html.slice(0, cut);
+  $("#result").innerHTML = html.slice(cut);
+  // Las cinco vistas solo se muestran si la cadena está íntegra y la firma es válida.
+  const vista = $("#vista");
+  if (chainOk && r.signature.ok) mountVista(vista, doc, r, pending.files);
+  else { unmountVista(); vista.innerHTML = ""; }
+  $("#veredicto").scrollIntoView({ behavior: "smooth" });
 }
 
 async function run() {
   if (!pending.doc) return;
+  $("#veredicto").innerHTML = ""; unmountVista(); $("#vista").innerHTML = "";
   $("#result").innerHTML = `<p>${L("Calculando hashes…", "Computing hashes…")}</p>`;
   try { render(pending.doc, await verifyExpediente(pending.doc, pending.files)); }
   catch (e) { $("#result").innerHTML = `<section class="verdict bad"><h2>✘ ${L("No se pudo verificar", "Could not verify")}</h2><p>${esc((e as Error).message)}</p></section>`; }
@@ -141,7 +150,7 @@ async function run() {
 
 $("#file").addEventListener("change", (e) => { const t = e.target as HTMLInputElement; if (t.files) readFiles(t.files); t.value = ""; });
 $("#run").addEventListener("click", run);
-$("#reset").addEventListener("click", () => { pending = { doc: null, files: [] }; renderPending(); $("#result").innerHTML = ""; });
+$("#reset").addEventListener("click", () => { pending = { doc: null, files: [] }; renderPending(); $("#result").innerHTML = ""; $("#veredicto").innerHTML = ""; unmountVista(); $("#vista").innerHTML = ""; });
 const drop = $("#drop");
 drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));

@@ -20,6 +20,7 @@ export interface Expediente {
   area: { id: string; codigo: string; nombre: string; simulada: boolean };
   cadena: { total: number; cabeza: string; entradas: ChainEntry[] };
   firma: { algoritmo: string; clave_publica: string; huella: string; mensaje: string; firma: string };
+  presentacion?: string;
 }
 export interface EvidenceInfo {
   evidencia_id: string; observacion_id: string; archivo: string; sha256: string; sha256_dispositivo: string | null;
@@ -64,7 +65,21 @@ export async function verifyChain(entries: ChainEntry[]): Promise<string[]> {
 export function manifest(doc: Expediente) {
   const n = doc.cadena.entradas.length;
   const head = n ? doc.cadena.entradas[n - 1].hash : GENESIS;
-  return `satgrd-expediente/${doc.version_formato}\narea:${doc.area.id}\ngenerado:${doc.generado_en}\nentradas:${n}\ncabeza:${head}`;
+  const base = `satgrd-expediente/${doc.version_formato}\narea:${doc.area.id}\ngenerado:${doc.generado_en}\nentradas:${n}\ncabeza:${head}`;
+  if (doc.version_formato === "1.0") return base;
+  // Desde 1.1 la presentación (imágenes georreferenciadas, análisis de la orilla, alertas) también va firmada.
+  return `${base}\npresentacion:${hex(nobleSha256(enc.encode(doc.presentacion ?? "")))}`;
+}
+
+/** Presentación firmada (1.1). Solo se usa si la firma es válida. */
+export interface Presentation {
+  imagenes: Record<string, number[]>; nubosidad_pct: Record<string, number>; validas: Record<string, boolean>;
+  linea_costa: Record<string, unknown> | null;
+  alertas: { id: string; codigo: string; titulo: string; nivel: string; estado: string; creada: string }[];
+}
+export function presentation(doc: Expediente): Presentation | null {
+  if (!doc.presentacion) return null;
+  try { return JSON.parse(doc.presentacion) as Presentation; } catch { return null; }
 }
 
 export async function fingerprint(publicB64: string) {

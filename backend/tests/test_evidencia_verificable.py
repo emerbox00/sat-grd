@@ -188,3 +188,24 @@ def test_postgres_ledger_is_append_only(client, analyst, make_area):
     with pytest.raises(Exception, match="solo anexión"):
         with engine.begin() as c:
             c.execute(text("DELETE FROM ledger_entries WHERE area_id=:a"), {"a": a["id"]})
+
+
+def test_expediente_presentacion_firmada(client, analyst, make_area):
+    a = make_area(domain="riesgos", name="Presentación firmada")
+    capture(client, analyst, a["id"])
+    doc = client.get(f"/api/areas/{a['id']}/expediente.json", headers=analyst).json()
+    assert doc["version_formato"] == "1.1" and "presentacion:" in doc["firma"]["mensaje"]
+    pres = json.loads(doc["presentacion"])
+    assert set(pres) >= {"imagenes", "linea_costa", "alertas", "validas"}
+    assert exp.verify_dict(doc)["firma_ok"]
+    # Cambiar la presentación (p. ej., mover una imagen o borrar una alerta) invalida la firma.
+    pres["alertas"] = []
+    pres["nota"] = "editada"
+    bad = copy.deepcopy(doc)
+    bad["presentacion"] = json.dumps(pres)
+    assert not exp.verify_dict(bad)["firma_ok"]
+    # Un expediente 1.0 (sin presentación) se sigue verificando con su propio mensaje.
+    old = copy.deepcopy(doc)
+    old["version_formato"] = "1.0"
+    old.pop("presentacion")
+    assert not exp.verify_dict(old)["firma_ok"]  # el mensaje firmado era el de 1.1
