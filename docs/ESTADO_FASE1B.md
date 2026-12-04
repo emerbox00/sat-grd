@@ -2,6 +2,8 @@
 
 Fecha: 3 de diciembre de 2026 · versión 0.2.0 · parte de la Fase 1 (ver `ESTADO_FASE1.md`), cuyas funciones siguen igual.
 
+El proyecto se llamaba TERRASCOPE y desde el 3 de diciembre se llama SAT-GRD. Los identificadores de formato pasaron a `satgrd-expediente/1.0`, `satgrd-captura/1` y `satgrd-registro/1`. Después del cambio se repitieron todas las pruebas de esta tabla con el mismo resultado.
+
 ## Verificación realizada
 
 | Prueba | Resultado |
