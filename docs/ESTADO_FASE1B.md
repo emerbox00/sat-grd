@@ -79,9 +79,9 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 
 ## Pendiente antes del 17 de diciembre
 
-1. Crear el repositorio público y subir el historial.
-2. Contratar el servidor y ejecutar `deploy/instalar.sh`.
-3. Publicar la huella de la clave de firma en el README.
+1. Hecho: repositorio público en https://github.com/emerbox00/sat-grd.
+2. Hecho: demo en https://sat-grd.onrender.com (plan gratuito de Render; se duerme y reinicia los datos).
+3. Hecho: huella de la clave publicada en el README.
 4. Activar GitHub Pages.
 5. Probar la captura en un Android y un iPhone reales y anotar el resultado en este documento.
 
