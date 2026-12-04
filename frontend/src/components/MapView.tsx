@@ -10,10 +10,12 @@ export interface ImageOverlay { id: string; url: string; bounds: number[]; opaci
 const TILES = (import.meta.env.VITE_BASEMAP_TILES as string | undefined) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIB = (import.meta.env.VITE_BASEMAP_ATTRIBUTION as string | undefined) || "© colaboradores de OpenStreetMap";
 export const DOMAIN_COLOR: Record<string, string> = {
-  infraestructura: "#6d4c9f", geodinamica: "#a5552a", hidrologia: "#1f6f8b", riesgos: "#b42318",
-  agricultura: "#3f7d3a", urbano: "#59636e", otro: "#7a6f2b",
+  infraestructura: "#a78bfa", geodinamica: "#fb923c", hidrologia: "#22d3ee", riesgos: "#f87171",
+  agricultura: "#4ade80", urbano: "#94a3b8", otro: "#facc15",
 };
-const LEVEL_COLOR = ["match", ["get", "level"], "critica", "#7a0916", "alta", "#d92d20", "preventiva", "#dc6803", "#2e90fa"];
+// El mapa base de OpenStreetMap se invierte y desatura para leerse sobre la interfaz oscura.
+const DARK_BASE = { "raster-brightness-min": 1, "raster-brightness-max": 0.08, "raster-saturation": -0.75, "raster-hue-rotate": 180, "raster-contrast": 0.1 } as never;
+const LEVEL_COLOR = ["match", ["get", "level"], "critica", "#e11d48", "alta", "#f87171", "preventiva", "#f59e0b", "#60a5fa"];
 
 const POLY = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]] as never;
 const PT = ["in", ["geometry-type"], ["literal", ["Point", "MultiPoint"]]] as never;
@@ -57,7 +59,7 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
         style: {
           version: 8,
           sources: { base: { type: "raster", tiles: [TILES], tileSize: 256, attribution: ATTRIB, maxzoom: 19 } },
-          layers: [{ id: "bg", type: "background", paint: { "background-color": "#dbe4e8" } }, { id: "base", type: "raster", source: "base" }],
+          layers: [{ id: "bg", type: "background", paint: { "background-color": "#0b1117" } }, { id: "base", type: "raster", source: "base", paint: DARK_BASE }],
         },
       });
     } catch (e) {
@@ -72,13 +74,13 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
       for (const s of ["areas", "alerts", "overlays", "draft"]) m.addSource(s, { type: "geojson", data: fc([]) });
       m.addLayer({ id: "areas-fill", type: "fill", source: "areas", filter: POLY, paint: { "fill-color": ["get", "color"], "fill-opacity": 0.18 } });
       m.addLayer({ id: "areas-line", type: "line", source: "areas", filter: NOT_PT, paint: { "line-color": ["get", "color"], "line-width": ["case", ["in", ["geometry-type"], ["literal", ["LineString", "MultiLineString"]]], 4, 2] as never } });
-      m.addLayer({ id: "areas-pt", type: "circle", source: "areas", filter: PT, paint: { "circle-color": ["get", "color"], "circle-radius": 7, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "areas-pt", type: "circle", source: "areas", filter: PT, paint: { "circle-color": ["get", "color"], "circle-radius": 7, "circle-stroke-color": "#0b1117", "circle-stroke-width": 2 } });
       m.addLayer({ id: "ov-fill", type: "fill", source: "overlays", filter: POLY, paint: { "fill-color": ["get", "color"], "fill-opacity": 0.25 } });
       m.addLayer({ id: "ov-line", type: "line", source: "overlays", filter: NOT_PT, paint: { "line-color": ["get", "color"], "line-width": 3 } });
       m.addLayer({ id: "ov-pt", type: "circle", source: "overlays", filter: PT, paint: { "circle-color": ["get", "color"], "circle-radius": 6 } });
-      m.addLayer({ id: "alerts-pt", type: "circle", source: "alerts", paint: { "circle-color": LEVEL_COLOR as never, "circle-radius": ["match", ["get", "level"], "critica", 11, "alta", 9, 7], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
-      m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": "#0b5cad", "line-width": 2, "line-dasharray": [2, 1] } });
-      m.addLayer({ id: "draft-pt", type: "circle", source: "draft", filter: PT, paint: { "circle-color": "#0b5cad", "circle-radius": 5, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
+      m.addLayer({ id: "alerts-pt", type: "circle", source: "alerts", paint: { "circle-color": LEVEL_COLOR as never, "circle-radius": ["match", ["get", "level"], "critica", 11, "alta", 9, 7], "circle-stroke-color": "#0b1117", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": "#38bdf8", "line-width": 2, "line-dasharray": [2, 1] } });
+      m.addLayer({ id: "draft-pt", type: "circle", source: "draft", filter: PT, paint: { "circle-color": "#38bdf8", "circle-radius": 5, "circle-stroke-color": "#0b1117", "circle-stroke-width": 1.5 } });
       setReady(true);
     });
     m.on("error", () => { /* teselas no disponibles: el fondo sigue visible */ });

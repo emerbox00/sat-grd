@@ -89,6 +89,43 @@ class NominatimAdapter(HttpProbeAdapter):
         return f"{settings.nominatim_url.rstrip('/')}/status"
 
 
+class OpenMeteoAdapter(Adapter):
+    code = "open_meteo"
+
+    def health(self) -> Health:
+        from datetime import date, timedelta
+
+        from ..services.external import ARCHIVE, ExternalError, _get
+
+        d = (date.today() - timedelta(days=10)).isoformat()
+        try:
+            data = _get(ARCHIVE, {"latitude": 10.96, "longitude": -74.8, "start_date": d, "end_date": d,
+                                  "daily": "precipitation_sum", "timezone": "auto"})
+        except ExternalError as exc:
+            return Health("desconectada", str(exc))
+        if not data.get("daily", {}).get("time"):
+            return Health("error", "Open-Meteo respondió sin datos diarios")
+        return Health("conectada", f"Archivo histórico de Open-Meteo respondió con datos del {d}")
+
+
+class CopernicusDemAdapter(Adapter):
+    code = "copernicus_dem"
+
+    def health(self) -> Health:
+        from ..services.external import ExternalError, elevations
+
+        try:
+            z = elevations([(-74.8, 10.96)])
+        except ExternalError as exc:
+            return Health("desconectada", str(exc))
+        if z[0] is None:
+            return Health("error", "El servicio de elevación no devolvió valor para el punto de prueba")
+        return Health("conectada", f"Copernicus DEM GLO-90 vía Open-Meteo respondió ({z[0]:.0f} m en el punto de prueba)")
+
+
+IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem"}
+
+
 class NotConfiguredAdapter(Adapter):
     def __init__(self, code: str, detail: str):
         self.code = code
@@ -105,4 +142,8 @@ def get_adapter(code: str) -> Adapter:
         return CopernicusStacAdapter()
     if code == "nominatim":
         return NominatimAdapter()
+    if code == "open_meteo":
+        return OpenMeteoAdapter()
+    if code == "copernicus_dem":
+        return CopernicusDemAdapter()
     return NotConfiguredAdapter(code, "Integración prevista para fases posteriores; no hay conector implementado")

@@ -84,3 +84,13 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 3. Publicar la huella de la clave de firma en el README.
 4. Activar GitHub Pages.
 5. Probar la captura en un Android y un iPhone reales y anotar el resultado en este documento.
+
+## Actualización 1c (diciembre de 2026)
+
+- Clima: lluvia, temperatura y evapotranspiración diarias de Open-Meteo (reanálisis desde 1940) y pronóstico de 7 días, en la pestaña «Clima y relieve» de cada área. Sin cuenta ni clave.
+- Relieve: perfil topográfico y estadísticas con Copernicus DEM GLO-90 servido por Open-Meteo. Resolución de 90 m; no reemplaza un levantamiento.
+- Las fuentes implementadas (carga manual, Nominatim, catálogo STAC, Open-Meteo, Copernicus DEM) se verifican solas al arrancar el servidor, con una consulta real.
+- Sin implementar: Sentinel-1 InSAR (requiere cuenta NASA Earthdata, servicio HyP3 y almacenamiento permanente), caudales y niveles del IDEAM, descarga de escenas con cuenta CDSE.
+- Interfaz en tema oscuro de sala de monitoreo; el mapa base de OpenStreetMap se invierte y desatura.
+- Cuatro ejemplos en lugares reales del Caribe colombiano: Puente Pumarejo, litoral de Puerto Colombia, un bloque de banano en Zona Bananera y la microcuenca del arroyo de la 84 en Barranquilla. Las geometrías del puente y del arroyo vienen de OpenStreetMap; las demás son aproximadas. Observaciones, inspecciones e imágenes siguen siendo simuladas y así se marcan; clima y relieve son datos reales consultados en vivo.
+- Probado: 39 pruebas de backend (1 omitida en SQLite), 10 de frontend, los dos recorridos E2E en navegador y consultas reales a Open-Meteo desde el entorno de desarrollo.

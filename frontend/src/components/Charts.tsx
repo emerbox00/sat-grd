@@ -19,12 +19,12 @@ export function SeriesChart({ s, baselineId, threshold, inRange }: { s: Variable
         <YAxis fontSize={11} width={60} tickFormatter={(v) => fmtNum(v, 3)} />
         <Tooltip labelFormatter={(t) => fmtDate(new Date(Number(t)).toISOString())} formatter={(v: number, n) => [`${fmtNum(v)} ${s.unit}`, n]} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
-        {base && <ReferenceLine y={base.valor} stroke="#667085" strokeDasharray="4 3" label={{ value: "línea base", fontSize: 10, position: "insideTopLeft" }} />}
-        {threshold != null && <ReferenceLine y={threshold} stroke="#d92d20" strokeDasharray="6 3" label={{ value: "umbral", fontSize: 10, fill: "#d92d20", position: "insideBottomLeft" }} />}
-        <Line data={valid} dataKey="v" name="Valor válido" stroke="#1f6f8b" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false}>
-          <ErrorBar dataKey="e" stroke="#9fb7c2" width={3} />
+        {base && <ReferenceLine y={base.valor} stroke="#8b9bab" strokeDasharray="4 3" label={{ value: "línea base", fontSize: 10, position: "insideTopLeft" }} />}
+        {threshold != null && <ReferenceLine y={threshold} stroke="#f87171" strokeDasharray="6 3" label={{ value: "umbral", fontSize: 10, fill: "#f87171", position: "insideBottomLeft" }} />}
+        <Line data={valid} dataKey="v" name="Valor válido" stroke="#22d3ee" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false}>
+          <ErrorBar dataKey="e" stroke="#5b7383" width={3} />
         </Line>
-        {invalid.length > 0 && <Scatter data={invalid} dataKey="x" name="Excluido (calidad/nubes)" fill="#fff" stroke="#b42318" shape="circle" isAnimationActive={false} />}
+        {invalid.length > 0 && <Scatter data={invalid} dataKey="x" name="Excluido (calidad/nubes)" fill="#0b1117" stroke="#f87171" shape="circle" isAnimationActive={false} />}
       </ComposedChart>
     </ResponsiveContainer>
     <p className="muted small">Barras: incertidumbre declarada. Los puntos huecos rojos no se usan en los cálculos. No se interpolan fechas sin datos.</p>
@@ -40,7 +40,7 @@ export function HistoryChart({ rows, unit }: { rows: { t: number; v: number | nu
       <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} scale="time" tickFormatter={tick} fontSize={10} />
       <YAxis fontSize={10} width={56} tickFormatter={(v) => fmtNum(v, 3)} />
       <Tooltip labelFormatter={(t) => fmtDate(new Date(Number(t)).toISOString())} formatter={(v: number) => `${fmtNum(v)} ${unit}`} />
-      <Line dataKey="v" stroke="#6d4c9f" dot isAnimationActive={false} />
+      <Line dataKey="v" stroke="#a78bfa" dot isAnimationActive={false} />
     </LineChart>
   </ResponsiveContainer>;
 }

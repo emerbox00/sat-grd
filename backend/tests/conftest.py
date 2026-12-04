@@ -9,6 +9,7 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///
 os.environ["STORAGE_DIR"] = str(_TMP / "storage")
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ["LOGIN_RATE_PER_MIN"] = "1000"
+os.environ["CHECK_SOURCES_ON_START"] = "0"
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402

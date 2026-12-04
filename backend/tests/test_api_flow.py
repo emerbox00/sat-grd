@@ -318,7 +318,7 @@ def test_demo_seed_is_flagged_and_generates_alerts(client, analyst):
         seed_demo(db, users)
         db.commit()
     areas = [a for a in client.get("/api/areas", headers=analyst).json() if a["is_simulated"]]
-    assert len(areas) == 4 and all(a["name"].startswith("[SIMULADO]") for a in areas)
+    assert len(areas) == 4 and all(a["name"].endswith("(ejemplo)") for a in areas)
     alerts = [a for a in client.get("/api/alerts", headers=analyst).json() if a["is_simulated"]]
     types = {a["alert_type"] for a in alerts}
     assert {"umbral_superado", "tendencia_anormal", "aceleracion_desplazamiento", "cambio_fisico",

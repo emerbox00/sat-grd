@@ -63,7 +63,7 @@ export default function AreaNew() {
       notice.ok("Geometría importada desde GeoJSON");
     } catch (e) { notice.err(`No se pudo leer el GeoJSON: ${(e as Error).message}`); }
   };
-  const overlays = useMemo(() => (geom ? [{ id: "new", geometry: geom, color: "#0b5cad", label: "Área nueva" }] : []), [geom]);
+  const overlays = useMemo(() => (geom ? [{ id: "new", geometry: geom, color: "#38bdf8", label: "Área nueva" }] : []), [geom]);
   const bbox = useMemo(() => { if (!geom) return null; const c = JSON.stringify(geom.coordinates).match(/-?\d+\.?\d*/g)!.map(Number); const xs = c.filter((_, i) => i % 2 === 0), ys = c.filter((_, i) => i % 2 === 1); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }, [geom]);
 
   const submit = async (e: FormEvent) => {

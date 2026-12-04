@@ -42,14 +42,20 @@ SOURCES = [
          data_type="Radar SLC para deformación", coverage="Global", period="2014–actualidad",
          spatial_resolution="≈5×20 m", update_frequency="6–12 días", auth_required="Cuenta CDSE + cadena de procesamiento",
          license="Copernicus", limitations="No implementado en Fase 1. Requiere pila de escenas y software InSAR."),
-    dict(code="dem", name="Modelos digitales de elevación (Copernicus DEM / levantamientos)", adapter="pendiente",
-         data_type="Ráster de elevación", coverage="Global (GLO-30)", period="Según producto",
-         spatial_resolution="30 m (GLO-30); mayor con LiDAR", update_frequency="Estático o por campaña",
-         auth_required="Según proveedor", license="Según producto", limitations="No implementado en Fase 1."),
-    dict(code="meteo", name="Datos meteorológicos e hidrológicos", adapter="pendiente",
-         data_type="Precipitación, caudales, niveles", coverage="Según proveedor", period="Según proveedor",
-         spatial_resolution="Según proveedor", update_frequency="Horaria a diaria", auth_required="Según proveedor",
-         license="Según proveedor", limitations="Conector intercambiable previsto para Fase 2."),
+    dict(code="dem", name="Modelos digitales de elevación (Copernicus DEM / levantamientos)", adapter="copernicus_dem",
+         data_type="Elevación en puntos: perfil topográfico y estadísticas del área", coverage="Global",
+         period="Copernicus DEM 2021 (datos de 2011-2015)", spatial_resolution="90 m (GLO-90)",
+         update_frequency="Estático", auth_required="No",
+         license="Copernicus DEM: licencia libre del programa Copernicus; servicio Open-Meteo, uso no comercial",
+         limitations="Modelo de superficie (incluye vegetación y edificios). No sustituye un levantamiento "
+                     "topográfico ni LiDAR. Los levantamientos propios se cargan como observaciones."),
+    dict(code="meteo", name="Datos meteorológicos e hidrológicos", adapter="open_meteo",
+         data_type="Lluvia, temperatura y evapotranspiración diarias; pronóstico de 7 días", coverage="Global",
+         period="1940–actualidad (reanálisis) y 7 días de pronóstico", spatial_resolution="Celda de 9 a 25 km",
+         update_frequency="Diaria (reanálisis con unos 5 días de retraso)", auth_required="No",
+         license="Open-Meteo, CC BY 4.0, uso no comercial gratuito (hasta 10.000 consultas diarias)",
+         limitations="No es una estación en el sitio y subestima aguaceros locales. Caudales y niveles de ríos "
+                     "(IDEAM) todavía no están conectados."),
     dict(code="gnss_topo", name="GNSS y levantamientos topográficos", adapter="manual",
          data_type="Coordenadas y desplazamientos de puntos de control", coverage="Puntos instrumentados",
          period="Según campañas", spatial_resolution="Milimétrica a centimétrica", update_frequency="Según campaña",
@@ -60,8 +66,13 @@ SOURCES = [
 
 def seed_sources(db: Session) -> None:
     for s in SOURCES:
-        if not db.scalars(select(DataSource).where(DataSource.code == s["code"])).first():
+        src = db.scalars(select(DataSource).where(DataSource.code == s["code"])).first()
+        if src is None:
             db.add(DataSource(**s))
+        elif src.adapter != s["adapter"]:  # una integración nueva reemplaza la ficha anterior
+            for k, v in s.items():
+                setattr(src, k, v)
+            src.last_status, src.last_status_detail = "sin_verificar", ""
     db.flush()
 
 
@@ -82,6 +93,26 @@ def seed_org(db: Session) -> tuple[Organization, dict[str, User]]:
         users[role] = u
     db.flush()
     return org, users
+
+
+# Geometrías de lugares reales. Puente y arroyo: OpenStreetMap (ODbL), consultados con Nominatim en 2026-12.
+# Litoral, bloque agrícola y microcuenca: delimitaciones aproximadas hechas para el ejemplo.
+PUMAREJO = {"type": "Polygon", "coordinates": [[
+    [-74.7670023, 10.9512314], [-74.7654233, 10.9511135], [-74.7620342, 10.9501201], [-74.751137, 10.950344],
+    [-74.7484856, 10.9515949], [-74.7466322, 10.9543849], [-74.746871, 10.9544822], [-74.7486694, 10.9517792],
+    [-74.751184, 10.9506007], [-74.7620192, 10.9503541], [-74.7656183, 10.9513532], [-74.7670023, 10.9512314]]]}
+ARROYO84_LINEA = [[-74.8080587, 11.0191175], [-74.8067467, 11.0205044], [-74.8050663, 11.0210299],
+                  [-74.8030281, 11.0226698], [-74.802143, 11.0241648]]
+ARROYO84 = {"type": "Polygon", "coordinates": [[[-74.8115, 11.0165], [-74.7990, 11.0165], [-74.7990, 11.0270],
+                                                 [-74.8115, 11.0270], [-74.8115, 11.0165]]]}
+COSTA_PC_BBOX = (-74.9680, 10.9800, -74.9430, 11.0130)
+COSTA_PC = {"type": "Polygon", "coordinates": [[[-74.9680, 10.9800], [-74.9560, 10.9800], [-74.9430, 11.0020],
+                                                 [-74.9430, 11.0130], [-74.9530, 11.0130], [-74.9680, 10.9890],
+                                                 [-74.9680, 10.9800]]]}
+# Trazado aproximado de la orilla, ajustado con el modelo de elevación (cota ≈ 0 m).
+COSTA_LINEA = [[-74.9635 + j * 0.0016, 10.9845 + j * 0.00245 + 0.00012 * math.sin(j)] for j in range(11)]
+BANANERA = {"type": "Polygon", "coordinates": [[[-74.1735, 10.7790], [-74.1645, 10.7790], [-74.1645, 10.7860],
+                                                 [-74.1735, 10.7860], [-74.1735, 10.7790]]]}
 
 
 def _square(lon, lat, d):
@@ -126,35 +157,50 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
         kw.setdefault("source_code", "manual")
         return add_observation(db, area, analyst, ObservationIn(**kw), simulated=True, origin="demo")
 
-    # 1. Ladera con desplazamiento acelerado (GNSS)
+    aviso = ("Lugar real; las observaciones, inspecciones e imágenes de esta área son SIMULADAS para mostrar el "
+             "funcionamiento de SAT-GRD y no describen el estado real del sitio. El clima y el relieve de la pestaña "
+             "«Clima y relieve» sí se consultan en vivo en fuentes abiertas.")
+
+    # 1. Infraestructura: Puente Pumarejo (geometría de OpenStreetMap)
     a1 = create_area(db, analyst, AreaIn(
-        name="[SIMULADO] Ladera sector norte", domain="geodinamica", observation_type="Desplazamiento de ladera",
-        geometry=_square(-74.86, 11.02, 0.004), country="Colombia", admin_location="Atlántico (ubicación ilustrativa)",
-        responsible="Analista Demo", purpose="Demostración del flujo de alertas por desplazamiento", periodicity_days=60,
-        monitoring_start=today - timedelta(days=720),
-        indicators=["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA",
-                    "INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL"]), simulated=True)
+        name="Puente Pumarejo (ejemplo)", domain="infraestructura", observation_type="Inspección de puente y asentamientos",
+        geometry=PUMAREJO, country="Colombia", admin_location="Barranquilla (Atlántico) – Sitionuevo (Magdalena)",
+        responsible="Analista Demo", periodicity_days=365, monitoring_start=today - timedelta(days=1460),
+        purpose="Seguimiento de inspecciones principales y de asentamientos del terraplén de acceso. " + aviso,
+        indicators=["GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA", "GES-DIAS-INSPECCION",
+                    "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL"]), simulated=True)
+    for days, cond, note in ((1400, 2, "Juntas de expansión con suciedad acumulada"),
+                             (1010, 2, "Sin novedades estructurales visibles"),
+                             (560, 3, "Fisuras en losa de aproximación del estribo oriental; drenaje obstruido")):
+        obs(a1, kind="inspeccion", variable="condicion_inspeccion", value=cond, unit="1-5",
+            acquisition_date=today - timedelta(days=days), quality="buena", nature="validado",
+            method="Inspección visual principal (simulada)", notes=note)
     for i in range(9):
         t = i * 90
-        val = -(0.004 * t + 0.000045 * t * t)
-        obs(a1, kind="medicion", variable="desplazamiento_vertical_mm", value=round(val, 2), unit="mm",
-            uncertainty=2.0, acquisition_date=today - timedelta(days=720 - t), quality="buena",
-            method="GNSS estático (simulado)", source_code="gnss_topo")
-    rule(a1, "INF-DESPL-VERTICAL", "abs_gt", 20, "alta", "Desplazamiento acumulado > 20 mm",
-         action="Verificar puntos de control y programar inspección geotécnica")
-    rule(a1, "GEO-VEL-DESPL", "abs_gt", 10, "preventiva", "Velocidad > 10 mm/año", "tendencia_anormal")
-    rule(a1, "GEO-ACEL-DESPL", "abs_gt", 5, "alta", "Aceleración > 5 mm/año²", "aceleracion_desplazamiento")
+        obs(a1, kind="medicion", variable="desplazamiento_vertical_mm", value=round(-(0.006 * t + 0.00004 * t * t), 2),
+            unit="mm", uncertainty=2.0, acquisition_date=today - timedelta(days=720 - t), quality="buena",
+            method="Nivelación de precisión en terraplén de acceso oriental (simulada)", source_code="gnss_topo")
+    rule(a1, "INF-CONDICION-INSPECCION", "gte", 4, "alta", "Condición deficiente (≥ 4)", "revision_profesional",
+         "Inspección especial por ingeniería estructural")
+    rule(a1, "GES-DIAS-INSPECCION", "gt", 365, "preventiva", "Inspección principal vencida (> 365 días)",
+         "inspeccion_pendiente", "Programar inspección principal")
+    rule(a1, "INF-DESPL-VERTICAL", "abs_gt", 20, "alta", "Asentamiento acumulado del terraplén > 20 mm",
+         action="Verificar referencias de nivelación y revisar la losa de aproximación")
+    rule(a1, "GEO-VEL-DESPL", "abs_gt", 10, "preventiva", "Velocidad de asentamiento > 10 mm/año", "tendencia_anormal")
+    rule(a1, "GEO-ACEL-DESPL", "abs_gt", 5, "alta", "Aceleración del asentamiento > 5 mm/año²",
+         "aceleracion_desplazamiento")
 
-    # 2. Litoral con líneas de costa
+    # 2. Territorio y riesgos: erosión costera en Puerto Colombia
     a2 = create_area(db, analyst, AreaIn(
-        name="[SIMULADO] Litoral de ensayo", domain="hidrologia", observation_type="Línea de costa",
-        geometry=_square(-74.96, 11.01, 0.006), country="Colombia", admin_location="Atlántico (ubicación ilustrativa)",
+        name="Litoral de Puerto Colombia (ejemplo)", domain="riesgos", observation_type="Erosión costera",
+        geometry=COSTA_PC, country="Colombia", admin_location="Puerto Colombia (Atlántico)",
         responsible="Analista Demo", periodicity_days=180, monitoring_start=today - timedelta(days=1100),
-        indicators=["GEN-SUPERFICIE", "CAL-DIAS-ULTIMA-OBS", "HID-DESPL-COSTA", "HID-TASA-COSTA"]), simulated=True)
-    bounds = [-74.966, 11.004, -74.954, 11.016]
+        purpose="Retroceso de la línea de costa entre el muelle y Pradomar. Delimitación aproximada. " + aviso,
+        indicators=["GEN-SUPERFICIE", "CAL-DIAS-ULTIMA-OBS", "HID-DESPL-COSTA", "HID-TASA-COSTA",
+                    "RIE-SUP-AFECTADA"]), simulated=True)
+    bounds = [COSTA_PC_BBOX[0], COSTA_PC_BBOX[1], COSTA_PC_BBOX[2], COSTA_PC_BBOX[3]]
     for k, (days, off) in enumerate(((1080, 0.0), (720, 0.00012), (360, 0.00022), (20, 0.00035))):
-        line = {"type": "LineString", "coordinates": [[-74.965 + j * 0.001, 11.006 + off + 0.0002 * math.sin(j)]
-                                                      for j in range(11)]}
+        line = {"type": "LineString", "coordinates": [[x + off * 0.8, y - off * 0.6] for x, y in COSTA_LINEA]}
         o = obs(a2, kind="geometria", variable="linea_costa", geometry=line, image_bounds=bounds,
                 acquisition_date=today - timedelta(days=days), quality="aceptable", spatial_resolution_m=10,
                 method="Digitalización sobre imagen (simulada)", notes="Marea no registrada")
@@ -165,40 +211,51 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
                       created_by=analyst.id)
         db.add(ev)
         ledger.record_evidence(db, ev)
-    rule(a2, "HID-DESPL-COSTA", "gt", 15, "preventiva", "Desplazamiento medio de costa > 15 m", "cambio_fisico",
+    rule(a2, "HID-DESPL-COSTA", "gt", 15, "preventiva", "Retroceso medio de la costa > 15 m", "cambio_fisico",
          "Contrastar con datos de marea y repetir la digitalización con imagen de alta resolución")
 
-    # 3. Parcela agrícola con NDVI
+    # 3. Agricultura y ganadería: bloque de banano en Zona Bananera
     a3 = create_area(db, analyst, AreaIn(
-        name="[SIMULADO] Parcela agrícola A-7", domain="agricultura", observation_type="Vigor vegetal",
-        geometry=_square(-74.80, 10.85, 0.003), country="Colombia", admin_location="Atlántico (ubicación ilustrativa)",
-        responsible="Analista Demo", periodicity_days=30, monitoring_start=today - timedelta(days=730)), simulated=True)
+        name="Bloque de banano, Zona Bananera (ejemplo)", domain="agricultura", observation_type="Vigor vegetal",
+        geometry=BANANERA, country="Colombia", admin_location="Zona Bananera (Magdalena)",
+        responsible="Analista Demo", periodicity_days=15, monitoring_start=today - timedelta(days=730),
+        purpose="Vigor del cultivo frente a lluvia y sequía. El polígono es ilustrativo y no corresponde a un "
+                "predio identificado. " + aviso), simulated=True)
     for m in range(0, 25):
         d = today - timedelta(days=730 - m * 30)
-        season = 0.12 * math.sin(2 * math.pi * m / 12)
-        drop = -0.22 if m >= 22 else 0.0
-        cc = 75.0 if m == 9 else 10.0
-        obs(a3, kind="medicion", variable="ndvi_medio", value=round(0.62 + season + drop, 3), unit="adimensional",
+        season = 0.08 * math.sin(2 * math.pi * (m - 3) / 12)
+        drop = -0.21 if m >= 22 else 0.0
+        cc = 78.0 if m in (9, 16) else 12.0
+        obs(a3, kind="medicion", variable="ndvi_medio", value=round(0.74 + season + drop, 3), unit="adimensional",
             uncertainty=0.03, acquisition_date=d, cloud_cover_pct=cc, spatial_resolution_m=10, quality="aceptable",
             method="Media zonal NDVI Sentinel-2 L2A (simulada)")
     rule(a3, "AGR-NDVI-DELTA", "lt", -0.15, "preventiva", "Caída de NDVI > 0,15 frente a la línea base",
-         "deterioro_persistente", "Verificación de campo del cultivo")
+         "deterioro_persistente", "Verificar en campo riego, drenaje y sanidad del cultivo")
 
-    # 4. Puente con inspecciones
+    # 4. Ciudades: microcuenca del arroyo de la 84 en Barranquilla
     a4 = create_area(db, analyst, AreaIn(
-        name="[SIMULADO] Puente vehicular P-03", domain="infraestructura", observation_type="Inspección de puente",
-        geometry={"type": "LineString", "coordinates": [[-74.79, 10.98], [-74.7885, 10.9812]]}, country="Colombia",
-        admin_location="Atlántico (ubicación ilustrativa)", responsible="Analista Demo", periodicity_days=365,
-        indicators=["GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "GES-DIAS-INSPECCION", "INF-CONDICION-INSPECCION"]),
-        simulated=True)
-    for days, cond in ((1200, 2), (800, 3), (420, 4)):
-        obs(a4, kind="inspeccion", variable="condicion_inspeccion", value=cond, unit="1-5",
-            acquisition_date=today - timedelta(days=days), quality="buena", nature="validado",
-            method="Inspección visual principal (simulada)", notes="Registro de demostración")
-    rule(a4, "INF-CONDICION-INSPECCION", "gte", 4, "alta", "Condición deficiente (≥ 4)", "revision_profesional",
-         "Inspección especial por ingeniería estructural")
-    rule(a4, "GES-DIAS-INSPECCION", "gt", 365, "preventiva", "Inspección vencida (> 365 días)", "inspeccion_pendiente",
-         "Programar inspección principal")
+        name="Arroyo de la 84, Barranquilla (ejemplo)", domain="urbano",
+        observation_type="Impermeabilización y anegamientos", geometry=ARROYO84, country="Colombia",
+        admin_location="Barranquilla (Atlántico), localidad Riomar", responsible="Analista Demo", periodicity_days=90,
+        monitoring_start=today - timedelta(days=1825),
+        purpose="Crecimiento de superficie construida en la microcuenca y zonas anegadas tras aguaceros. "
+                "Delimitación aproximada alrededor del cauce canalizado. " + aviso,
+        indicators=["GEN-SUPERFICIE", "CAL-DIAS-ULTIMA-OBS", "URB-CAMBIO-SUP-EDIFICADA", "RIE-SUP-AFECTADA",
+                    "RIE-CAMBIO-SUP-AFECTADA"]), simulated=True)
+    for k, (days, ha) in enumerate(((1800, 61.0), (1440, 63.4), (1080, 66.1), (720, 68.0), (360, 71.9), (30, 74.6))):
+        obs(a4, kind="medicion", variable="superficie_edificada_ha", value=ha, unit="ha", uncertainty=1.5,
+            acquisition_date=today - timedelta(days=days), quality="aceptable", spatial_resolution_m=10,
+            method="Clasificación de superficie construida sobre Sentinel-2 (simulada)")
+    for days, d in ((400, 0.0012), (40, 0.0019)):
+        cx, cy = ARROYO84_LINEA[2]
+        obs(a4, kind="geometria", variable="zona_afectada", geometry=_square(cx, cy, d),
+            acquisition_date=today - timedelta(days=days), quality="aceptable",
+            method="Delimitación de anegamiento con reportes y fotos de campo (simulada)")
+    rule(a4, "URB-CAMBIO-SUP-EDIFICADA", "gt", 10, "preventiva",
+         "Superficie construida crece > 10 % frente a la línea base", "revision_profesional",
+         "Revisar la capacidad del canal y del drenaje pluvial con la autoridad de la cuenca")
+    rule(a4, "RIE-CAMBIO-SUP-AFECTADA", "gt", 0, "alta", "La zona anegada creció respecto del evento anterior",
+         "cambio_fisico", "Inspeccionar el canal y los sumideros del sector")
 
     db.flush()
     from .models import Area

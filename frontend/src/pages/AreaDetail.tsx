@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, evidenceUrl } from "../api";
 import { HistoryChart, SeriesChart } from "../components/Charts";
+import EnvironmentTab from "../components/Environment";
 import ImageCompare from "../components/ImageCompare";
 import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
 import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, PlanStatusBadge, ResultBadge, SimBadge, Tabs, useNotice } from "../components/ui";
@@ -37,6 +38,7 @@ export default function AreaDetail() {
     <Tabs tabs={[
       { id: "ficha", label: "Ficha técnica", content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
       { id: "obs", label: "Observaciones y línea de tiempo", content: () => <Observations a={a} onChange={area.reload} /> },
+      { id: "env", label: "Clima y relieve", content: () => <EnvironmentTab a={a} /> },
       { id: "cmp", label: "Comparar fechas", content: () => <Compare a={a} /> },
       { id: "ind", label: "Indicadores", content: () => <Indicators a={a} cat={catIdx} /> },
       { id: "rules", label: "Umbrales y reglas", content: () => <Rules a={a} cat={catIdx} /> },
@@ -181,7 +183,7 @@ function Observations({ a, onChange }: { a: Area; onChange: () => void }) {
   };
   const list = (obs.data ?? []).filter((o) => inRange(o.acquisition_date));
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const preview = useMemo(() => (geom ? [{ id: "g", geometry: geom, color: "#0b5cad" }] : []), [geom]);
+  const preview = useMemo(() => (geom ? [{ id: "g", geometry: geom, color: "#38bdf8" }] : []), [geom]);
 
   return <div>
     {notice.node}
@@ -301,8 +303,8 @@ function Compare({ a }: { a: Area }) {
     return () => { alive = false; };
   }, [ia, ib, op, obs.data]);
   const overlays = useMemo(() => [
-    ...(oa?.geometry ? [{ id: "A", geometry: oa.geometry, color: "#dc6803", label: `A · ${fmtDate(oa.acquisition_date)}` }] : []),
-    ...(ob?.geometry ? [{ id: "B", geometry: ob.geometry, color: "#0b5cad", label: `B · ${fmtDate(ob.acquisition_date)}` }] : []),
+    ...(oa?.geometry ? [{ id: "A", geometry: oa.geometry, color: "#f59e0b", label: `A · ${fmtDate(oa.acquisition_date)}` }] : []),
+    ...(ob?.geometry ? [{ id: "B", geometry: ob.geometry, color: "#38bdf8", label: `B · ${fmtDate(ob.acquisition_date)}` }] : []),
   ], [oa, ob]);
   if (obs.loading) return <Loading />;
   if (obs.error) return <ErrorBox error={obs.error} onRetry={obs.reload} />;
@@ -334,7 +336,7 @@ function Compare({ a }: { a: Area }) {
     </div>
     <Card title="Superposición en el mapa" actions={imgs.length > 1 && <label className="row gap small">Opacidad B <input type="range" min={0} max={1} step={0.05} value={op} onChange={(e) => setOp(+e.target.value)} /></label>}>
       <MapView areas={[a]} overlays={overlays} images={imgs} fitBbox={a.bbox} height={460} />
-      <p className="small muted"><span className="sw" style={{ background: "#dc6803" }} /> A (antes) · <span className="sw" style={{ background: "#0b5cad" }} /> B (después)</p>
+      <p className="small muted"><span className="sw" style={{ background: "#f59e0b" }} /> A (antes) · <span className="sw" style={{ background: "#38bdf8" }} /> B (después)</p>
     </Card>
   </div>;
 }

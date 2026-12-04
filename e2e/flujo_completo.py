@@ -176,7 +176,7 @@ with sync_playwright() as p:
 
         step(17, "Comparador de imágenes con datos SIMULADOS de litoral")
         page.goto(args.url + "/areas?q=Litoral")
-        page.get_by_role("link", name="[SIMULADO] Litoral de ensayo").click()
+        page.get_by_role("link", name="Litoral de Puerto Colombia (ejemplo)").click()
         page.get_by_role("tab", name="Comparar fechas").click()
         expect(page.get_by_text("Comparación visual de imágenes")).to_be_visible()
         expect(page.get_by_text("Desplazamiento de línea")).to_be_visible()
@@ -191,8 +191,8 @@ with sync_playwright() as p:
         page.screenshot(path=SHOTS / "18_fuentes.png", full_page=True)
 
         step(19, "Consulta en vivo de escenas Sentinel-2 para un área (resultado o error explícito)")
-        page.goto(args.url + "/areas?q=Parcela")
-        page.get_by_role("link", name="[SIMULADO] Parcela agrícola A-7").click()
+        page.goto(args.url + "/areas?q=Bananera")
+        page.get_by_role("link", name="Bloque de banano, Zona Bananera (ejemplo)").click()
         page.get_by_role("button", name="Consultar catálogo").click()
         expect(page.locator(".card", has_text="Disponibilidad de escenas").locator("table, .error-box, p.muted").first).to_be_visible(timeout=30000)
         page.screenshot(path=SHOTS / "19_disponibilidad.png", full_page=True)

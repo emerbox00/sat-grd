@@ -93,7 +93,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {Object.entries(summary.alertas_activas).reverse().map(([k, v]) => <div key={k}><span>{LEVEL[k]}</span><b>{v}</b></div>)}
       </div>}
       <a href="/verificador.html" target="_blank" rel="noopener"><span aria-hidden>✓</span>Verificador público</a>
-      <div className="side-foot">Fase 1b · v0.2.0</div>
+      <div className="side-foot">Fase 1c · v0.3.0</div>
     </nav>
     <main className="content">{children}</main>
   </div>;

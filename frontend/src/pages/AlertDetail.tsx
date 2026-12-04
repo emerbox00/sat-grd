@@ -22,7 +22,7 @@ export default function AlertDetail() {
   const [comment, setComment] = useState("");
   const [assignee, setAssignee] = useState("");
   const evidence = useMemo(() => (obs.data ?? []).filter((o) => al.data?.evidence_observation_ids.includes(o.id)), [obs.data, al.data]);
-  const overlays = useMemo(() => evidence.filter((o) => o.geometry).map((o, i) => ({ id: o.id, geometry: o.geometry!, color: i === 0 ? "#dc6803" : "#0b5cad", label: fmtDate(o.acquisition_date) })), [evidence]);
+  const overlays = useMemo(() => evidence.filter((o) => o.geometry).map((o, i) => ({ id: o.id, geometry: o.geometry!, color: i === 0 ? "#f59e0b" : "#38bdf8", label: fmtDate(o.acquisition_date) })), [evidence]);
   if (al.error) return <ErrorBox error={al.error} onRetry={al.reload} />;
   if (!al.data) return <Loading />;
   const a = al.data;

@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from .api import alerts, analysis, areas, auth, capture, exports, misc, observations, plans
+from .api import alerts, analysis, areas, auth, capture, environment, exports, misc, observations, plans
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -34,8 +34,36 @@ async def unhandled(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Error interno; consulte el registro del servidor"})
 
 
-for r in (auth, areas, observations, capture, analysis, alerts, plans, exports, misc):
+for r in (auth, areas, observations, capture, environment, analysis, alerts, plans, exports, misc):
     app.include_router(r.router, prefix="/api")
+
+
+def _check_sources() -> None:
+    """Comprueba de verdad cada fuente implementada al arrancar, sin bloquear el inicio del servidor."""
+    from sqlalchemy import select
+
+    from .adapters.base import IMPLEMENTED, get_adapter
+    from .db import SessionLocal
+    from .models import DataSource, utcnow
+
+    try:
+        with SessionLocal() as db:
+            for src in db.scalars(select(DataSource)).all():
+                if src.adapter in IMPLEMENTED:
+                    h = get_adapter(src.adapter).health()
+                    src.last_status, src.last_status_detail, src.last_check_at = h.status, h.detail, utcnow()
+                    db.commit()
+    except Exception:  # noqa: BLE001 - el arranque no debe caer por una fuente externa
+        log.exception("No se pudo completar la verificación inicial de fuentes")
+
+
+@app.on_event("startup")
+def startup_checks() -> None:
+    import os
+    import threading
+
+    if os.getenv("CHECK_SOURCES_ON_START", "1") == "1":
+        threading.Thread(target=_check_sources, name="verificar-fuentes", daemon=True).start()
 
 
 # Despliegue en un solo contenedor (p. ej., Render): el backend sirve también la aplicación web.

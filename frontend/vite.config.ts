@@ -16,8 +16,8 @@ export default defineConfig({
         start_url: "/captura",
         scope: "/",
         display: "standalone",
-        background_color: "#102a38",
-        theme_color: "#102a38",
+        background_color: "#0b1117",
+        theme_color: "#0b1117",
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
       },
       workbox: {

@@ -8,7 +8,7 @@ import { useAsync } from "../hooks";
 import { ALERT_TYPE, DOMAIN, LEVEL, fmtDate, fmtNum } from "../labels";
 import type { Alert, Area, Summary } from "../types";
 
-const LV_COLORS: Record<string, string> = { informativa: "#2e90fa", preventiva: "#dc6803", alta: "#d92d20", critica: "#7a0916" };
+const LV_COLORS: Record<string, string> = { informativa: "#60a5fa", preventiva: "#f59e0b", alta: "#f87171", critica: "#e11d48" };
 
 function Kpi({ label, value, to, hint }: { label: string; value: number | string; to: string; hint?: string }) {
   return <Link to={to} className="kpi" title={hint}><span>{label}</span><b>{value}</b><small>Ver origen →</small></Link>;
@@ -72,7 +72,7 @@ export default function Dashboard() {
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={byDomain} layout="vertical" margin={{ left: 30 }}>
               <XAxis type="number" allowDecimals={false} fontSize={11} /><YAxis type="category" dataKey="l" fontSize={10} width={120} /><Tooltip />
-              <Bar dataKey="n" name="Áreas" fill="#1f6f8b" isAnimationActive={false} />
+              <Bar dataKey="n" name="Áreas" fill="#22d3ee" isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </Card>
