@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 84" width="660" height="168"><rect width="330" height="84" rx="12" fill="#eef1f4"/><g transform="translate(12 10)"><g>
+  <path d="M32 34 L56 45 L32 56 L8 45 Z" fill="#b9dde6" fill-opacity="1" stroke="#eef1f4" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M32 23 L56 34 L32 45 L8 34 Z" fill="#5fb6c9" fill-opacity="1" stroke="#eef1f4" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M32 12 L56 23 L32 34 L8 23 Z" fill="#0891b2" fill-opacity="1" stroke="#eef1f4" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M32 4 L32 56" stroke="#0f1a24" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="32" cy="23" r="3.6" fill="#eef1f4" stroke="#0f1a24" stroke-width="2.4"/>
+  <circle cx="32" cy="58" r="2.6" fill="#0f1a24"/>
+</g></g><text x="90" y="44" font-family="Inter, Segoe UI, Arial, sans-serif" font-weight="800" font-size="30" letter-spacing="4" fill="#0f1a24">SAT<tspan fill="#0891b2">·</tspan>GRD</text><text x="91" y="64" font-family="Inter, Segoe UI, Arial, sans-serif" font-weight="500" font-size="10.5" letter-spacing="2.6" fill="#8a99a7">EVIDENCIA DEL TERRITORIO</text></svg>
