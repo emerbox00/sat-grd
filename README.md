@@ -4,6 +4,14 @@
 
 SAT-GRD es una herramienta de código abierto para que las comunidades del Caribe colombiano vigilen por su cuenta su territorio y la infraestructura pública que las afecta: erosión costera, ciénagas, vías y canales sin mantenimiento. La comunidad registra fotos y mediciones, las conserva en un historial que no se puede reescribir en silencio y puede presentarlas ante una autoridad en un expediente que esa autoridad comprueba por sí misma, sin depender de quien lo produjo.
 
+## Demostración pública
+
+https://sat-grd.onrender.com, con datos simulados. Entre con `analista@satgrd.local` y la contraseña `satgrd-demo`. La aplicación de captura está en https://sat-grd.onrender.com/captura y el verificador en https://sat-grd.onrender.com/verificador.html.
+
+Corre en el plan gratuito de Render: se duerme tras 15 minutos sin visitas, tarda cerca de un minuto en despertar y al despertar vuelve a cargar la demostración desde cero.
+
+Huella de la clave con la que esta demo firma los expedientes: `F6A9 5961 A5B3 2A2E 50AA F6C0 2710 603F`. Compárela con la que muestra el verificador.
+
 ## Qué hace hoy
 
 - **Captura en campo desde el celular, sin señal.** Foto, posición GPS, fecha, hora y una nota corta, asociadas a un área. El teléfono calcula el SHA-256 de la foto en el momento de la captura. Todo queda guardado en el teléfono y se envía cuando vuelve la conexión. Es una aplicación web instalable (PWA), sin tiendas de aplicaciones.

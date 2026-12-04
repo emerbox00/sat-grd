@@ -4,6 +4,14 @@
 
 SAT-GRD is an open-source tool that lets communities on Colombia's Caribbean coast monitor their own territory and the public infrastructure that affects them: coastal erosion, wetlands (ciénagas), and roads and canals left without maintenance. The community records photos and measurements and keeps them in a history that cannot be silently rewritten. It can then present them to an authority as a case file, which that authority can check on its own without having to trust whoever produced it.
 
+## Public demo
+
+https://sat-grd.onrender.com, with simulated data. Sign in as `analista@satgrd.local`, password `satgrd-demo`. Field capture: https://sat-grd.onrender.com/captura. Verifier: https://sat-grd.onrender.com/verificador.html.
+
+It runs on Render's free plan: it sleeps after 15 minutes without visits, takes about a minute to wake up, and reloads the demo from scratch when it does.
+
+Fingerprint of the key this demo signs dossiers with: `F6A9 5961 A5B3 2A2E 50AA F6C0 2710 603F`. Compare it with the one the verifier shows.
+
 ## What it does today
 
 - **Offline field capture from a phone.** Photo, GPS position, date and time, and a short note, linked to a monitored area. The phone computes the SHA-256 of the photo at the moment of capture. Everything is stored on the phone and synced when a connection is available. It is an installable web app (PWA), with no app store involved.
