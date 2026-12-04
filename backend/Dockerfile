@@ -4,7 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN useradd -m terrascope && mkdir -p /data/storage && chown -R terrascope /app /data
-USER terrascope
+RUN useradd -m satgrd && mkdir -p /data/storage && chown -R satgrd /app /data
+USER satgrd
 EXPOSE 8000
 CMD ["sh", "./entrypoint.sh"]

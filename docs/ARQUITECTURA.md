@@ -1,4 +1,4 @@
-# Arquitectura técnica de TERRASCOPE (Fase 1)
+# Arquitectura técnica de SAT-GRD (Fase 1)
 
 ## 1. Entorno examinado y decisiones
 

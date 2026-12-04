@@ -1,4 +1,4 @@
-"""Modelo de datos de TERRASCOPE.
+"""Modelo de datos de SAT-GRD.
 
 Las geometrías se guardan como GeoJSON (WGS 84, EPSG:4326) en una columna JSON
 portable. En PostgreSQL la migración añade una columna PostGIS `geom` mantenida

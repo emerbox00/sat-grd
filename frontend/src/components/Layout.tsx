@@ -52,7 +52,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return <div className={`shell ${menu ? "menu-open" : ""}`}>
     <header className="topbar">
       <button className="hamb" onClick={() => setMenu(!menu)} aria-label="Menú">☰</button>
-      <Link to="/" className="brand"><span className="logo" aria-hidden>◐</span>TERRASCOPE</Link>
+      <Link to="/" className="brand"><span className="logo" aria-hidden>◐</span>SAT-GRD</Link>
       <select className="org" aria-label="Organización" value={org} onChange={() => {}}><option>{org}</option></select>
       <form className="search" onSubmit={search} role="search">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar área, lugar o «lat, lon»" aria-label="Búsqueda global" />

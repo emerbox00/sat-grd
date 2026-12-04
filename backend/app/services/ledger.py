@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..models import Area, Evidence, LedgerEntry, Observation, utcnow
 
 GENESIS = "0" * 64
-FORMAT = "terrascope-registro/1"
+FORMAT = "satgrd-registro/1"
 
 
 def canonical(obj) -> str:

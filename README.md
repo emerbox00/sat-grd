@@ -1,8 +1,8 @@
-# TERRASCOPE
+# SAT-GRD
 
-[English version](README.en.md)
+[English version](README.en.md) · Antes se llamaba TERRASCOPE.
 
-TERRASCOPE es una herramienta de código abierto para que las comunidades del Caribe colombiano vigilen por su cuenta su territorio y la infraestructura pública que las afecta: erosión costera, ciénagas, vías y canales sin mantenimiento. La comunidad registra fotos y mediciones, las conserva en un historial que no se puede reescribir en silencio y puede presentarlas ante una autoridad en un expediente que esa autoridad comprueba por sí misma, sin depender de quien lo produjo.
+SAT-GRD es una herramienta de código abierto para que las comunidades del Caribe colombiano vigilen por su cuenta su territorio y la infraestructura pública que las afecta: erosión costera, ciénagas, vías y canales sin mantenimiento. La comunidad registra fotos y mediciones, las conserva en un historial que no se puede reescribir en silencio y puede presentarlas ante una autoridad en un expediente que esa autoridad comprueba por sí misma, sin depender de quien lo produjo.
 
 ## Qué hace hoy
 

@@ -13,26 +13,26 @@ Si no tiene dominio, el script usa `<IP>.sslip.io`, un nombre gratuito que apunt
 Conéctese por SSH como root y ejecute:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/USUARIO/terrascope/main/deploy/instalar.sh
-bash instalar.sh https://github.com/USUARIO/terrascope.git            # o añada su dominio al final
+curl -fsSLO https://raw.githubusercontent.com/USUARIO/sat-grd/main/deploy/instalar.sh
+bash instalar.sh https://github.com/USUARIO/sat-grd.git            # o añada su dominio al final
 ```
 
-El script instala Docker, abre solo los puertos 22, 80 y 443, genera las claves en `/opt/terrascope/.env`, levanta la aplicación y muestra la huella de la clave de firma.
+El script instala Docker, abre solo los puertos 22, 80 y 443, genera las claves en `/opt/sat-grd/.env`, levanta la aplicación y muestra la huella de la clave de firma.
 
 ## 3. Después de instalar
 
-1. Guarde `SIGNING_KEY_B64` (está en `/opt/terrascope/.env`) en un lugar seguro fuera del servidor. Sin ella, los expedientes futuros se firmarían con otra huella.
+1. Guarde `SIGNING_KEY_B64` (está en `/opt/sat-grd/.env`) en un lugar seguro fuera del servidor. Sin ella, los expedientes futuros se firmarían con otra huella.
 2. Publique la huella en el README del repositorio. Es lo que una autoridad compara en el verificador.
-3. La demo usa usuarios con contraseña conocida (`terrascope-demo`), así que cualquiera puede escribir en ella. Programe el reinicio diario de los datos:
+3. La demo usa usuarios con contraseña conocida (`satgrd-demo`), así que cualquiera puede escribir en ella. Programe el reinicio diario de los datos:
    ```bash
-   (crontab -l 2>/dev/null; echo "0 3 * * * cd /opt/terrascope && bash deploy/reiniciar-demo.sh >> /var/log/terrascope-demo.log 2>&1") | crontab -
+   (crontab -l 2>/dev/null; echo "0 3 * * * cd /opt/sat-grd && bash deploy/reiniciar-demo.sh >> /var/log/satgrd-demo.log 2>&1") | crontab -
    ```
-4. Pruebe desde un celular: abra `https://SU-DOMINIO/captura`, inicie sesión con `analista@terrascope.local`, instale la aplicación («Agregar a pantalla de inicio»), active el modo avión, capture una foto y vuelva a conectarse.
+4. Pruebe desde un celular: abra `https://SU-DOMINIO/captura`, inicie sesión con `analista@satgrd.local`, instale la aplicación («Agregar a pantalla de inicio»), active el modo avión, capture una foto y vuelva a conectarse.
 
 ## Actualizar
 
 ```bash
-cd /opt/terrascope && git pull && docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+cd /opt/sat-grd && git pull && docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
 ```
 
 ## Verificador en GitHub Pages

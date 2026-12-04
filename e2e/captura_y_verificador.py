@@ -17,7 +17,7 @@ from playwright.sync_api import expect, sync_playwright
 ap = argparse.ArgumentParser()
 ap.add_argument("--url", default="http://localhost:4173")
 ap.add_argument("--shots", default="e2e-capturas")
-ap.add_argument("--password", default=os.getenv("DEMO_PASSWORD", "terrascope-demo"))
+ap.add_argument("--password", default=os.getenv("DEMO_PASSWORD", "satgrd-demo"))
 args = ap.parse_args()
 SHOTS = Path(args.shots)
 SHOTS.mkdir(parents=True, exist_ok=True)
@@ -63,7 +63,7 @@ with sync_playwright() as p:
         expect(page.get_by_role("heading", name="Captura en campo")).to_be_visible()
         expect(page.get_by_text("Con conexión")).to_be_visible()
         import time
-        token = page.evaluate("localStorage.getItem('terrascope.token')")
+        token = page.evaluate("localStorage.getItem('satgrd.token')")
         AREA = f"E2E Ciénaga {int(time.time())}"
         r = ctx.request.post(args.url + "/api/areas", headers={"Authorization": f"Bearer {token}"}, data={
             "name": AREA, "domain": "hidrologia", "responsible": "Junta de Acción Comunal (prueba)",
@@ -98,7 +98,7 @@ with sync_playwright() as p:
         import hashlib
         assert hashes == [hashlib.sha256(P1).hexdigest(), hashlib.sha256(P2).hexdigest()], "El hash del teléfono no es el SHA-256 del archivo"
         expect(page.locator(".cap-list li.pendiente")).to_have_count(2)
-        stored = page.evaluate("""() => new Promise(r => { const q = indexedDB.open('terrascope-captura'); q.onsuccess = () => {
+        stored = page.evaluate("""() => new Promise(r => { const q = indexedDB.open('satgrd-captura'); q.onsuccess = () => {
             const t = q.result.transaction('captures').objectStore('captures').getAll(); t.onsuccess = () => r(t.result.map(c => [c.status, c.photo.size, c.captured_at])); }; })""")
         assert len(stored) == 2 and all(s[0] == "pendiente" and s[1] > 1000 for s in stored), stored
         page.screenshot(path=SHOTS / "c1_sin_conexion.png", full_page=True)

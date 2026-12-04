@@ -74,7 +74,7 @@ export default function PlanDetail() {
               <Field label="Inicio"><input type="date" value={f.start_date ?? ""} onChange={set("start_date")} /></Field>
               <Field label="Fecha límite"><input type="date" value={f.due_date ?? ""} onChange={set("due_date")} /></Field>
             </div>
-            <p className="small muted">Indicadores de seguimiento: {p.tracking_indicators.join(", ") || "—"}. TERRASCOPE no inventa presupuestos: el coste solo existe si se introduce con su origen.</p>
+            <p className="small muted">Indicadores de seguimiento: {p.tracking_indicators.join(", ") || "—"}. SAT-GRD no inventa presupuestos: el coste solo existe si se introduce con su origen.</p>
           </fieldset>
         </Card>
       </form>

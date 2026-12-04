@@ -18,7 +18,7 @@ def _bool(name: str, default: bool) -> bool:
 
 @dataclass
 class Settings:
-    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./terrascope.db"))
+    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./satgrd.db"))
     secret_key: str = field(default_factory=lambda: os.getenv("SECRET_KEY", _DEV_SECRET))
     token_ttl_hours: int = field(default_factory=lambda: int(os.getenv("TOKEN_TTL_HOURS", "12")))
     storage_dir: Path = field(default_factory=lambda: Path(os.getenv("STORAGE_DIR", "./storage")))
@@ -28,7 +28,7 @@ class Settings:
     )
     nominatim_url: str = field(default_factory=lambda: os.getenv("NOMINATIM_URL", "https://nominatim.openstreetmap.org"))
     nominatim_user_agent: str = field(
-        default_factory=lambda: os.getenv("NOMINATIM_USER_AGENT", "TERRASCOPE/0.1 (configure-un-contacto@ejemplo.org)")
+        default_factory=lambda: os.getenv("NOMINATIM_USER_AGENT", "SAT-GRD/0.1 (configure-un-contacto@ejemplo.org)")
     )
     copernicus_stac_url: str = field(
         default_factory=lambda: os.getenv("COPERNICUS_STAC_URL", "https://stac.dataspace.copernicus.eu/v1")
@@ -38,7 +38,7 @@ class Settings:
     external_timeout_s: float = field(default_factory=lambda: float(os.getenv("EXTERNAL_TIMEOUT_S", "8")))
     max_cloud_cover_pct: float = field(default_factory=lambda: float(os.getenv("MAX_CLOUD_COVER_PCT", "60")))
     login_rate_per_min: int = field(default_factory=lambda: int(os.getenv("LOGIN_RATE_PER_MIN", "10")))
-    instance_name: str = field(default_factory=lambda: os.getenv("INSTANCE_NAME", "TERRASCOPE (instancia de desarrollo)"))
+    instance_name: str = field(default_factory=lambda: os.getenv("INSTANCE_NAME", "SAT-GRD (instancia de desarrollo)"))
     public_url: str = field(default_factory=lambda: os.getenv("PUBLIC_URL", "http://localhost:8080"))
     verifier_url: str = field(default_factory=lambda: os.getenv("VERIFIER_URL", "/verificador.html"))
     signing_key_b64: str | None = field(default_factory=lambda: os.getenv("SIGNING_KEY_B64") or None)

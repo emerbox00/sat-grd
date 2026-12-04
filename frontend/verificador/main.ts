@@ -28,7 +28,7 @@ async function readFiles(list: FileList | File[]) {
     } else if (f.name.toLowerCase().endsWith(".json")) {
       try {
         const j = JSON.parse(new TextDecoder().decode(data));
-        if (j?.formato === "terrascope-expediente") { pending.doc = j; continue; }
+        if (j?.formato === "satgrd-expediente") { pending.doc = j; continue; }
       } catch { /* no es JSON: se trata como evidencia */ }
       pending.files.push({ name: f.name, data });
     } else {

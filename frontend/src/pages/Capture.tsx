@@ -104,7 +104,7 @@ export default function CapturePage() {
 
   return <div className="cap">
     <header className="cap-h">
-      <Link to="/" className="cap-brand">◐ TERRASCOPE</Link>
+      <Link to="/" className="cap-brand">◐ SAT-GRD</Link>
       <span className={`net ${online ? "on" : "off"}`} role="status">{online ? "● Con conexión" : "○ Sin conexión: se guarda en el teléfono"}</span>
     </header>
     <h1>Captura en campo</h1>

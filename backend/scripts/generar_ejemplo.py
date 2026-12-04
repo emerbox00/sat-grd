@@ -15,7 +15,7 @@ from pathlib import Path
 out = Path(sys.argv[1] if len(sys.argv) > 1 else "expediente-ejemplo.zip").resolve()
 tmp = Path(tempfile.mkdtemp(prefix="ts-ejemplo-"))
 os.environ.update(DATABASE_URL=f"sqlite:///{tmp / 'ej.db'}", STORAGE_DIR=str(tmp / "st"), SECRET_KEY="ejemplo",
-                  INSTANCE_NAME="TERRASCOPE · expediente de EJEMPLO (datos simulados)",
+                  INSTANCE_NAME="SAT-GRD · expediente de EJEMPLO (datos simulados)",
                   PUBLIC_URL="https://ejemplo.invalid", VERIFIER_URL="verificador.html")
 os.environ.pop("SIGNING_KEY_B64", None)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

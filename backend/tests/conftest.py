@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-_TMP = Path(tempfile.mkdtemp(prefix="terrascope-test-"))
+_TMP = Path(tempfile.mkdtemp(prefix="satgrd-test-"))
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_TMP / 'test.db'}"
 os.environ["STORAGE_DIR"] = str(_TMP / "storage")
 os.environ.setdefault("SECRET_KEY", "test-secret")
@@ -19,7 +19,7 @@ from app.main import app  # noqa: E402
 from app.seed import seed_org, seed_sources  # noqa: E402
 
 BACKEND = Path(__file__).resolve().parents[1]
-PWD = "terrascope-demo"
+PWD = "satgrd-demo"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -53,17 +53,17 @@ def _login(client, email):
 
 @pytest.fixture(scope="session")
 def analyst(client):
-    return _login(client, "analista@terrascope.local")
+    return _login(client, "analista@satgrd.local")
 
 
 @pytest.fixture(scope="session")
 def admin(client):
-    return _login(client, "admin@terrascope.local")
+    return _login(client, "admin@satgrd.local")
 
 
 @pytest.fixture(scope="session")
 def viewer(client):
-    return _login(client, "observador@terrascope.local")
+    return _login(client, "observador@satgrd.local")
 
 
 def square(lon, lat, d):

@@ -26,7 +26,7 @@ SOURCES = [
     dict(code="manual", name="Carga manual y archivos del usuario", adapter="manual",
          data_type="Mediciones, inspecciones, fotografías, CSV, GeoJSON", coverage="Según carga",
          period="Según carga", spatial_resolution="Según archivo", update_frequency="A demanda",
-         auth_required="Usuario de TERRASCOPE", license="Responsabilidad de quien carga los datos",
+         auth_required="Usuario de SAT-GRD", license="Responsabilidad de quien carga los datos",
          limitations="La calidad depende del registro. Se exige fecha de adquisición."),
     dict(code="copernicus_stac", name="Copernicus Data Space Ecosystem — catálogo STAC", adapter="copernicus_stac",
          data_type="Catálogo de escenas Sentinel-1/2/3/5P", coverage="Global", period="2014–actualidad",
@@ -53,7 +53,7 @@ SOURCES = [
     dict(code="gnss_topo", name="GNSS y levantamientos topográficos", adapter="manual",
          data_type="Coordenadas y desplazamientos de puntos de control", coverage="Puntos instrumentados",
          period="Según campañas", spatial_resolution="Milimétrica a centimétrica", update_frequency="Según campaña",
-         auth_required="Usuario de TERRASCOPE", license="Del propietario de la medición",
+         auth_required="Usuario de SAT-GRD", license="Del propietario de la medición",
          limitations="En Fase 1 se cargan manualmente o por CSV."),
 ]
 
@@ -67,14 +67,14 @@ def seed_sources(db: Session) -> None:
 
 def seed_org(db: Session) -> tuple[Organization, dict[str, User]]:
     org = db.scalars(select(Organization).where(Organization.name == "Organización de demostración")).first()
-    pwd = os.getenv("DEMO_PASSWORD", "terrascope-demo")
+    pwd = os.getenv("DEMO_PASSWORD", "satgrd-demo")
     if org is None:
         org = Organization(name="Organización de demostración")
         db.add(org)
         db.flush()
     users = {}
     for role, name in (("admin", "Administración Demo"), ("analista", "Analista Demo"), ("observador", "Observador Demo")):
-        email = f"{role}@terrascope.local"
+        email = f"{role}@satgrd.local"
         u = db.scalars(select(User).where(User.email == email)).first()
         if u is None:
             u = User(org_id=org.id, email=email, name=name, role=role, password_hash=hash_password(pwd))

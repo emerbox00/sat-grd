@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Verificador de expedientes · TERRASCOPE</title>
-  <meta name="description" content="Compruebe en su navegador que un expediente de TERRASCOPE y sus fotografías no fueron alterados." />
+  <title>Verificador de expedientes · SAT-GRD</title>
+  <meta name="description" content="Compruebe en su navegador que un expediente de SAT-GRD y sus fotografías no fueron alterados." />
 </head>
 <body>
   <header>
-    <p class="brand">◐ TERRASCOPE</p>
+    <p class="brand">◐ SAT-GRD</p>
     <h1>Verificador público de expedientes</h1>
-    <p class="lead">Cualquier persona puede comprobar aquí, sin cuenta y sin conexión con TERRASCOPE, que un expediente y sus fotografías son los mismos que se registraron. Los archivos se revisan en este navegador y no se envían a ningún servidor.</p>
+    <p class="lead">Cualquier persona puede comprobar aquí, sin cuenta y sin conexión con SAT-GRD, que un expediente y sus fotografías son los mismos que se registraron. Los archivos se revisan en este navegador y no se envían a ningún servidor.</p>
   </header>
   <main>
     <section class="card">
@@ -33,7 +33,7 @@
     <section class="card how">
       <h2>Cómo funciona</h2>
       <p>Cada registro del expediente lleva un resumen SHA-256 que incluye el resumen del registro anterior, como los eslabones de una cadena. Si alguien cambia, borra o reordena un registro, la cadena se rompe. El servidor que emitió el expediente lo firma con una clave Ed25519. Para cada fotografía que usted cargue, este verificador calcula su SHA-256 y lo busca entre las evidencias registradas.</p>
-      <p>Código abierto: la lógica de esta página está en <code>frontend/src/verify/core.ts</code> del repositorio de TERRASCOPE y puede revisarse o reimplementarse con el formato documentado en <code>docs/FORMATO_EXPEDIENTE.md</code>.</p>
+      <p>Código abierto: la lógica de esta página está en <code>frontend/src/verify/core.ts</code> del repositorio de SAT-GRD y puede revisarse o reimplementarse con el formato documentado en <code>docs/FORMATO_EXPEDIENTE.md</code>.</p>
     </section>
   </main>
   <script type="module" src="./main.ts"></script>

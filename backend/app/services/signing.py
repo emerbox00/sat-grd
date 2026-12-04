@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from ..config import settings
 
-log = logging.getLogger("terrascope.signing")
+log = logging.getLogger("satgrd.signing")
 
 
 @lru_cache(maxsize=1)

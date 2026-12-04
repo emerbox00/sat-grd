@@ -2,7 +2,7 @@ import { sha256Hex } from "../verify/core";
 
 /** Debe coincidir carácter a carácter con backend/app/api/capture.py:canonical_record. */
 export function canonicalRecord(r: { client_uuid: string; area_id: string; captured_at: string; lat: string; lon: string; accuracy: string; photo_sha256: string; note: string }) {
-  return ["terrascope-captura/1", r.client_uuid, r.area_id, r.captured_at, r.lat, r.lon, r.accuracy, r.photo_sha256, r.note].join("\n");
+  return ["satgrd-captura/1", r.client_uuid, r.area_id, r.captured_at, r.lat, r.lon, r.accuracy, r.photo_sha256, r.note].join("\n");
 }
 
 export async function recordHash(r: Parameters<typeof canonicalRecord>[0]) {

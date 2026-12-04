@@ -1,8 +1,8 @@
-# TERRASCOPE
+# SAT-GRD
 
-[Versión en español](README.md)
+[Versión en español](README.md) · Formerly named TERRASCOPE.
 
-TERRASCOPE is an open-source tool that lets communities on Colombia's Caribbean coast monitor their own territory and the public infrastructure that affects them: coastal erosion, wetlands (ciénagas), and roads and canals left without maintenance. The community records photos and measurements and keeps them in a history that cannot be silently rewritten. It can then present them to an authority as a case file, which that authority can check on its own without having to trust whoever produced it.
+SAT-GRD is an open-source tool that lets communities on Colombia's Caribbean coast monitor their own territory and the public infrastructure that affects them: coastal erosion, wetlands (ciénagas), and roads and canals left without maintenance. The community records photos and measurements and keeps them in a history that cannot be silently rewritten. It can then present them to an authority as a case file, which that authority can check on its own without having to trust whoever produced it.
 
 ## What it does today
 

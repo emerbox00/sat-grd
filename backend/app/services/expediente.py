@@ -13,7 +13,7 @@ from ..config import settings
 from ..models import Area, Evidence, Observation
 from . import ledger, signing, storage
 
-FORMAT = "terrascope-expediente"
+FORMAT = "satgrd-expediente"
 FORMAT_VERSION = "1.0"
 
 LIMITS = [
@@ -113,7 +113,7 @@ def build_zip(db: Session, area: Area, role: str, pdf: bytes) -> bytes:
             if p.exists():
                 z.writestr(f"evidencias/{ev.sha256[:12]}_{storage.safe_name(ev.filename)}", p.read_bytes())
         z.writestr("LEEME.txt", (
-            f"Expediente TERRASCOPE del área {area.code} ({area.name}).\n\n"
+            f"Expediente SAT-GRD del área {area.code} ({area.name}).\n\n"
             "Para comprobarlo, abra el verificador público y cargue este ZIP completo (o expediente.json y los "
             f"archivos de la carpeta evidencias):\n{settings.verifier_url}\n\n"
             "El verificador trabaja en su navegador: los archivos no se envían a ningún servidor.\n\n"

@@ -1,22 +1,22 @@
-# TERRASCOPE — entorno reproducible de desarrollo
+# SAT-GRD — entorno reproducible de desarrollo
 # Uso: cp .env.example .env  &&  docker compose up --build
 services:
   db:
     image: postgis/postgis:16-3.4
     environment:
-      POSTGRES_DB: terrascope
-      POSTGRES_USER: terrascope
+      POSTGRES_DB: satgrd
+      POSTGRES_USER: satgrd
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD en .env}
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U terrascope -d terrascope"]
+      test: ["CMD-SHELL", "pg_isready -U satgrd -d satgrd"]
       interval: 5s
       retries: 20
   backend:
     build: ./backend
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://terrascope:${POSTGRES_PASSWORD}@db:5432/terrascope
+      DATABASE_URL: postgresql+psycopg://satgrd:${POSTGRES_PASSWORD}@db:5432/satgrd
       STORAGE_DIR: /data/storage
       DEMO_SEED: ${DEMO_SEED:-false}
     volumes: [storage:/data/storage]

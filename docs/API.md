@@ -1,4 +1,4 @@
-# API de TERRASCOPE
+# API de SAT-GRD
 
 La especificación OpenAPI completa está en `docs/openapi.json` y, con el backend en marcha, en `http://localhost:8000/docs` (Swagger) y `/redoc`.
 
@@ -15,7 +15,7 @@ Todas las rutas, salvo `POST /api/auth/login` y `GET /api/health`, requieren la 
 
 ```bash
 TOKEN=$(curl -s -X POST localhost:8000/api/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"analista@terrascope.local","password":"..."}' | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
+  -d '{"email":"analista@satgrd.local","password":"..."}' | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
 H="Authorization: Bearer $TOKEN"
 
 # Crear un área

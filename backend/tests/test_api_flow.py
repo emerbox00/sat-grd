@@ -28,7 +28,7 @@ def obs(client, h, area_id, days_ago, value, variable="desplazamiento_vertical_m
 def test_auth(client):
     assert client.get("/api/areas").status_code == 401
     assert client.get("/api/areas", headers={"Authorization": "Bearer basura.firma"}).status_code == 401
-    r = client.post("/api/auth/login", json={"email": "analista@terrascope.local", "password": "mal"})
+    r = client.post("/api/auth/login", json={"email": "analista@satgrd.local", "password": "mal"})
     assert r.status_code == 401
 
 
@@ -314,7 +314,7 @@ def test_demo_seed_is_flagged_and_generates_alerts(client, analyst):
     from app.seed import seed_demo
 
     with SessionLocal() as db:
-        users = {u.role: u for u in db.scalars(select(User).where(User.email.like("%@terrascope.local"))).all()}
+        users = {u.role: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
         seed_demo(db, users)
         db.commit()
     areas = [a for a in client.get("/api/areas", headers=analyst).json() if a["is_simulated"]]

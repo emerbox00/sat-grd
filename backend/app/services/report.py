@@ -53,7 +53,7 @@ def _chart(variable: str, pts: list[tuple[float, float]], unit: str) -> Drawing:
 def build_pdf(area, observations, results, alerts, plans, catalog, user_name) -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.6 * cm,
-                            bottomMargin=1.6 * cm, title=f"TERRASCOPE — {area.name}")
+                            bottomMargin=1.6 * cm, title=f"SAT-GRD — {area.name}")
     ss = getSampleStyleSheet()
     h1, h2 = ss["Heading1"], ParagraphStyle("h2", parent=ss["Heading2"], fontSize=11, spaceBefore=10)
     body = ParagraphStyle("b", parent=ss["BodyText"], fontSize=8.5, leading=11)
@@ -61,7 +61,7 @@ def build_pdf(area, observations, results, alerts, plans, catalog, user_name) ->
     P = lambda t, s=body: Paragraph(str(t).replace("&", "&amp;").replace("<", "&lt;"), s)  # noqa: E731
     story = []
     now = utcnow()
-    story.append(P(f"TERRASCOPE · Informe técnico de área", small))
+    story.append(P(f"SAT-GRD · Informe técnico de área", small))
     story.append(Paragraph(area.name.replace("&", "&amp;"), h1))
     if area.is_simulated:
         story.append(P("ATENCIÓN: esta área contiene DATOS SIMULADOS de demostración. No usar para decisiones.",
@@ -157,7 +157,7 @@ def build_expediente_pdf(doc: dict) -> bytes:
     esc = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")  # noqa: E731
     P = lambda t, s=body: Paragraph(esc(t), s)  # noqa: E731
     a, f, ch = doc["area"], doc["firma"], doc["cadena"]
-    st = [P("TERRASCOPE · Expediente verificable", small), Paragraph(esc(f"{a['nombre']} ({a['codigo']})"), h1)]
+    st = [P("SAT-GRD · Expediente verificable", small), Paragraph(esc(f"{a['nombre']} ({a['codigo']})"), h1)]
     if a["simulada"]:
         st.append(P("ATENCIÓN: área con DATOS SIMULADOS de demostración. No describe hechos reales.",
                     PS("w", parent=body, textColor=colors.HexColor("#b42318"), fontName="Helvetica-Bold")))

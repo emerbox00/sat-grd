@@ -1,6 +1,6 @@
 # Formato del expediente verificable (versión 1.0)
 
-Este documento describe el formato con suficiente detalle para que cualquiera escriba su propio verificador sin usar el código de TERRASCOPE. Se publica bajo CC BY 4.0 (ver `docs/LICENSE-CC-BY-4.0.txt`).
+Este documento describe el formato con suficiente detalle para que cualquiera escriba su propio verificador sin usar el código de SAT-GRD. Se publica bajo CC BY 4.0 (ver `docs/LICENSE-CC-BY-4.0.txt`).
 
 ## Archivos
 
@@ -43,7 +43,7 @@ Los registros anteriores a la existencia de la cadena llevan `"registro_retroact
 El teléfono resume este texto, con las líneas separadas por `\n`:
 
 ```
-terrascope-captura/1
+satgrd-captura/1
 <client_uuid>
 <area_id>
 <captured_at en ISO 8601 con Z, tal como se envía>
@@ -61,7 +61,7 @@ El servidor lo recalcula con los valores recibidos. Si no coincide, marca `hash_
 `firma.mensaje` es exactamente:
 
 ```
-terrascope-expediente/1.0
+satgrd-expediente/1.0
 area:<id del área>
 generado:<generado_en>
 entradas:<número de entradas>

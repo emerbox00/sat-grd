@@ -11,10 +11,10 @@ from .api import alerts, analysis, areas, auth, capture, exports, misc, observat
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-log = logging.getLogger("terrascope")
+log = logging.getLogger("satgrd")
 
 app = FastAPI(
-    title="TERRASCOPE API",
+    title="SAT-GRD API",
     version="0.1.0",
     description="Plataforma de monitoreo geoespacial, infraestructural y territorial — Fase 1.",
 )

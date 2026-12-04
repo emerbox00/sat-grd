@@ -16,7 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 ap = argparse.ArgumentParser()
 ap.add_argument("--url", default="http://localhost:4173")
 ap.add_argument("--shots", default="e2e-capturas")
-ap.add_argument("--password", default=os.getenv("DEMO_PASSWORD", "terrascope-demo"))
+ap.add_argument("--password", default=os.getenv("DEMO_PASSWORD", "satgrd-demo"))
 args = ap.parse_args()
 SHOTS = Path(args.shots)
 SHOTS.mkdir(parents=True, exist_ok=True)

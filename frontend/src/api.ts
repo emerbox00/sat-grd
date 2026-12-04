@@ -1,5 +1,5 @@
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) || "/api";
-const KEY = "terrascope.token";
+const KEY = "satgrd.token";
 
 export class ApiError extends Error {
   status: number;
@@ -45,7 +45,7 @@ async function request<T>(method: string, path: string, body?: unknown, raw = fa
   try {
     res = await fetch(`${BASE}${path}`, { method, headers, body: payload });
   } catch {
-    throw new ApiError(0, "No se pudo contactar con el servidor de TERRASCOPE. ¿Está en marcha el backend?");
+    throw new ApiError(0, "No se pudo contactar con el servidor de SAT-GRD. ¿Está en marcha el backend?");
   }
   if (res.status === 401 && !path.startsWith("/auth/login")) { token.clear(); onUnauthorized(); }
   if (!res.ok) {

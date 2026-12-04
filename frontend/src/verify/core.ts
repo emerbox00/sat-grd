@@ -1,5 +1,5 @@
 /**
- * Verificación de expedientes TERRASCOPE. Sin dependencias del DOM: se prueba con vitest
+ * Verificación de expedientes SAT-GRD. Sin dependencias del DOM: se prueba con vitest
  * y la usa la página pública del verificador. Debe dar el mismo resultado que
  * backend/app/services/expediente.py:verify_dict.
  */
@@ -63,7 +63,7 @@ export async function verifyChain(entries: ChainEntry[]): Promise<string[]> {
 export function manifest(doc: Expediente) {
   const n = doc.cadena.entradas.length;
   const head = n ? doc.cadena.entradas[n - 1].hash : GENESIS;
-  return `terrascope-expediente/${doc.version_formato}\narea:${doc.area.id}\ngenerado:${doc.generado_en}\nentradas:${n}\ncabeza:${head}`;
+  return `satgrd-expediente/${doc.version_formato}\narea:${doc.area.id}\ngenerado:${doc.generado_en}\nentradas:${n}\ncabeza:${head}`;
 }
 
 export async function fingerprint(publicB64: string) {
@@ -109,7 +109,7 @@ export interface Report {
 }
 
 export async function verifyExpediente(doc: Expediente, files: { name: string; data: Uint8Array }[]): Promise<Report> {
-  if (doc?.formato !== "terrascope-expediente" || !doc.cadena?.entradas) throw new Error("El archivo no es un expediente de TERRASCOPE.");
+  if (doc?.formato !== "satgrd-expediente" || !doc.cadena?.entradas) throw new Error("El archivo no es un expediente de SAT-GRD.");
   const chainProblems = await verifyChain(doc.cadena.entradas);
   const signature = verifySignature(doc);
   const parsed = parseChain(doc);

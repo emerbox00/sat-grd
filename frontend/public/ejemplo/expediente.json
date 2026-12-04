@@ -1,16 +1,16 @@
 {
-  "formato": "terrascope-expediente",
+  "formato": "satgrd-expediente",
   "version_formato": "1.0",
-  "generado_en": "2026-12-03T21:26:11.375Z",
+  "generado_en": "2026-12-04T01:53:18.076Z",
   "generado_por_rol": "analista",
   "instancia": {
-    "nombre": "TERRASCOPE · expediente de EJEMPLO (datos simulados)",
+    "nombre": "SAT-GRD · expediente de EJEMPLO (datos simulados)",
     "url": "https://ejemplo.invalid"
   },
   "verificador": "verificador.html",
   "area": {
-    "id": "6d164b7d-ce7e-4925-8187-4290fb23595b",
-    "codigo": "AR-BAF78F5A",
+    "id": "d0c3044f-a8c9-4dec-a673-2dfa3e49b1de",
+    "codigo": "AR-E10834E0",
     "nombre": "[SIMULADO] Ciénaga de ejemplo",
     "dominio": "hidrologia",
     "geometria": {
@@ -48,69 +48,69 @@
     "regla": "hash = SHA-256(hash_anterior + '\\n' + contenido); la primera entrada enlaza con 64 ceros",
     "genesis": "0000000000000000000000000000000000000000000000000000000000000000",
     "total": 7,
-    "cabeza": "bc50d9a9fbb6854b51440cccf190ee2b09b5b55112daf93d882f10e49fdbb3b1",
+    "cabeza": "96df73c44ca9e0ecc043f8ff11948e90425ac796e75c9688c1dfc91ae2dafe87",
     "entradas": [
       {
         "secuencia": 1,
         "tipo": "area_creada",
-        "contenido": "{\"area\":{\"area_id\":\"6d164b7d-ce7e-4925-8187-4290fb23595b\",\"codigo\":\"AR-BAF78F5A\",\"crs\":\"EPSG:4326\",\"dominio\":\"hidrologia\",\"geometria\":{\"coordinates\":[[[-74.52,10.95],[-74.5,10.95],[-74.5,10.97],[-74.52,10.97],[-74.52,10.95]]],\"type\":\"Polygon\"},\"nombre\":\"[SIMULADO] Ciénaga de ejemplo\",\"simulada\":true},\"formato\":\"terrascope-registro/1\",\"secuencia\":1,\"tipo\":\"area_creada\"}",
+        "contenido": "{\"area\":{\"area_id\":\"d0c3044f-a8c9-4dec-a673-2dfa3e49b1de\",\"codigo\":\"AR-E10834E0\",\"crs\":\"EPSG:4326\",\"dominio\":\"hidrologia\",\"geometria\":{\"coordinates\":[[[-74.52,10.95],[-74.5,10.95],[-74.5,10.97],[-74.52,10.97],[-74.52,10.95]]],\"type\":\"Polygon\"},\"nombre\":\"[SIMULADO] Ciénaga de ejemplo\",\"simulada\":true},\"formato\":\"satgrd-registro/1\",\"secuencia\":1,\"tipo\":\"area_creada\"}",
         "hash_anterior": "0000000000000000000000000000000000000000000000000000000000000000",
-        "hash": "98effd8e5a9f2658617e76e79adfa884d84b0d02dac31def5955837206db241c"
+        "hash": "a7d08adfd33cd15a4634427a64518e81ae7d65d56dcd94d1cda18cce13892334"
       },
       {
         "secuencia": 2,
         "tipo": "observacion",
-        "contenido": "{\"formato\":\"terrascope-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-09-14T15:20:00.000Z\",\"fecha_recepcion\":\"2026-09-14T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.5112345,10.9612345],\"type\":\"Point\"},\"gps_precision_m\":6.0,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"Orilla erosionada junto al muelle (ejemplo)\",\"observacion_id\":\"048087f6-636d-45f6-84a6-c82651b6b982\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":2,\"tipo\":\"observacion\"}",
-        "hash_anterior": "98effd8e5a9f2658617e76e79adfa884d84b0d02dac31def5955837206db241c",
-        "hash": "260352ea5c49cb10ec0b0c23b0ad0bdbd1fe1ace82f9fa26052052193ad60df6"
+        "contenido": "{\"formato\":\"satgrd-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-09-14T15:20:00.000Z\",\"fecha_recepcion\":\"2026-09-14T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.5112345,10.9612345],\"type\":\"Point\"},\"gps_precision_m\":6.0,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"Orilla erosionada junto al muelle (ejemplo)\",\"observacion_id\":\"430aee5e-f993-46ef-9955-09999021fe90\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":2,\"tipo\":\"observacion\"}",
+        "hash_anterior": "a7d08adfd33cd15a4634427a64518e81ae7d65d56dcd94d1cda18cce13892334",
+        "hash": "fa27dca95233d4e947b99767fc3e6c22ebe6257613c76464b5125d17fff84408"
       },
       {
         "secuencia": 3,
         "tipo": "evidencia",
-        "contenido": "{\"evidencia\":{\"archivo\":\"captura_1.jpg\",\"bytes\":21267,\"evidencia_id\":\"c1c25390-7203-41fc-8bcb-b6ec2c8068b3\",\"fecha_recepcion\":\"2026-12-03T21:26:11.348Z\",\"hash_coincide\":true,\"observacion_id\":\"048087f6-636d-45f6-84a6-c82651b6b982\",\"sha256\":\"e127f4dcaad1b23e40028e3f7c70595c1194537c32af56d0a62458616888f583\",\"sha256_dispositivo\":\"e127f4dcaad1b23e40028e3f7c70595c1194537c32af56d0a62458616888f583\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"terrascope-registro/1\",\"secuencia\":3,\"tipo\":\"evidencia\"}",
-        "hash_anterior": "260352ea5c49cb10ec0b0c23b0ad0bdbd1fe1ace82f9fa26052052193ad60df6",
-        "hash": "62b1e6cee18caae5b9a09651554d9194e0098c5e579eceb5e001e7b80098f24e"
+        "contenido": "{\"evidencia\":{\"archivo\":\"captura_1.jpg\",\"bytes\":21267,\"evidencia_id\":\"64c86eff-5fb9-4051-99fc-de6dff505216\",\"fecha_recepcion\":\"2026-12-04T01:53:18.050Z\",\"hash_coincide\":true,\"observacion_id\":\"430aee5e-f993-46ef-9955-09999021fe90\",\"sha256\":\"e127f4dcaad1b23e40028e3f7c70595c1194537c32af56d0a62458616888f583\",\"sha256_dispositivo\":\"e127f4dcaad1b23e40028e3f7c70595c1194537c32af56d0a62458616888f583\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"satgrd-registro/1\",\"secuencia\":3,\"tipo\":\"evidencia\"}",
+        "hash_anterior": "fa27dca95233d4e947b99767fc3e6c22ebe6257613c76464b5125d17fff84408",
+        "hash": "0e837e1f05cedf33e91e22d54f873c187bb7267b56ed4fc85be695df06daf088"
       },
       {
         "secuencia": 4,
         "tipo": "observacion",
-        "contenido": "{\"formato\":\"terrascope-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-11-13T15:20:00.000Z\",\"fecha_recepcion\":\"2026-11-13T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.511229,10.9612401],\"type\":\"Point\"},\"gps_precision_m\":8.5,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"La orilla avanzó hacia el camino (ejemplo)\",\"observacion_id\":\"4efc709e-1d95-4f7b-873c-587a49b28ad1\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":4,\"tipo\":\"observacion\"}",
-        "hash_anterior": "62b1e6cee18caae5b9a09651554d9194e0098c5e579eceb5e001e7b80098f24e",
-        "hash": "9d1413e6ed71030118f17073a8c4d6677ba9b1635434d80633343a7a23d28863"
+        "contenido": "{\"formato\":\"satgrd-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-11-13T15:20:00.000Z\",\"fecha_recepcion\":\"2026-11-13T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.511229,10.9612401],\"type\":\"Point\"},\"gps_precision_m\":8.5,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"La orilla avanzó hacia el camino (ejemplo)\",\"observacion_id\":\"fbd706b9-08b1-4054-92e7-8aa0e66ae192\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":4,\"tipo\":\"observacion\"}",
+        "hash_anterior": "0e837e1f05cedf33e91e22d54f873c187bb7267b56ed4fc85be695df06daf088",
+        "hash": "478c7e05e4497e6125586267b18f76723dd7ee9eb8d63cabd18f7b0f0cd4360b"
       },
       {
         "secuencia": 5,
         "tipo": "evidencia",
-        "contenido": "{\"evidencia\":{\"archivo\":\"captura_2.jpg\",\"bytes\":20629,\"evidencia_id\":\"ae31b94f-2120-40ce-8f40-e545db0bdae2\",\"fecha_recepcion\":\"2026-12-03T21:26:11.352Z\",\"hash_coincide\":true,\"observacion_id\":\"4efc709e-1d95-4f7b-873c-587a49b28ad1\",\"sha256\":\"43f4624a070a95d21fdedba5f670f6d17b31c7ab80260ac56f58f35b99f766d5\",\"sha256_dispositivo\":\"43f4624a070a95d21fdedba5f670f6d17b31c7ab80260ac56f58f35b99f766d5\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"terrascope-registro/1\",\"secuencia\":5,\"tipo\":\"evidencia\"}",
-        "hash_anterior": "9d1413e6ed71030118f17073a8c4d6677ba9b1635434d80633343a7a23d28863",
-        "hash": "eba92beb920a34fb33633e9977757b5e5de3c37610b6daceeb7372c523af7ae9"
+        "contenido": "{\"evidencia\":{\"archivo\":\"captura_2.jpg\",\"bytes\":20629,\"evidencia_id\":\"49c3ac7d-d0f9-4bbb-8553-f5e7ecd864cc\",\"fecha_recepcion\":\"2026-12-04T01:53:18.054Z\",\"hash_coincide\":true,\"observacion_id\":\"fbd706b9-08b1-4054-92e7-8aa0e66ae192\",\"sha256\":\"43f4624a070a95d21fdedba5f670f6d17b31c7ab80260ac56f58f35b99f766d5\",\"sha256_dispositivo\":\"43f4624a070a95d21fdedba5f670f6d17b31c7ab80260ac56f58f35b99f766d5\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"satgrd-registro/1\",\"secuencia\":5,\"tipo\":\"evidencia\"}",
+        "hash_anterior": "478c7e05e4497e6125586267b18f76723dd7ee9eb8d63cabd18f7b0f0cd4360b",
+        "hash": "d8bf1e97be15c960f61fc39f1777081d99da5959ab5fed9d74aa65f6885c42e4"
       },
       {
         "secuencia": 6,
         "tipo": "observacion",
-        "contenido": "{\"formato\":\"terrascope-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-11-14T15:20:00.000Z\",\"fecha_recepcion\":\"2026-11-14T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.5150222,10.9581111],\"type\":\"Point\"},\"gps_precision_m\":12.0,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"Canal tapado por sedimento (ejemplo)\",\"observacion_id\":\"a4dfb097-7878-409e-a8d7-e5549128b20a\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":6,\"tipo\":\"observacion\"}",
-        "hash_anterior": "eba92beb920a34fb33633e9977757b5e5de3c37610b6daceeb7372c523af7ae9",
-        "hash": "10e8ea48e3c99701e9e5139e9dcb06a04b509dbc571551a452a08e902ebeec38"
+        "contenido": "{\"formato\":\"satgrd-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-11-14T15:20:00.000Z\",\"fecha_recepcion\":\"2026-11-14T18:32:00.000Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.5150222,10.9581111],\"type\":\"Point\"},\"gps_precision_m\":12.0,\"hash_registro_dispositivo\":null,\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"Canal tapado por sedimento (ejemplo)\",\"observacion_id\":\"6fa8601d-7e0a-4b3a-a592-643c4573b355\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":true,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":6,\"tipo\":\"observacion\"}",
+        "hash_anterior": "d8bf1e97be15c960f61fc39f1777081d99da5959ab5fed9d74aa65f6885c42e4",
+        "hash": "413010c2536b7ae9ce2c19be962292350a33b2e151ceee4736df077d0cf570e0"
       },
       {
         "secuencia": 7,
         "tipo": "evidencia",
-        "contenido": "{\"evidencia\":{\"archivo\":\"captura_3.jpg\",\"bytes\":21745,\"evidencia_id\":\"e2eb423b-f2a5-4b90-aeff-0553a91acfd8\",\"fecha_recepcion\":\"2026-12-03T21:26:11.355Z\",\"hash_coincide\":true,\"observacion_id\":\"a4dfb097-7878-409e-a8d7-e5549128b20a\",\"sha256\":\"074dcdadba3fdcd3a47becf9eb3c896661cc39127556d0c15da62c7d273fc4d8\",\"sha256_dispositivo\":\"074dcdadba3fdcd3a47becf9eb3c896661cc39127556d0c15da62c7d273fc4d8\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"terrascope-registro/1\",\"secuencia\":7,\"tipo\":\"evidencia\"}",
-        "hash_anterior": "10e8ea48e3c99701e9e5139e9dcb06a04b509dbc571551a452a08e902ebeec38",
-        "hash": "bc50d9a9fbb6854b51440cccf190ee2b09b5b55112daf93d882f10e49fdbb3b1"
+        "contenido": "{\"evidencia\":{\"archivo\":\"captura_3.jpg\",\"bytes\":21745,\"evidencia_id\":\"a9d8ce7e-759c-42ec-9ad9-fe796e5d36b0\",\"fecha_recepcion\":\"2026-12-04T01:53:18.057Z\",\"hash_coincide\":true,\"observacion_id\":\"6fa8601d-7e0a-4b3a-a592-643c4573b355\",\"sha256\":\"074dcdadba3fdcd3a47becf9eb3c896661cc39127556d0c15da62c7d273fc4d8\",\"sha256_dispositivo\":\"074dcdadba3fdcd3a47becf9eb3c896661cc39127556d0c15da62c7d273fc4d8\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"satgrd-registro/1\",\"secuencia\":7,\"tipo\":\"evidencia\"}",
+        "hash_anterior": "413010c2536b7ae9ce2c19be962292350a33b2e151ceee4736df077d0cf570e0",
+        "hash": "96df73c44ca9e0ecc043f8ff11948e90425ac796e75c9688c1dfc91ae2dafe87"
       }
     ]
   },
   "firma": {
     "algoritmo": "Ed25519",
-    "clave_publica": "Pym1iuNQ6kraS/t7dFEr4a2Utz+aGWPHFi2lcZZx81A=",
-    "huella": "1DC0 0582 5645 6685 D578 4E32 4FCB DD5B",
-    "mensaje": "terrascope-expediente/1.0\narea:6d164b7d-ce7e-4925-8187-4290fb23595b\ngenerado:2026-12-03T21:26:11.375Z\nentradas:7\ncabeza:bc50d9a9fbb6854b51440cccf190ee2b09b5b55112daf93d882f10e49fdbb3b1",
-    "firma": "3E4xL9cEtFgbRyEgEIE8kHz5AqURoA5ZHF/51sqjVeJPdGKoNHdgbmxjpIaSCcRMovI3N2CY8JrwhuSP8rCgDQ=="
+    "clave_publica": "n2usRsqWKOZWyXlAzvLDfbHbPfi+HFabyZr6HmD2PRE=",
+    "huella": "FC83 F87C 2E40 58FE 74F8 D027 BC1D 7188",
+    "mensaje": "satgrd-expediente/1.0\narea:d0c3044f-a8c9-4dec-a673-2dfa3e49b1de\ngenerado:2026-12-04T01:53:18.076Z\nentradas:7\ncabeza:96df73c44ca9e0ecc043f8ff11948e90425ac796e75c9688c1dfc91ae2dafe87",
+    "firma": "eNqVlkAEQLzDIM+PmDJLiirC42z3/nzaBlhDI+9KzYVutAhdXeYYZHfA6juibqghPjLyyB6kWa60s5WmsknCBg=="
   },
   "observaciones": [
     {
-      "observacion_id": "048087f6-636d-45f6-84a6-c82651b6b982",
+      "observacion_id": "430aee5e-f993-46ef-9955-09999021fe90",
       "version": 1,
       "reemplaza_a": null,
       "reemplazada": false,
@@ -143,7 +143,7 @@
       ]
     },
     {
-      "observacion_id": "4efc709e-1d95-4f7b-873c-587a49b28ad1",
+      "observacion_id": "fbd706b9-08b1-4054-92e7-8aa0e66ae192",
       "version": 1,
       "reemplaza_a": null,
       "reemplazada": false,
@@ -176,7 +176,7 @@
       ]
     },
     {
-      "observacion_id": "a4dfb097-7878-409e-a8d7-e5549128b20a",
+      "observacion_id": "6fa8601d-7e0a-4b3a-a592-643c4573b355",
       "version": 1,
       "reemplaza_a": null,
       "reemplazada": false,

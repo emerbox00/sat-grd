@@ -4,7 +4,7 @@ import type { User } from "./types";
 
 interface AuthState { user: User | null; org: string; ready: boolean; login: (e: string, p: string) => Promise<void>; logout: () => void; canWrite: boolean }
 const AuthCtx = createContext<AuthState>(null as never);
-const USER_KEY = "terrascope.user";
+const USER_KEY = "satgrd.user";
 const cache = {
   get: (): { user: User; org: string } | null => { try { return JSON.parse(localStorage.getItem(USER_KEY) ?? "null"); } catch { return null; } },
   set: (v: { user: User; org: string } | null) => { try { if (v) localStorage.setItem(USER_KEY, JSON.stringify(v)); else localStorage.removeItem(USER_KEY); } catch { /* sin almacenamiento */ } },

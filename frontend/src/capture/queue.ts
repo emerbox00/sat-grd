@@ -8,7 +8,7 @@ export interface Capture {
   error?: string; server?: { received_at?: string; hash_coincide?: boolean; marcas?: string[]; duplicado?: boolean; observation_id?: string };
 }
 
-const DB = "terrascope-captura";
+const DB = "satgrd-captura";
 let dbp: Promise<IDBDatabase> | null = null;
 
 function db(): Promise<IDBDatabase> {

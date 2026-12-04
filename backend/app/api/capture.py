@@ -35,7 +35,7 @@ HEX64 = re.compile(r"^[0-9a-f]{64}$")
 def canonical_record(client_uuid: str, area_id: str, captured_at: str, lat: str, lon: str, accuracy: str,
                      photo_sha256: str, note: str) -> str:
     """Texto que el teléfono resume. Debe coincidir carácter a carácter con frontend/src/capture/record.ts."""
-    return "\n".join(["terrascope-captura/1", client_uuid, area_id, captured_at, lat, lon, accuracy, photo_sha256,
+    return "\n".join(["satgrd-captura/1", client_uuid, area_id, captured_at, lat, lon, accuracy, photo_sha256,
                       note])
 
 

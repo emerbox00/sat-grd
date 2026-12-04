@@ -26,7 +26,7 @@ registerSW({ immediate: true });
 function Gate() {
   const { user, ready } = useAuth();
   const { pathname } = useLocation();
-  if (!ready) return <Loading label="Iniciando TERRASCOPE…" />;
+  if (!ready) return <Loading label="Iniciando SAT-GRD…" />;
   if (pathname.startsWith("/captura") && user) return <CapturePage />;
   if (!user) return <Login />;
   return <Layout>

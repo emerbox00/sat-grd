@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "TERRASCOPE — captura en campo",
-        short_name: "TERRASCOPE",
+        name: "SAT-GRD — captura en campo",
+        short_name: "SAT-GRD",
         description: "Registro de evidencias verificables del territorio, con o sin señal.",
         lang: "es",
         start_url: "/captura",
