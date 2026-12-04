@@ -109,9 +109,9 @@ def build_zip(db: Session, area: Area, role: str, pdf: bytes) -> bytes:
         z.writestr("expediente.pdf", pdf)
         evs = db.scalars(select(Evidence).where(Evidence.area_id == area.id)).all()
         for ev in evs:
-            p = storage.path_for(ev.storage_path)
-            if p.exists():
-                z.writestr(f"evidencias/{ev.sha256[:12]}_{storage.safe_name(ev.filename)}", p.read_bytes())
+            content = storage.read(ev.storage_path)
+            if content is not None:
+                z.writestr(f"evidencias/{ev.sha256[:12]}_{storage.safe_name(ev.filename)}", content)
         z.writestr("LEEME.txt", (
             f"Expediente SAT-GRD del área {area.code} ({area.name}).\n\n"
             "Para comprobarlo, abra el verificador público y cargue este ZIP completo (o expediente.json y los "

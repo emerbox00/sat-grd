@@ -130,7 +130,7 @@ async def upload_evidence(obs_id: str, file: UploadFile = File(...), user: User 
         ext = storage.validate(content, file.content_type or "")
     except storage.UploadError as exc:
         raise HTTPException(422, str(exc)) from exc
-    rel, digest = storage.save(area.org_id, area.id, content, ext)
+    rel, digest = storage.save(area.org_id, area.id, content, ext, db=db)
     ev = Evidence(area_id=area.id, observation_id=obs.id, filename=storage.safe_name(file.filename or ""),
                   content_type=file.content_type, size_bytes=len(content), sha256=digest, storage_path=rel,
                   created_by=user.id)
@@ -148,10 +148,9 @@ def download_evidence(ev_id: str, user: User = Depends(current_user), db: Sessio
     if ev is None:
         raise HTTPException(404, "Evidencia no encontrada")
     get_area(db, user, ev.area_id)  # control de acceso por organización
-    path = storage.path_for(ev.storage_path)
-    if not path.exists():
+    if storage.read(ev.storage_path) is None:
         raise HTTPException(410, "El archivo ya no está en el almacenamiento")
-    return FileResponse(path, media_type=ev.content_type, filename=ev.filename)
+    return FileResponse(storage.path_for(ev.storage_path), media_type=ev.content_type, filename=ev.filename)
 
 
 CSV_COLUMNS = ["fecha_adquisicion", "variable", "valor", "unidad", "tipo", "calidad", "incertidumbre",

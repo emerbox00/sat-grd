@@ -115,7 +115,7 @@ async def receive_capture(
         obs = add_observation(db, area, user, body, origin="captura_campo", client_uuid=client_uuid,
                               gps_accuracy_m=facc, device_info=device_info[:300], device_record_hash=device_record_hash,
                               integrity_flags=flags, received_at=now, allow_future=True)
-        rel, digest = storage.save(area.org_id, area.id, content, ext)
+        rel, digest = storage.save(area.org_id, area.id, content, ext, db=db)
         ev = Evidence(area_id=area.id, observation_id=obs.id, filename=storage.safe_name(file.filename or f"captura{ext}"),
                       content_type=file.content_type, size_bytes=len(content), sha256=digest, storage_path=rel,
                       device_sha256=device_sha256, hash_match=server_sha == device_sha256, created_by=user.id)

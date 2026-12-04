@@ -49,12 +49,41 @@ def validate(content: bytes, content_type: str) -> str:
     return ext
 
 
-def save(org_id: str, area_id: str, content: bytes, ext: str) -> tuple[str, str]:
+def save(org_id: str, area_id: str, content: bytes, ext: str, db=None) -> tuple[str, str]:
+    """Guarda en disco y, si FILES_IN_DB=1, también en la base, dentro de la sesión `db` si se da."""
     rel = Path(org_id) / area_id / f"{uuid.uuid4().hex}{ext}"
     dest = settings.storage_dir / rel
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(content)
+    if settings.files_in_db:
+        from ..models import Blob
+
+        if db is not None:
+            db.merge(Blob(key=str(rel), content=content, size_bytes=len(content)))
+        else:
+            from ..db import SessionLocal
+
+            with SessionLocal() as s:
+                s.merge(Blob(key=str(rel), content=content, size_bytes=len(content)))
+                s.commit()
     return str(rel), hashlib.sha256(content).hexdigest()
+
+
+def read(rel: str) -> bytes | None:
+    """Contenido de una evidencia: del disco si está, si no de la base de datos."""
+    p = path_for(rel)
+    if p.exists():
+        return p.read_bytes()
+    from ..db import SessionLocal
+    from ..models import Blob
+
+    with SessionLocal() as s:
+        b = s.get(Blob, rel)
+        if b is None:
+            return None
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b.content)  # caché local para las siguientes lecturas
+        return b.content
 
 
 def path_for(rel: str) -> Path:

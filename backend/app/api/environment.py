@@ -4,12 +4,13 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from shapely.geometry import shape
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import User
-from ..security import current_user
+from ..security import current_user, writer
 from ..services import external
 from .common import get_area
 
@@ -65,3 +66,57 @@ def area_shoreline(area_id: str, user: User = Depends(current_user), db: Session
     lines = [(o.acquisition_date.isoformat(), o.id, o.geometry) for o in obs
              if o.geometry and o.geometry.get("type") == "LineString" and is_valid(o)[0]]
     return shoreline.analyze(lines)
+
+
+class HistoryIn(BaseModel):
+    desde_anio: int = Field(ge=2017, le=2100)
+    analisis: list[str] = Field(min_length=1)
+
+
+def _job_out(j) -> dict:
+    return {"id": j.id, "estado": j.status, "avance": j.progress, "total": j.total, "mensaje": j.message,
+            "analisis": j.analyses, "desde_anio": j.start_year, "resumen": j.summary,
+            "creado": j.created_at.isoformat() + "Z", "terminado": j.finished_at.isoformat() + "Z" if j.finished_at else None}
+
+
+@router.post("/areas/{area_id}/historico", status_code=202)
+def start_history(area_id: str, body: HistoryIn, user: User = Depends(writer), db: Session = Depends(get_db)):
+    """Lanza el análisis del pasado con Sentinel-2. Corre en segundo plano; consulte su avance con GET."""
+    from sqlalchemy import select
+
+    from ..models import HistoryJob
+    from ..services import history
+
+    area = get_area(db, user, area_id)
+    bad = set(body.analisis) - history.ANALYSES
+    if bad:
+        raise HTTPException(422, f"Análisis desconocidos: {', '.join(sorted(bad))}")
+    km2 = history.window_km2(area.bbox)
+    if km2 > history.MAX_KM2:
+        raise HTTPException(422, f"El área ocupa {km2:.1f} km² (rectángulo que la contiene). El análisis del pasado "
+                                 f"admite hasta {history.MAX_KM2:.0f} km²: divida el área o dibújela más ajustada.")
+    if body.desde_anio > date.today().year:
+        raise HTTPException(422, "El año inicial no puede ser futuro")
+    busy = db.scalars(select(HistoryJob).where(HistoryJob.area_id == area.id,
+                                               HistoryJob.status.in_(["en_cola", "en_curso"]))).first()
+    if busy:
+        raise HTTPException(409, "Ya hay un análisis en curso para esta área")
+    job = HistoryJob(area_id=area.id, requested_by=user.id, analyses=sorted(set(body.analisis)),
+                     start_year=body.desde_anio, message="En cola")
+    db.add(job)
+    db.commit()
+    history.start(job.id)
+    return _job_out(job)
+
+
+@router.get("/areas/{area_id}/historico")
+def list_history(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import select
+
+    from ..models import HistoryJob
+
+    area = get_area(db, user, area_id)
+    jobs = db.scalars(select(HistoryJob).where(HistoryJob.area_id == area.id)
+                      .order_by(HistoryJob.created_at.desc()).limit(10)).all()
+    from ..services import history
+    return {"max_km2": history.MAX_KM2, "km2": round(history.window_km2(area.bbox), 2), "trabajos": [_job_out(j) for j in jobs]}

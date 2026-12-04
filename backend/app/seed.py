@@ -219,7 +219,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
                 method="Orilla por NDWI (B03−B08)/(B03+B08) > 0 conectado al mar, Sentinel-2 L2A",
                 notes=f"Escena {e['scene_id']} · marea no registrada", _real=True)
         content = (Path(__file__).parent / "data" / "costa" / e["image"]).read_bytes()
-        rel, digest = storage.save(a2.org_id, a2.id, content, ".png")
+        rel, digest = storage.save(a2.org_id, a2.id, content, ".png", db=db)
         ev = Evidence(area_id=a2.id, observation_id=o.id, filename=f"sentinel2_color_real_{e['acquired'][:10]}.png",
                       content_type="image/png", size_bytes=len(content), sha256=digest, storage_path=rel,
                       created_by=analyst.id)

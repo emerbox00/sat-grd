@@ -8,6 +8,14 @@ from pathlib import Path
 import unicodedata
 
 
+def _db_url(url: str) -> str:
+    """Neon, Render y otros entregan postgres:// o postgresql:// sin controlador; se usa psycopg 3."""
+    for pre in ("postgres://", "postgresql://"):
+        if url.startswith(pre):
+            return "postgresql+psycopg://" + url[len(pre):]
+    return url
+
+
 def _ascii(value: str) -> str:
     return unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
 
@@ -23,7 +31,9 @@ def _bool(name: str, default: bool) -> bool:
 
 @dataclass
 class Settings:
-    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./satgrd.db"))
+    database_url: str = field(default_factory=lambda: _db_url(os.getenv("DATABASE_URL", "sqlite:///./satgrd.db")))
+    # Guarda también el contenido de las evidencias en la base de datos (útil cuando el disco es efímero).
+    files_in_db: bool = field(default_factory=lambda: os.getenv("FILES_IN_DB", "0") == "1")
     secret_key: str = field(default_factory=lambda: os.getenv("SECRET_KEY", _DEV_SECRET))
     token_ttl_hours: int = field(default_factory=lambda: int(os.getenv("TOKEN_TTL_HOURS", "12")))
     storage_dir: Path = field(default_factory=lambda: Path(os.getenv("STORAGE_DIR", "./storage")))

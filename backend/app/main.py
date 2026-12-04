@@ -57,11 +57,29 @@ def _check_sources() -> None:
         log.exception("No se pudo completar la verificación inicial de fuentes")
 
 
+def _close_interrupted_jobs() -> None:
+    """Un reinicio corta los análisis en curso: se marcan como interrumpidos, sin inventar su resultado."""
+    from sqlalchemy import update
+
+    from .db import SessionLocal
+    from .models import HistoryJob, utcnow
+
+    try:
+        with SessionLocal() as db:
+            db.execute(update(HistoryJob).where(HistoryJob.status.in_(["en_cola", "en_curso"]))
+                       .values(status="fallido", finished_at=utcnow(),
+                               message="Interrumpido por un reinicio del servidor; puede pedirlo de nuevo"))
+            db.commit()
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudieron cerrar los análisis interrumpidos")
+
+
 @app.on_event("startup")
 def startup_checks() -> None:
     import os
     import threading
 
+    _close_interrupted_jobs()
     if os.getenv("CHECK_SOURCES_ON_START", "1") == "1":
         threading.Thread(target=_check_sources, name="verificar-fuentes", daemon=True).start()
 

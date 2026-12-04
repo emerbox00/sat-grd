@@ -422,3 +422,32 @@ g[transform] > .v-label { fill: var(--ink2); }
 .v-inset .v-label.strong { font-size: 13px; fill: #fecaca; }
 :root[data-theme="light"] .v-inset .v-label { stroke: rgba(255, 255, 255, .8); fill: #111827; } :root[data-theme="light"] .v-inset .v-label.strong { fill: #9a3412; }
 .v-focus circle { fill: none; stroke: var(--v-loss); stroke-width: 3; } .v-focus line { stroke: var(--v-loss); stroke-width: 1.5; stroke-dasharray: 4 3; }
+
+/* ---------- análisis del pasado y capas de la línea de tiempo */
+.tl-layers { display: flex; gap: 6px; flex-wrap: wrap; }
+.tl-layers button { font: inherit; font-size: 13px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink2, var(--ink)); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.tl-layers button.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 650; }
+.hist { border: 1px solid var(--line2); background: var(--panel); border-radius: 10px; padding: 12px 14px; display: grid; gap: 10px; }
+.hist > header { display: flex; align-items: center; gap: 8px; }
+.hist > header > div { flex: 1; }
+.hist-run { display: flex; gap: 10px; align-items: flex-start; }
+.hist-run > div { flex: 1; display: grid; gap: 6px; }
+.hist-bar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+.hist-bar i { display: block; height: 100%; background: var(--brand); transition: width .4s; }
+.hist-last { margin: 0; font-size: 13px; color: var(--muted); }
+.hist-last.bad { color: var(--bad, #f87171); }
+.hist-form { display: grid; gap: 10px; justify-items: start; }
+.hist-year { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hist-opts { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; width: 100%; }
+.hist-opts legend { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.hist-opts label { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+.hist-opts label span { display: grid; gap: 2px; }
+.hist-opts small { color: var(--muted); font-size: 12px; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.vec .v-water { fill: #3b82f6; }
+.vec .v-bare { fill: #b0814f; }
+.vec .v-was { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; }
+.vec .v-rest { fill: var(--panel2); }
+.sw-water, .sw-bare, .sw-was { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.sw-water { background: #3b82f6; } .sw-bare { background: #b0814f; } .sw-was { border: 1px dashed var(--muted); }
