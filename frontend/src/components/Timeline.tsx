@@ -137,8 +137,8 @@ export function TimelineView({ a, all, alerts, coast, empty, after }: {
       alerts={alerts} playing={playing} onPlay={() => { if (cur === keys[keys.length - 1]) setCur(keys[0]); setPlaying(!playing); }} onStep={step} />
     <div className="tl-grid">
       <SatellitePanel obs={satObs(all, obs)} cur={cur} />
-      <FieldPanel obs={obs} cur={cur} />
       <VectorPanel kind={kind} obs={obs} cur={cur} coast={coast} a={a} />
+      <FieldPanel obs={obs} cur={cur} />
       <NumbersPanel kind={kind} obs={obs} cur={cur} coast={coast} />
     </div>
     {after}
