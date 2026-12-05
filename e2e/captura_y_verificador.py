@@ -201,7 +201,7 @@ with sync_playwright() as p:
         expect(vp.locator(".vista-cert")).to_contain_text("9 de 9 imágenes comprobadas")
         expect(vp.locator(".vista-cert")).to_contain_text("3 de 3 fotos comprobadas")
         expect(vp.get_by_role("heading", name="Vista satelital")).to_be_visible()
-        expect(vp.get_by_role("heading", name="Lo que dicen los datos")).to_be_visible()
+        expect(vp.get_by_role("heading", name="Datos del área")).to_be_visible()
     except Exception:
         vp.screenshot(path=SHOTS / "FALLO_verificador.png", full_page=True)
         raise
