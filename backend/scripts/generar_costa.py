@@ -29,7 +29,7 @@ from shapely.ops import transform as shp_transform
 from skimage import measure
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.seed import COSTA_PAL, COSTA_PAL_BBOX, COSTA_PC, COSTA_PC_BBOX  # noqa: E402
+from app.seed import COSTA_MAN, COSTA_MAN_BBOX, COSTA_PAL, COSTA_PAL_BBOX, COSTA_PC, COSTA_PC_BBOX  # noqa: E402
 from app.services import sentinel as s  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "app" / "data"
@@ -41,6 +41,11 @@ SITIOS = {
                             mar=("norte", "oeste"), max_nubes_tesela=15, apertura=1, candidatas=1, max_nubes_area=100),
     # En Palomino el mar queda al norte. La apertura de 5 píxeles y la máscara del cauce evitan que la orilla se
     # meta río arriba por la desembocadura. Se evalúan varias candidatas porque la Sierra Nevada genera nubes locales.
+    # Ciénaga de los Manatíes (Sabanilla, Puerto Colombia): barra de playa entre el mar y la laguna. Queda en el
+    # borde oeste de la tesela 18PWT; la 18PVT la corta. Sin río: basta una apertura de 2 píxeles.
+    "manaties": dict(area=COSTA_MAN, bbox=COSTA_MAN_BBOX, archivo="costa_manaties.json", carpeta="costa_manaties",
+                     mar=("norte",), max_nubes_tesela=30, apertura=2, candidatas=6, max_nubes_area=3, espuma=True,
+                     tesela="18PWT", reciente=True),
     "palomino": dict(area=COSTA_PAL, bbox=COSTA_PAL_BBOX, archivo="costa_palomino.json", carpeta="costa_palomino",
                      mar=("norte",), max_nubes_tesela=40, apertura=5, candidatas=8, max_nubes_area=5, espuma=True,
                      cauce={"type": "Polygon", "coordinates": [[[-73.5690, 11.2500], [-73.5635, 11.2500],
@@ -53,6 +58,9 @@ def candidates(cfg: dict, year: int) -> list[dict]:
     fin = date(year, 12, 31) if year < date.today().year else date.today()
     items = s.search(cfg["area"], date(year, 1, 1), fin, max_cloud=cfg["max_nubes_tesela"])
     items = [i for i in items if i["properties"].get("eo:cloud_cover") is not None]
+    if cfg.get("tesela"):
+        # El área queda en el borde de dos teselas: solo una la cubre completa.
+        items = [i for i in items if cfg["tesela"] in i["id"]]
     # Preferir la temporada seca (dic–abr), mar más tranquilo y menos nubes.
     items.sort(key=lambda i: (int(i["properties"]["datetime"][5:7]) not in (1, 2, 3, 4, 12), i["properties"]["eo:cloud_cover"]))
     return items[: cfg["candidatas"]]
@@ -172,6 +180,19 @@ def main(sitio: str = "puerto_colombia") -> None:
                 print(y, "sin orilla trazable"); continue
             res.append(r)
             print(y, r["scene_id"], r["acquired"][:10], r["scene_cloud_pct"], r["cloud_pct_area"], len(r["line"]), r["image"])
+        if cfg.get("reciente") and res:
+            # Además de una escena por año, la más reciente sin nubes, para mostrar el estado actual.
+            hoy = date.today()
+            items = s.search(cfg["area"], date.fromisoformat(res[-1]["acquired"][:10]), hoy, max_cloud=cfg["max_nubes_tesela"])
+            items = [i for i in items if cfg.get("tesela", "") in i["id"] and i["properties"]["datetime"][:10] > res[-1]["acquired"][:10]]
+            items.sort(key=lambda i: i["properties"]["datetime"], reverse=True)
+            for it in items[:6]:
+                if area_cloud(cfg, it, c) <= cfg["max_nubes_area"]:
+                    r = trace(cfg, it, c)
+                    if r and (date.fromisoformat(r["acquired"][:10]) - date.fromisoformat(res[-1]["acquired"][:10])).days > 60:
+                        res.append(r)
+                        print("reciente", r["scene_id"], r["acquired"][:10], r["cloud_pct_area"], len(r["line"]))
+                    break
     (OUT / cfg["archivo"]).write_text(json.dumps({
         "fuente": "Sentinel-2 L2A, colección sentinel-2-c1-l2a de Earth Search (Element 84, AWS Open Data)",
         "metodo": ("NDWI (B03−B08)/(B03+B08) a 10 m"

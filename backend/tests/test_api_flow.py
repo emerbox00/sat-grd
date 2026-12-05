@@ -355,3 +355,27 @@ def test_demo_seed_palomino_real_shoreline(client, analyst):
     assert years[0] == "2018" and years[-1] == "2026"
     alerts = [a for a in client.get("/api/alerts", headers=analyst).json() if a["area_id"] == pal[0]["id"]]
     assert {"cambio_fisico", "tendencia_anormal"} <= {a["alert_type"] for a in alerts}
+
+
+def test_demo_seed_manaties_real_series(client, analyst):
+    """Caso piloto: Manatíes con orilla de la barra, agua de la laguna y verdor del manglar, todo de Sentinel-2."""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import User
+    from app.seed import MANATIES, seed_demo
+
+    found = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == MANATIES]
+    if not found:
+        with SessionLocal() as db:
+            users = {u.role: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
+            seed_demo(db, users)
+            db.commit()
+        found = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == MANATIES]
+    assert len(found) == 1 and not found[0]["is_simulated"]
+    obs = client.get(f"/api/areas/{found[0]['id']}/observations", headers=analyst).json()
+    by = {v: [o for o in obs if o["variable"] == v] for v in ("linea_costa", "ndvi_medio", "agua_ha")}
+    assert all(len(v) >= 9 for v in by.values())
+    assert all(o["origin"] == "sentinel2" and not o["is_simulated"] for v in by.values() for o in v)
+    ndvi = [o["value"] for o in sorted(by["ndvi_medio"], key=lambda o: o["acquisition_date"])]
+    assert ndvi[-1] < ndvi[0] - 0.3  # el verdor de la vegetación densa de 2018 cae con fuerza

@@ -145,3 +145,12 @@ Tres análisis nuevos en "Análisis del pasado". Ninguno pide registro ni claves
 | Agua con radar | Sentinel-1 RTC (Microsoft Planetary Computer, token SAS anónimo) | VV en dB bajo el umbral de Otsu, acotado entre −20 y −15 dB; una escena por mes de la órbita más frecuente | Atraviesa nubes. El mar con viento sale rugoso y no se ve como agua; el agua bajo vegetación o entre edificios tampoco. Mejor para inundaciones en tierra. |
 
 La lectura del radar necesita `imagecodecs` (los COG de Sentinel-1 usan el predictor de coma flotante). Las colecciones c1 de Sentinel-2 empiezan en 2018, así que el selector de año empieza ahí.
+
+## Caso piloto: Ciénaga de los Manatíes (diciembre de 2026)
+
+- Nueva área «Ciénaga de los Manatíes» (Sabanilla, Puerto Colombia), de Punta Roca hacia el oriente, unos 2,2 × 0,9 km. Es el piloto de campo: se puede visitar para tomar fotos desde puntos fijos.
+- Diez escenas Sentinel-2 L2A reales: una por año de 2018 a 2026 (temporada seca) más la del 28 de noviembre de 2026. En 2017 ninguna sirve. Solo la tesela 18PWT cubre el área completa; la 18PVT la corta.
+- Tres mediciones por escena: la orilla de la barra (`scripts/generar_costa.py manaties`), el agua de la laguna sin conexión con el mar y el verdor (NDVI) de la vegetación densa que había en 2018 (`scripts/generar_manaties.py`).
+- Resultados: la barra retrocedió en promedio 41,8 m entre enero de 2018 y noviembre de 2026; el 97 % de los perfiles retrocede más de 10 m y el salto mayor ocurre entre enero de 2025 y marzo de 2026, después de los oleajes de enero y febrero de 2026. El verdor de la vegetación densa de 2018 bajó de 0,79 a 0,28 y la vegetación densa de la zona del humedal pasó de 24,7 ha a entre 5 y 10 ha; el agua sin conexión con el mar pasó de unas 15 a unas 20 ha.
+- Las imágenes muestran qué cambió y cuándo, no por qué; la causa del deterioro está en discusión y no se infiere de estos datos.
+- Corrección: el lado del mar se decidía con la cota a 200 m de la orilla. Con una laguna detrás de la barra (cota ≈ 0 m) se elegía el lado equivocado y el retroceso salía como avance. Ahora se mira a 200, 500 y 900 m y se toma la cota más alta de cada lado. Palomino y Puerto Colombia dan los mismos resultados que antes.

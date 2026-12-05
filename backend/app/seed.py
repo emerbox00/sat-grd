@@ -125,6 +125,11 @@ COSTA_PC_BBOX = (-74.9680, 10.9800, -74.9430, 11.0130)
 COSTA_PC = {"type": "Polygon", "coordinates": [[[-74.9680, 10.9800], [-74.9560, 10.9800], [-74.9430, 11.0020],
                                                  [-74.9430, 11.0130], [-74.9530, 11.0130], [-74.9680, 10.9890],
                                                  [-74.9680, 10.9800]]]}
+# Ciénaga de los Manatíes (Sabanilla, Puerto Colombia): laguna costera, manglar y barra de playa, de Punta Roca
+# hacia el oriente. Unos 2,2 × 0,9 km; cabe en el límite de 5 km² del análisis del pasado.
+COSTA_MAN_BBOX = (-74.9160, 11.0395, -74.8960, 11.0475)
+COSTA_MAN = {"type": "Polygon", "coordinates": [[[-74.9160, 11.0395], [-74.8960, 11.0395], [-74.8960, 11.0475],
+                                                  [-74.9160, 11.0475], [-74.9160, 11.0395]]]}
 # Palomino (Dibulla, La Guajira): franja de unos 400 m centrada en la orilla de 2020 trazada con Sentinel-2,
 # de 1,1 km al oeste de la desembocadura del río Palomino a 2,4 km al este. Cabe en el límite de 5 km² del
 # análisis del pasado.
@@ -160,6 +165,7 @@ def _demo_png(label: str, shift: int) -> bytes:
 
 
 PALOMINO = "Litoral de Palomino"
+MANATIES = "Ciénaga de los Manatíes"
 
 
 def cargar_costa(db: Session, area, analyst: User, archivo: str, carpeta: str, bbox) -> None:
@@ -210,6 +216,45 @@ def seed_palomino(db: Session, analyst: User):
     return a0
 
 
+def seed_manaties(db: Session, analyst: User):
+    """Caso piloto: Ciénaga de los Manatíes (Sabanilla, Puerto Colombia). Barra, laguna y manglar con Sentinel-2 REAL."""
+    from .api.areas import create_area
+    from .api.observations import add_observation
+
+    am = create_area(db, analyst, AreaIn(
+        name=MANATIES, domain="riesgos", observation_type="Humedal costero: manglar, laguna y barra de playa",
+        geometry=COSTA_MAN, country="Colombia", admin_location="Sabanilla, Puerto Colombia (Atlántico)",
+        responsible="Analista Demo", periodicity_days=30, monitoring_start=datetime(2018, 1, 1),
+        purpose="Laguna costera, manglar y barra de playa de la Ciénaga de los Manatíes, de Punta Roca hacia el oriente "
+                "(unos 2,2 × 0,9 km). Tres mediciones reales por escena de Sentinel-2, una por año desde 2018 más la "
+                "más reciente: la orilla de la barra (NDWI, con la espuma contada como mar), la superficie de agua de "
+                "la laguna sin conexión con el mar y el verdor (NDVI) de la vegetación densa que había en 2018. Las "
+                "imágenes muestran qué cambió y cuándo; no dicen por qué. La causa del deterioro está en discusión y "
+                "no se infiere de estos datos. Píxeles de 10 m: el borde del manglar y de la laguna tiene un margen de "
+                "un píxel. Sin corrección de marea, oleaje ni nivel del agua.",
+        indicators=["GEN-SUPERFICIE", "CAL-DIAS-ULTIMA-OBS", "HID-DESPL-COSTA", "HID-TASA-COSTA", "AGR-NDVI",
+                    "AGR-NDVI-DELTA"]))
+    cargar_costa(db, am, analyst, "costa_manaties.json", "costa_manaties", COSTA_MAN_BBOX)
+    d = json.loads((Path(__file__).parent / "data" / "costa_manaties.json").read_text(encoding="utf-8"))
+    for e in d["escenas"]:
+        when = datetime.fromisoformat(e["acquired"].replace("Z", "+00:00")).replace(tzinfo=None)
+        common = dict(acquisition_date=when, cloud_cover_pct=e["cloud_pct_area"], spatial_resolution_m=10,
+                      quality="buena", nature="medicion_calculada", source_code="sentinel2",
+                      method=d["metodo_cobertura"], notes=f"Escena {e['scene_id']}")
+        for var, val, unit, u in (("ndvi_medio", e["ndvi_medio"], "adimensional", 0.03),
+                                  ("agua_ha", e["agua_ha"], "ha", 1.0),
+                                  ("vegetacion_densa_ha", e["vegetacion_densa_ha"], "ha", 1.0)):
+            add_observation(db, am, analyst, ObservationIn(kind="medicion", variable=var, value=val, unit=unit,
+                                                           uncertainty=u, **common), simulated=False, origin="sentinel2")
+    _rule(db, am, analyst, "HID-DESPL-COSTA", "gt", 15, "preventiva", "Retroceso medio de la barra > 15 m", "cambio_fisico",
+          "Registrar fotos desde los puntos fijos de la barra y comparar con la imagen satelital más reciente")
+    _rule(db, am, analyst, "AGR-NDVI-DELTA", "lt", -0.15, "alta", "Pérdida de verdor del manglar de 2018 > 0,15",
+          "cambio_fisico",
+          "Verificar en campo el estado del manglar en los tramos con menor verdor y enviar el expediente a la "
+          "autoridad ambiental")
+    return am
+
+
 def _rule(db: Session, area, analyst: User, code, op, thr, level, name, atype="umbral_superado", action=""):
     db.add(AlertRule(area_id=area.id, indicator_code=code, operator=op, threshold=thr, level=level, name=name,
                      alert_type=atype, recommended_action=action, created_by=analyst.id))
@@ -240,6 +285,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
              "funcionamiento de SAT-GRD y no describen el estado real del sitio. El clima y el relieve de la pestaña "
              "«Clima y relieve» sí se consultan en vivo en fuentes abiertas.")
 
+    am = seed_manaties(db, analyst)
     a0 = seed_palomino(db, analyst)
 
     # 1. Infraestructura: Puente Pumarejo (geometría de OpenStreetMap)
@@ -334,7 +380,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     db.flush()
     from .models import Area
 
-    for area in (a0, a1, a2, a3, a4):
+    for area in (am, a0, a1, a2, a3, a4):
         r = run_analysis(db, area, "carga_demo", analyst.id)
         evaluate_rules(db, area, r, "sistema (demo)")
 
@@ -351,15 +397,18 @@ def main() -> None:
         if args.demo and not db.scalars(select(Area).where(Area.is_simulated.is_(True))).first():
             seed_demo(db, users)
             print("Datos de demostración SIMULADOS cargados.")
-        elif args.demo and not db.scalars(select(Area).where(Area.name == PALOMINO)).first():
-            # Instalaciones con la demostración ya cargada (base persistente) reciben el caso de Palomino.
+        elif args.demo:
+            # Instalaciones con la demostración ya cargada (base persistente) reciben los casos reales nuevos.
             from .services.alerts import evaluate_rules
             from .services.indicators import run_analysis
 
-            a0 = seed_palomino(db, users["analista"])
-            db.flush()
-            evaluate_rules(db, a0, run_analysis(db, a0, "carga_demo", users["analista"].id), "sistema (demo)")
-            print("Caso real de Palomino agregado.")
+            for nombre, fn in ((MANATIES, seed_manaties), (PALOMINO, seed_palomino)):
+                if db.scalars(select(Area).where(Area.name == nombre)).first():
+                    continue
+                a = fn(db, users["analista"])
+                db.flush()
+                evaluate_rules(db, a, run_analysis(db, a, "carga_demo", users["analista"].id), "sistema (demo)")
+                print(f"Caso real agregado: {nombre}.")
         from .services.ledger import backfill
 
         n = backfill(db)

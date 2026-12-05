@@ -91,3 +91,17 @@ def test_linea_costa_con_signo(client, analyst, make_area, monkeypatch):
     assert d["estado"] == "ok" and d["con_signo"] and d["lado_mar"] == "izquierda"
     last = d["series"][-1]
     assert abs(last["cambio_medio_m"] - 30) < 1.5 and last["area_neta_ha"] > 0 and last["pct_perfiles_retroceso"] == 100
+
+
+def test_lado_del_mar_con_laguna_detras_de_la_barra(monkeypatch):
+    """Una laguna a cota 0 detrás de la barra no debe confundirse con el mar: más lejos, el terreno sube."""
+    from shapely.geometry import LineString
+
+    from app.services import external as ext
+    from app.services import shoreline
+
+    # Mar al norte (cota 0); al sur, laguna a cota 0 en los primeros 300 m y tierra a 15 m más allá.
+    monkeypatch.setattr(ext, "elevations", lambda pts: [0.0 if p[1] > 11.0 or p[1] > 11.0 - 0.0027 else 15.0
+                                                        for p in pts])
+    line = LineString([(-74.81 + k * 0.002, 11.0) for k in range(11)])
+    assert shoreline.sea_side(line) == "izquierda"

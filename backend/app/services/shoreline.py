@@ -27,14 +27,21 @@ def sea_side(base_wgs: LineString) -> str | None:
     b = base_wgs.interpolate(0.55, normalized=True)
     dx, dy = b.x - a.x, b.y - a.y
     n = math.hypot(dx, dy) or 1
-    off = 0.002  # ~200 m
-    left = (mid.x - dy / n * off, mid.y + dx / n * off)
-    right = (mid.x + dy / n * off, mid.y - dx / n * off)
+    # Se mira a 200, 500 y 900 m de cada lado y se toma la cota más alta. Con una sola distancia, una laguna costera
+    # detrás de la barra (cota ≈ 0 m, como el mar) puede hacer que se elija el lado equivocado: más lejos, el
+    # terreno sube y el mar no.
+    offs = (0.0018, 0.0045, 0.0081)
+    pts = [(mid.x - dy / n * o, mid.y + dx / n * o) for o in offs] + [(mid.x + dy / n * o, mid.y - dx / n * o) for o in offs]
     try:
-        zl, zr = external.elevations([left, right])
+        z = external.elevations(pts)
     except external.ExternalError:
         return None
-    if zl is None or zr is None or abs(zl - zr) < 1:
+    zl = [v for v in z[: len(offs)] if v is not None]
+    zr = [v for v in z[len(offs):] if v is not None]
+    if not zl or not zr:
+        return None
+    zl, zr = max(zl), max(zr)
+    if abs(zl - zr) < 1:
         return None
     return "izquierda" if zl < zr else "derecha"
 
