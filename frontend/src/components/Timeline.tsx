@@ -315,16 +315,36 @@ function SatellitePanel({ obs, cur, focus }: { obs: Observation[]; cur: number; 
   </Panel>;
 }
 
+const imgOf = (o: Observation) => o.evidence.find((e) => e.content_type.startsWith("image/"));
+const dayKey = (t: number) => new Date(t).toLocaleDateString("en-CA");
+
+function Thumb({ o, on, onClick }: { o: Observation; on: boolean; onClick: () => void }) {
+  const src = useImage(imgOf(o)?.id);
+  return <button type="button" className={`tl-thumb${on ? " on" : ""}`} onClick={onClick} aria-pressed={on}
+    aria-label={L(`Foto de las ${new Date(otime(o)).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}`, `Photo at ${new Date(otime(o)).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}`)}>
+    {src ? <img src={src} alt="" /> : <span />}
+  </button>;
+}
+
 function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
-  const caps = obs.filter((o) => laneOf(o) === "campo" && o.evidence.length);
-  const o = atOrBefore(caps, cur, otime) ?? nearest(caps, cur, otime);
-  const ev = o?.evidence.find((e) => e.content_type.startsWith("image/"));
+  const caps = obs.filter((o) => laneOf(o) === "campo" && imgOf(o)).sort((x, y) => otime(x) - otime(y));
+  const anchor = atOrBefore(caps, cur, otime) ?? nearest(caps, cur, otime);
+  // Todas las fotos del mismo día que la fecha elegida, no solo una.
+  const day = anchor ? caps.filter((x) => dayKey(otime(x)) === dayKey(otime(anchor))) : [];
+  const [pick, setPick] = useState<string | null>(null);
+  const o = day.find((x) => x.id === pick) ?? anchor;
+  const ev = o ? imgOf(o) : undefined;
   const src = useImage(ev?.id);
   const { standalone } = useContext(TimelineEnvCtx);
   const people = useContext(AuthorsCtx);
   if (!o || !ev) return <Panel title={L("Fotos de campo", "Field photos")}><Empty>{L("Todavía no hay fotos tomadas en el sitio.", "No photos have been taken on site yet.")} {!standalone && <a href="/captura" className="btn sm">{L("Tomar una foto", "Take a photo")}</a>}</Empty></Panel>;
   const p = o.geometry?.type === "Point" ? (o.geometry.coordinates as number[]) : null;
-  return <Panel title={L("Fotos de campo", "Field photos")} meta={dia(otime(o))} note={gapNote(otime(o), cur, "foto")}>
+  const i = day.indexOf(o);
+  return <Panel title={L("Fotos de campo", "Field photos")} meta={`${dia(otime(o))} · ${L(`${caps.length} en total`, `${caps.length} in total`)}`} note={gapNote(otime(o), cur, "foto")}>
+    {day.length > 1 && <div className="tl-thumbs" role="group" aria-label={L(`${day.length} fotos de este día`, `${day.length} photos from this day`)}>
+      <span className="small muted">{L(`Foto ${i + 1} de ${day.length} de este día`, `Photo ${i + 1} of ${day.length} from this day`)}</span>
+      <div>{day.map((x) => <Thumb key={x.id} o={x} on={x === o} onClick={() => setPick(x.id)} />)}</div>
+    </div>}
     <div className="tl-photo">
       {src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} /> : <Ph src={src} />}
       <dl>
