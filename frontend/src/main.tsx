@@ -14,6 +14,7 @@ import CapturePage from "./pages/Capture";
 import Catalog from "./pages/Catalog";
 import Dashboard from "./pages/Dashboard";
 import GlobalMap from "./pages/GlobalMap";
+import About from "./pages/About";
 import Account from "./pages/Account";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -60,6 +61,7 @@ function Gate() {
   const { pathname } = useLocation();
   if (!ready) return <Loading label={L("Iniciando SAT-GRD…", "Starting SAT-GRD…")} />;
   if (pathname.startsWith("/privacidad")) return <Privacy />;
+  if (pathname.startsWith("/acerca")) return <About />;
   if (pathname.startsWith("/registro")) {
     if (user) return <Navigate to={new URLSearchParams(location.search).get("modulo") === "capturar" ? "/captura" : "/"} />;
     return <Register module={new URLSearchParams(location.search).get("modulo") === "capturar" ? "capturar" : "observar"} />;

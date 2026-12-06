@@ -184,6 +184,6 @@ export default function CapturePage() {
         {c.status === "enviada" && <button className="btn xs" onClick={async () => { await queue.remove(c.client_uuid); reload(); }}>{L("Quitar del teléfono", "Remove from phone")}</button>}
       </li>)}
     </ul>
-    <p className="small muted">{L("Sesión", "Session")}: {user.name}. <button className="link" onClick={logout}>{L("Salir", "Sign out")}</button> · {L("Las capturas pendientes se conservan aunque cierre la aplicación.", "Pending captures are kept even if you close the app.")}</p>
+    <p className="small muted">{L("Sesión", "Session")}: {user.name}. <button className="link" onClick={logout}>{L("Salir", "Sign out")}</button> · {L("Las capturas pendientes se conservan aunque cierre la aplicación.", "Pending captures are kept even if you close the app.")} · <a href="/acerca">{L("¿Qué es SAT-GRD?", "What is SAT-GRD?")}</a></p>
   </div>;
 }

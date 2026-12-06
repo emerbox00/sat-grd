@@ -90,7 +90,7 @@ export default function ModuleEntry({ id, children }: { id: ModuleId; children: 
         <h1 className="me-verb">{m.verb}</h1>
         <p className="me-tag">{TAGLINE}</p>
       </div>
-      <p className="me-what">{m.what}</p>
+      <p className="me-what">{m.what} <a className="me-more" href="/acerca">{L("¿Qué es SAT-GRD?", "What is SAT-GRD?")}</a></p>
       <ModuleArt id={id} />
       <ModuleSwitch current={id} />
     </section>

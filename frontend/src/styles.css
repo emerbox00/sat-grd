@@ -602,3 +602,15 @@ g[transform] > .v-label { fill: var(--ink2); }
 .install-card h2 { margin: 0 0 10px; font-size: 1.05rem; }
 .install-card ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.55; }
 @media (min-width: 700px) { .install-help { place-items: center; } }
+.home-summary { max-width: 900px; }
+.home-summary p { margin: 0 0 10px; font-size: 1.12rem; line-height: 1.6; color: var(--ink); }
+.home-summary a, .me-more { font-weight: 600; }
+.home-lead { font-size: 1.1rem; line-height: 1.6; color: var(--ink); max-width: 900px; margin: 12px 0 0; }
+.about-mods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding-top: 22px; border-top: 1px solid var(--line); }
+.about-mods h2 { grid-column: 1 / -1; margin: 0; font-size: 1rem; }
+.about-mod { --mod: #22d3ee; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-left: 3px solid var(--mod); background: var(--panel); border-radius: 8px; color: var(--ink); text-decoration: none; }
+.about-mod[data-module=capturar] { --mod: #fbbf24; } .about-mod[data-module=verificar] { --mod: #34d399; }
+.about-mod b { color: var(--mod); letter-spacing: .04em; }
+.about-mod p { margin: 4px 0 0; color: var(--ink2); line-height: 1.45; }
+.about-page .me-brand { text-decoration: none; color: inherit; }
+@media (max-width: 900px) { .about-mods { grid-template-columns: 1fr; } }
