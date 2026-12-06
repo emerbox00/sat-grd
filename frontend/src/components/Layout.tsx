@@ -1,12 +1,12 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
 import { LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
 import { MapPinPlus, Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
-import { L } from "../i18n";
+import { L, lang } from "../i18n";
 import Logo from "./Logo";
 import { LangSwitch, ModuleSwitch } from "./ModuleEntry";
 import { LevelBadge } from "./ui";
@@ -45,6 +45,17 @@ const NAV: { group?: string; items: NavItem[] }[] = [
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, org, logout, isAdmin } = useAuth();
   const [pendingPeople, setPendingPeople] = useState(0);
+  // El lugar que se muestra es el del área abierta; fuera de un área no se nombra ninguna región.
+  const { pathname } = useLocation();
+  const areaId = /^\/areas\/([0-9a-f-]{36})/.exec(pathname)?.[1] ?? null;
+  const [place, setPlace] = useState<string | null>(null);
+  useEffect(() => {
+    setPlace(null);
+    if (!areaId) return;
+    let alive = true;
+    api.get<{ lugar: string | null }>(`/areas/${areaId}/lugar?lang=${lang}`).then((r) => { if (alive) setPlace(r.lugar); }).catch(() => {});
+    return () => { alive = false; };
+  }, [areaId]);
   const { from, to, setRange } = useTime();
   const { tick } = useRefresh();
   const nav = useNavigate();
@@ -77,7 +88,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return <div className={`shell ${menu ? "menu-open" : ""}`}>
     <div className="status-strip" role="status">
       <ModuleSwitch current="observar" compact />
-      <span className="live"><span className="live-dot" aria-hidden />{L("Datos en vivo · Caribe colombiano", "Live data · Colombian Caribbean")}</span>
+      <span className="live"><span className="live-dot" aria-hidden />{L("Datos en vivo", "Live data")}{place && <> · {place}</>}</span>
       {summary && <span>{L("Fuentes verificadas", "Verified sources")} {summary.fuentes.conectadas}/{summary.fuentes.total}</span>}
       {summary && <span>{L("Alertas abiertas", "Open alerts")} {Object.values(summary.alertas_activas).reduce((a, b) => a + b, 0)}</span>}
       <LangSwitch />

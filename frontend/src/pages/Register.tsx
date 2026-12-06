@@ -1,4 +1,5 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { api } from "../api";
 import ModuleEntry, { type ModuleId } from "../components/ModuleEntry";
 import { useAuth } from "../context";
 import { L } from "../i18n";
@@ -15,7 +16,9 @@ export function PrivacyText() {
 export default function Register({ module = "observar" }: { module?: ModuleId }) {
   const { register } = useAuth();
   const [f, setF] = useState({ name: "", email: "", password: "", phone: "", relation: "" });
-  const [roles, setRoles] = useState<string[]>(module === "capturar" ? ["capturador"] : ["observador"]);
+  const [roles, setRoles] = useState<string[]>(["capturador"]);
+  const [offered, setOffered] = useState<string[]>(["capturador"]);
+  useEffect(() => { api.get<{ roles: string[] }>("/auth/registro-opciones").then((r) => setOffered(r.roles)).catch(() => {}); }, []);
   const [privacy, setPrivacy] = useState(false);
   const [contact, setContact] = useState(false);
   const [showNotice, setShowNotice] = useState(false);
@@ -46,8 +49,9 @@ export default function Register({ module = "observar" }: { module?: ModuleId })
         <legend>{L("¿Cómo va a participar?", "How will you take part?")}</legend>
         <label><input type="checkbox" checked={roles.includes("capturador")} onChange={() => toggle("capturador")} />
           <span><b>{L("Capturador", "Capturer")}</b>{L("Toma fotos en campo con CAPTURAR. Queda activo de inmediato.", "Takes field photos with CAPTURE. Active right away.")}</span></label>
-        <label><input type="checkbox" checked={roles.includes("observador")} onChange={() => toggle("observador")} />
+        {offered.includes("observador") ? <label><input type="checkbox" checked={roles.includes("observador")} onChange={() => toggle("observador")} />
           <span><b>{L("Observador", "Observer")}</b>{L("Crea áreas, analiza y publica expedientes en OBSERVAR. Un administrador debe aprobarlo.", "Creates areas, analyses and publishes case files in OBSERVE. An administrator must approve it.")}</span></label>
+          : <small className="muted">{L("Por ahora el registro abierto es solo para tomar fotos. El rol de observador lo asigna el administrador.", "For now open sign-up is only for taking photos. The observer role is assigned by the administrator.")}</small>}
       </fieldset>
 
       <fieldset className="reg-roles">

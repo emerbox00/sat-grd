@@ -142,3 +142,37 @@ def summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
         "ids": {"areas_con_cambios": changed, "areas_inspeccion_pendiente": pending_insp,
                 "areas_sin_datos_recientes": stale},
     }
+
+
+@router.get("/areas/{area_id}/lugar")
+def area_place(area_id: str, lang: str = "es", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Nombre del lugar donde está el área (municipio, región, país), para la barra superior. Se consulta a
+    Nominatim una vez por punto e idioma y se guarda en la base."""
+    from shapely.geometry import shape
+
+    from ..models import Area, Blob
+
+    area = db.get(Area, area_id)
+    if area is None or area.org_id != user.org_id:
+        raise HTTPException(404, "Área no encontrada")
+    c = shape(area.geometry).centroid
+    lang = "en" if lang == "en" else "es"
+    key = f"cache/lugar/{lang}/{c.y:.3f},{c.x:.3f}"
+    hit = db.get(Blob, key)
+    if hit is not None:
+        return {"lugar": hit.content.decode() or None}
+    try:
+        r = httpx.get(f"{settings.nominatim_url.rstrip('/')}/reverse",
+                      params={"lat": f"{c.y:.5f}", "lon": f"{c.x:.5f}", "format": "jsonv2", "zoom": 10,
+                              "accept-language": lang},
+                      headers={"User-Agent": settings.nominatim_user_agent}, timeout=settings.external_timeout_s)
+        r.raise_for_status()
+        ad = r.json().get("address", {})
+    except (httpx.HTTPError, ValueError):
+        return {"lugar": None}  # sin guardar: se reintenta la próxima vez
+    local = next((ad[k] for k in ("city", "town", "village", "municipality", "county", "suburb") if ad.get(k)), None)
+    parts = [p for p in (local, ad.get("state") or ad.get("region"), ad.get("country")) if p]
+    name = ", ".join(dict.fromkeys(parts))
+    db.merge(Blob(key=key, content=name.encode(), size_bytes=len(name.encode())))
+    db.commit()
+    return {"lugar": name or None}

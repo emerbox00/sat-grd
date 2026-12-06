@@ -2,8 +2,8 @@ import { L } from "./i18n";
 
 /** Debe coincidir con PRIVACY_VERSION en backend/app/api/auth.py. Si el texto cambia, cambia la versión
  *  y quien se registre después acepta el texto nuevo. */
-export const PRIVACY_VERSION = "2026-12-06";
-export const RESPONSIBLE = { name: "Emerson", email: "emerbox00@gmail.com" };
+export const PRIVACY_VERSION = "2026-12-06b";
+export const RESPONSIBLE = { name: "Emerson Martínez Palacios", email: "emerbox00@gmail.com" };
 
 /** Aviso genérico: el sistema puede usarse en cualquier país, así que no cita una ley en particular. */
 export function privacySections(): { h: string; p: string[] }[] {

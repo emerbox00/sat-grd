@@ -23,7 +23,7 @@ router = APIRouter(prefix="/auth", tags=["autenticación"])
 people = APIRouter(tags=["personas"])
 
 # Debe coincidir con PRIVACY_VERSION en frontend/src/privacy.ts. Si cambia el aviso, cambia la versión.
-PRIVACY_VERSION = "2026-12-06"
+PRIVACY_VERSION = "2026-12-06b"
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE_RE = re.compile(r"^[0-9+()\-\s.]{0,40}$")
 RELATIONS = ("", "habitante", "visitante")
@@ -48,6 +48,16 @@ def _roles(raw: list[str], allowed) -> str:
     if not rs or any(r not in allowed for r in rs):
         raise HTTPException(422, f"Roles válidos: {', '.join(allowed)}")
     return ",".join(r for r in ROLES if r in rs)
+
+
+def self_roles() -> tuple:
+    return SELF_ROLES if settings.self_observer else tuple(r for r in SELF_ROLES if r != "observador")
+
+
+@router.get("/registro-opciones")
+def register_options():
+    """Qué roles se pueden pedir al registrarse."""
+    return {"roles": list(self_roles()), "aviso": PRIVACY_VERSION}
 
 
 def _out(u: User) -> UserOut:
@@ -80,7 +90,7 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(409, "Ya existe una cuenta con ese correo")
     if body.default_relation not in RELATIONS:
         raise HTTPException(422, "La relación con el lugar debe ser habitante o visitante")
-    requested = _roles(body.roles, SELF_ROLES)
+    requested = _roles(body.roles, self_roles())
     org = db.scalars(select(Organization).order_by(Organization.created_at)).first()
     if org is None:
         raise HTTPException(503, "El sistema todavía no tiene organización configurada")

@@ -113,3 +113,11 @@ def test_borrar_datos_de_una_persona(client, admin):
     u = next(x for x in client.get("/api/users", headers=admin).json() if x["id"] == uid)
     assert u["name"] == "Persona retirada" and u["phone"] == "" and not u["active"]
     assert client.post("/api/auth/login", json={"email": "se-retira@ejemplo.org", "password": "clave-segura-1"}).status_code == 401
+
+
+def test_observador_no_se_ofrece_si_esta_apagado(client, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "self_observer", False)
+    assert client.get("/api/auth/registro-opciones").json()["roles"] == ["capturador"]
+    assert _reg(client, "quiere-observar@ejemplo.org", ["observador"]).status_code == 422
+    assert _reg(client, "solo-fotos@ejemplo.org", ["capturador"]).status_code == 201

@@ -93,12 +93,13 @@ def seed_sources(db: Session) -> None:
 
 
 def seed_org(db: Session) -> tuple[Organization, dict[str, User]]:
-    org = db.scalars(select(Organization).where(Organization.name == "Organización de demostración")).first()
+    org = db.scalars(select(Organization).where(Organization.name.in_(("SAT-GRD", "Organización de demostración")))).first()
     pwd = os.getenv("DEMO_PASSWORD", "satgrd-demo")
     if org is None:
-        org = Organization(name="Organización de demostración")
+        org = Organization(name="SAT-GRD")
         db.add(org)
         db.flush()
+    org.name = "SAT-GRD"
     # Cuentas de demostración con contraseña conocida. Solo se activan con DEMO_ACCOUNTS=1 (pruebas y
     # entorno local): en un servidor con personas reales registradas verían nombres y teléfonos.
     enabled = os.getenv("DEMO_ACCOUNTS", "0") == "1"
