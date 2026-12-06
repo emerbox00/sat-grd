@@ -62,7 +62,7 @@ def test_empty_area_has_no_fabricated_values(client, analyst, make_area):
         assert res[code]["status"] == "datos_insuficientes" and res[code]["value"] is None
     assert client.get(f"/api/areas/{a['id']}/observations", headers=analyst).json() == []
     assert client.get(f"/api/areas/{a['id']}/variables", headers=analyst).json() == []
-    r = client.get(f"/api/areas/{a['id']}/report.pdf", headers=analyst)
+    r = client.get(f"/api/areas/{a['id']}/expediente.pdf", headers=analyst)
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
     assert client.post(f"/api/areas/{a['id']}/analysis", headers=analyst).json()["alerts"] == []
 
@@ -152,7 +152,7 @@ def test_full_workflow(client, analyst, admin, make_area):
     assert "INF-DESPL-VERTICAL" in r.text
     gj = client.get(f"/api/areas/{aid}/export/geojson", headers=analyst).json()
     assert gj["features"][0]["properties"]["codigo"] == a["code"]
-    r = client.get(f"/api/areas/{aid}/report.pdf", headers=analyst)
+    r = client.get(f"/api/areas/{aid}/expediente.pdf", headers=analyst)
     assert r.content.startswith(b"%PDF") and len(r.content) > 3000
     # 16. Persistencia: un cliente nuevo lee lo mismo
     fresh = TestClient(app)
@@ -177,7 +177,7 @@ def test_org_isolation(client, analyst, make_area):
     tok = client.post("/api/auth/login", json={"email": "intruso@otra.org", "password": "x-pass-123"}).json()["token"]
     h = {"Authorization": f"Bearer {tok}"}
     assert client.get(f"/api/areas/{a['id']}", headers=h).status_code == 404
-    assert client.get(f"/api/areas/{a['id']}/report.pdf", headers=h).status_code == 404
+    assert client.get(f"/api/areas/{a['id']}/expediente.pdf", headers=h).status_code == 404
     assert all(x["id"] != a["id"] for x in client.get("/api/areas", headers=h).json())
     assert client.get("/api/alerts", headers=h).json() == []
 

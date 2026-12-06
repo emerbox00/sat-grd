@@ -7,7 +7,7 @@ export interface User { id: string; email: string; name: string; role: string; r
 export interface Area {
   id: string; code: string; name: string; description: string; domain: string; observation_type: string;
   geometry: Geometry; geometry_type: string; crs: string; metric_crs: string; bbox: number[];
-  country: string; admin_location: string; responsible: string; purpose: string;
+  country: string; admin_location: string; responsible: string; purpose: string; petition?: string;
   periodicity_days: number | null; monitoring_start: string | null; monitoring_end: string | null;
   indicators: string[]; source_codes: string[]; baseline: Record<string, string>; is_simulated: boolean;
   created_at: string; updated_at: string;

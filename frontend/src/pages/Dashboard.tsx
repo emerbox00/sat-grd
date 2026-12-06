@@ -41,7 +41,7 @@ export default function Dashboard() {
     {d.areas === 0 ? <Empty>{L("No hay áreas monitoreadas.", "There are no monitored areas.")} <Link to="/areas/nueva" className="btn primary">{L("Crear la primera área", "Create the first area")}</Link></Empty> : <>
       <div className="kpis">
         <Kpi icon={SquareStack} label={L("Áreas monitoreadas", "Monitored areas")} value={d.areas} to="/areas" />
-        <Kpi icon={Eye} label={L("Observaciones vigentes", "Current observations")} value={d.observaciones} to="/informes" />
+        <Kpi icon={Eye} label={L("Observaciones vigentes", "Current observations")} value={d.observaciones} to="/areas" />
         <Kpi icon={Activity} tone="t-prev" label={L("Alertas activas", "Active alerts")} value={totalActive} to="/alertas?only_open=1" hint={Object.entries(d.alertas_activas).filter(([, v]) => v).map(([k, v]) => `${v} ${LEVEL[k].toLowerCase()}`).join(" · ") || L("ninguna", "none")} />
         <Kpi icon={Layers} label={L("Áreas con cambios", "Areas with changes")} value={d.areas_con_cambios} to={`/areas?ids=${d.ids.areas_con_cambios.join(",")}`} />
         <Kpi icon={ClipboardCheck} tone="t-warn" label={L("Inspección pendiente", "Inspection pending")} value={d.areas_inspeccion_pendiente} to={`/areas?ids=${d.ids.areas_inspeccion_pendiente.join(",")}`} hint={L("Vencida según periodicidad", "Overdue for its schedule")} />

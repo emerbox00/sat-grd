@@ -120,6 +120,7 @@ class Area(Base):
     admin_location: Mapped[str] = mapped_column(String(300), default="")
     responsible: Mapped[str] = mapped_column(String(200), default="")
     purpose: Mapped[str] = mapped_column(Text, default="")
+    petition: Mapped[str] = mapped_column(Text, default="")  # lo que la comunidad solicita (va en el expediente)
     periodicity_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     monitoring_start: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     monitoring_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

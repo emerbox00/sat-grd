@@ -127,3 +127,30 @@ Desde OBSERVAR, quien tiene rol de analista o administrador puede publicar el ex
 - `verificador.html?expediente={id}` abre VERIFICAR, descarga esa copia y la comprueba en el navegador.
 
 Retirar un expediente exige un motivo. Lo saca del listado y su enlace responde 410 con la fecha y el motivo; el registro de que existió queda en la auditoría. La copia publicada no cambia aunque el área reciba datos nuevos: para mostrar lo nuevo hay que publicar otra vez.
+
+## Versión 1.2 (diciembre de 2026): expediente completo
+
+El mensaje firmado no cambia respecto a 1.1: sigue cubriendo la cadena y el SHA-256 de `presentacion`. Lo que crece es el contenido de `presentacion`, que ahora lleva también:
+
+| Clave | Qué contiene |
+|---|---|
+| `resumen` | Texto para quien decide, indicador principal y comparación «antes» (primeros años con datos, hasta dos) frente al último dato |
+| `identificacion` | Lugar (Nominatim), centro, superficie, categoría, finalidad, fecha de creación |
+| `exposicion` | Edificaciones, metros de vías y servicios (educación, salud, culto y comunidad, emergencias) dentro del área y a menos de 200 m, según OpenStreetMap (Overpass), con fecha de los datos y licencia ODbL. Si no responde: `estado: no_disponible` |
+| `contexto` | Lluvia por año desde 2018 y extremos (Open-Meteo, reanálisis) y estadísticas de relieve (Copernicus DEM). Si no responde: `no_disponible` |
+| `participacion` | Fotos de campo por habitante, visitante o sin declarar, y número de personas distintas, sin nombres |
+| `fuentes` | Cada origen de datos con su número de registros, atribución, licencia y limitaciones |
+| `programa` | Versión de SAT-GRD y commit de git con el que se emitió |
+| `solicitud` | Lo que la comunidad solicita, escrito por el observador |
+
+Las alertas de `presentacion` traen además tipo, descripción, valor, umbral, referencia, confianza y acción recomendada.
+
+### Sello de tiempo
+
+El ZIP trae `expediente.json.ots`: un sello de OpenTimestamps del archivo `expediente.json` exacto. Al emitir, solo se envía su SHA-256 a calendarios públicos (`a.pool.opentimestamps.org`, `b.pool.opentimestamps.org`, `a.pool.eternitywall.com`). En unas horas queda anclado en Bitcoin. Para los expedientes publicados, `GET /api/public/expedientes/{slug}/expediente.json.ots` devuelve el sello y, si sigue pendiente, pide la confirmación a los calendarios (como mucho una vez por hora). VERIFICAR comprueba que el sello corresponde a ese `expediente.json` y si ya está confirmado; la comprobación completa contra Bitcoin se hace en https://opentimestamps.org.
+
+### Contenido del ZIP
+
+`expediente.json`, `expediente.json.ots`, `expediente.pdf` (17 secciones: resumen, identificación con mapa, cronología, antes y ahora satelital, fotos de campo, mediciones e indicadores, alertas, exposición, lluvia y relieve, participación, fuentes, limitaciones, cadena de custodia, cómo verificarlo con QR, sello de tiempo, lo que se solicita y anexos), `datos/observaciones.csv`, `datos/indicadores.csv`, `datos/alertas.csv`, `datos/area.geojson`, `evidencias/` y `LEEME.txt`.
+
+El informe técnico suelto dejó de existir: el PDF del expediente lo reemplaza.

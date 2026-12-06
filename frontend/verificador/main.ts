@@ -1,5 +1,5 @@
 import { unzipSync } from "fflate";
-import { Expediente, Report, verifyExpediente } from "../src/verify/core";
+import { Expediente, Report, checkOts, verifyExpediente } from "../src/verify/core";
 import "../src/styles.css";
 import "./style.css";
 import { mountVista, unmountVista } from "./Vista";
@@ -44,7 +44,7 @@ document.querySelectorAll<HTMLButtonElement>(".lang-switch button").forEach((b) 
   b.addEventListener("click", () => { if (b.lang !== lang) setLang(b.lang as "es" | "en"); });
 });
 
-let pending: { doc: Expediente | null; files: { name: string; data: Uint8Array }[] } = { doc: null, files: [] };
+let pending: { doc: Expediente | null; files: { name: string; data: Uint8Array }[]; json?: Uint8Array; ots?: Uint8Array } = { doc: null, files: [] };
 
 async function readFiles(list: FileList | File[]) {
   for (const f of Array.from(list)) {
@@ -53,15 +53,18 @@ async function readFiles(list: FileList | File[]) {
       const z = unzipSync(data);
       for (const [name, bytes] of Object.entries(z)) {
         if (name.endsWith("/")) continue;
-        if (name.endsWith("expediente.json")) pending.doc = JSON.parse(new TextDecoder().decode(bytes));
+        if (name.endsWith("expediente.json")) { pending.doc = JSON.parse(new TextDecoder().decode(bytes)); pending.json = bytes; }
+        else if (name.endsWith("expediente.json.ots")) pending.ots = bytes;
         else if (name.startsWith("evidencias/")) pending.files.push({ name: name.slice(11), data: bytes });
       }
     } else if (f.name.toLowerCase().endsWith(".json")) {
       try {
         const j = JSON.parse(new TextDecoder().decode(data));
-        if (j?.formato === "satgrd-expediente") { pending.doc = j; continue; }
+        if (j?.formato === "satgrd-expediente") { pending.doc = j; pending.json = data; continue; }
       } catch { /* no es JSON: se trata como evidencia */ }
       pending.files.push({ name: f.name, data });
+    } else if (f.name.toLowerCase().endsWith(".ots")) {
+      pending.ots = data;
     } else {
       pending.files.push({ name: f.name, data });
     }
@@ -112,6 +115,19 @@ function render(doc: Expediente, r: Report) {
   }
   if (r.missing.length) items.push(item("na", L(`${r.missing.length} evidencia(s) registradas no se cargaron, así que no se comprobaron.`, `${r.missing.length} recorded evidence file(s) were not loaded, so they were not checked.`), r.missing.map((m) => esc(m.archivo)).join(", ")));
   if (r.parsed.retro) items.push(item("na", L(`${r.parsed.retro} registro(s) se incorporaron a la cadena después de creados (registro retroactivo).`, `${r.parsed.retro} record(s) joined the chain after they were created (retroactive entry).`), L("Para esos registros la cadena solo protege desde el momento en que se incorporaron.", "For those records the chain only protects from the moment they joined.")));
+  if (pending.ots && pending.json) {
+    const t = checkOts(pending.ots, pending.json);
+    const link = `<a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>`;
+    const dlink = `<a href="${URL.createObjectURL(new Blob([pending.ots as BlobPart]))}" download="expediente.json.ots">${L("descargar el sello", "download the proof")}</a>`;
+    items.push(t.ok
+      ? item(t.estado === "confirmado" ? "ok" : "na", t.estado === "confirmado"
+          ? L("El sello de tiempo corresponde a este expediente y ya está confirmado en Bitcoin.", "The timestamp belongs to this case file and is already confirmed on Bitcoin.")
+          : L("El sello de tiempo corresponde a este expediente; la confirmación en Bitcoin está pendiente.", "The timestamp belongs to this case file; confirmation on Bitcoin is pending."),
+        L(`Prueba que expediente.json existía tal como está en la fecha del bloque que lo confirma. Para comprobar esa fecha sin depender de SAT-GRD, cargue expediente.json y el sello en ${link} (${dlink}).`, `It proves that expediente.json existed as it is at the date of the confirming block. To check that date without relying on SAT-GRD, load expediente.json and the proof at ${link} (${dlink}).`))
+      : item("bad", L("El sello de tiempo no corresponde a este expediente.", "The timestamp does not belong to this case file."), esc(t.motivo ?? "")));
+  } else if (doc.version_formato >= "1.2") {
+    items.push(item("na", L("Este expediente no trae sello de tiempo, o no se cargó el archivo expediente.json.ots.", "This case file has no timestamp, or expediente.json.ots was not loaded.")));
+  }
   const flagged = obs.filter((o) => o.marcas_integridad?.length);
   for (const o of flagged) items.push(item("bad", L(`La observación del ${fecha(o.fecha_captura)} tiene marcas de integridad.`, `The observation from ${fecha(o.fecha_captura)} has integrity flags.`), o.marcas_integridad.map((m) => esc(MARCA[m] ?? m)).join("; ")));
 
@@ -223,6 +239,9 @@ async function openPublished(slug: string) {
       throw new Error(d.detail ?? `HTTP ${r.status}`);
     }
     await readFiles([new File([await r.blob()], `${slug}_expediente.zip`, { type: "application/zip" })]);
+    // El sello publicado se actualiza en el servidor cuando Bitcoin lo confirma; se usa ese en lugar del del ZIP.
+    const o = await fetch(`/api/public/expedientes/${encodeURIComponent(slug)}/expediente.json.ots`).catch(() => null);
+    if (o?.ok) pending.ots = new Uint8Array(await o.arrayBuffer());
     history.replaceState(null, "", `?expediente=${encodeURIComponent(slug)}`);
     await run();
   } catch (e) {

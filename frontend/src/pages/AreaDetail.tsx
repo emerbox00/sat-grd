@@ -49,7 +49,7 @@ export default function AreaDetail() {
       { id: "rules", label: L("Umbrales y reglas", "Thresholds and rules"), content: () => <Rules a={a} cat={catIdx} /> },
       { id: "alerts", label: L("Alertas", "Alerts"), content: () => <AreaAlerts a={a} /> },
       { id: "hist", label: L("Historial", "History"), content: () => <History a={a} /> },
-      { id: "exp", label: L("Informes y exportación", "Reports and export"), content: () => <Exports a={a} /> },
+      { id: "exp", label: L("Expediente", "Case file"), content: () => <Exports a={a} /> },
     ]} />
   </div>;
 }
@@ -533,26 +533,51 @@ function ExpedienteBar({ a }: { a: Area }) {
   </section>;
 }
 
+/** Lo que la comunidad solicita: va firmado dentro del expediente (sección 16). */
+function Petition({ a }: { a: Area }) {
+  const { canWrite } = useAuth();
+  const notice = useNotice();
+  const [text, setText] = useState(a.petition ?? "");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { await api.patch(`/areas/${a.id}`, { petition: text }); notice.ok(L("Solicitud guardada. Entrará en el próximo expediente que se exporte o publique.", "Request saved. It will go into the next case file exported or published.")); }
+    catch (e) { notice.err((e as Error).message); } finally { setBusy(false); }
+  };
+  return <Card title={L("Lo que se solicita", "What is being requested")}>
+    {notice.node}
+    <p className="small muted">{L("Escriba lo que la comunidad pide a la entidad que reciba el expediente: una inspección técnica, una visita, una respuesta por escrito. Va firmado dentro del expediente.", "Write what the community asks of the body receiving the case file: a technical inspection, a visit, a written answer. It is signed inside the case file.")}</p>
+    <textarea rows={5} value={text} maxLength={5000} disabled={!canWrite} onChange={(e) => setText(e.target.value)}
+      placeholder={L("Ej.: Solicitamos a la autoridad ambiental una visita técnica al borde norte de la ciénaga y una respuesta por escrito sobre las medidas previstas.", "E.g. We ask the environmental authority for a technical visit to the northern edge of the wetland and a written answer about the planned measures.")}
+      aria-label={L("Lo que se solicita", "What is being requested")} style={{ width: "100%" }} />
+    {canWrite && <button className="btn primary sm" disabled={busy || text === (a.petition ?? "")} onClick={save}>{L("Guardar", "Save")}</button>}
+  </Card>;
+}
+
 export function Exports({ a }: { a: Area }) {
   const notice = useNotice();
-  const dl = (p: string, n: string) => api.download(p, n).catch((e) => notice.err(e.message));
-  return <Card title={L("Informes y conjuntos de datos", "Reports and datasets")}>
-    {notice.node}
-    <div className="row gap wrap">
-      <button className="btn primary" onClick={() => dl(`/areas/${a.id}/report.pdf`, `${a.code}_informe.pdf`)}>{L("Informe técnico (PDF)", "Technical report (PDF)")}</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/observations.csv`, `${a.code}_observaciones.csv`)}>{L("Observaciones (CSV)", "Observations (CSV)")}</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/indicators.csv`, `${a.code}_indicadores.csv`)}>{L("Indicadores (CSV)", "Indicators (CSV)")}</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/alerts.csv`, `${a.code}_alertas.csv`)}>{L("Alertas (CSV)", "Alerts (CSV)")}</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/export/geojson`, `${a.code}.geojson`)}>{L("Geometrías (GeoJSON)", "Geometries (GeoJSON)")}</button>
-    </div>
-    <h4>{L("Expediente verificable", "Verifiable case file")}</h4>
-    <div className="row gap wrap">
-      <button className="btn primary" onClick={() => dl(`/areas/${a.id}/expediente.zip`, `${a.code}_expediente.zip`)}>{L("Expediente completo (ZIP con evidencias)", "Full case file (ZIP with evidence)")}</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/expediente.json`, `${a.code}_expediente.json`)}>{L("Expediente (JSON firmado)", "Case file (signed JSON)")}</button>
-      <button className="btn" onClick={() => dl(`/areas/${a.id}/expediente.pdf`, `${a.code}_expediente.pdf`)}>{L("Expediente (PDF)", "Case file (PDF)")}</button>
-      <a className="btn" href="/verificador.html" target="_blank" rel="noopener">{L("Abrir el verificador público", "Open the public verifier")}</a>
-    </div>
-    <p className="small muted">{L("El expediente incluye cada observación con su hash, origen, fecha de captura, fecha de recepción e historial de versiones, en una cadena de registros firmada. Cualquiera puede comprobarlo en el verificador público, sin cuenta.", "The case file includes each observation with its hash, origin, capture date, reception date and version history, in a signed chain of records. Anyone can check it in the public verifier, without an account.")}</p>
-    <p className="small muted">{L("El PDF incluye identificación, periodo, fuentes, indicadores, cambios, gráficos, alertas, limitaciones y recomendaciones. Toda cifra del CSV de indicadores lleva los identificadores de sus observaciones de origen y la versión del método.", "The PDF includes identification, period, sources, indicators, changes, charts, alerts, limitations and recommendations. Every figure in the indicators CSV carries the identifiers of its source observations and the method version.")}</p>
-  </Card>;
+  const [busy, setBusy] = useState(false);
+  const dl = (p: string, n: string) => { setBusy(true); return api.download(p, n).catch((e) => notice.err(e.message)).finally(() => setBusy(false)); };
+  return <div className="stack">
+    <Card title={L("Expediente del área", "Area case file")}>
+      {notice.node}
+      <p>{L("El expediente es el documento que se presenta ante una entidad. Reúne en 17 secciones el resumen para quien decide, el mapa, la cronología, el antes y el ahora con imágenes de satélite, las fotos de campo, las mediciones, las alertas, lo que hay en riesgo, la lluvia y el relieve, la participación de la comunidad, las fuentes, las limitaciones, la cadena de custodia, cómo verificarlo, el sello de tiempo, lo que se solicita y los anexos de datos.", "The case file is the document presented to an authority. In 17 sections it brings together the summary for decision-makers, the map, the chronology, before and now with satellite images, the field photos, the measurements, the alerts, what is at risk, rainfall and terrain, community participation, sources, limitations, chain of custody, how to verify it, the timestamp, what is being requested and the data annexes.")}</p>
+      <div className="row gap wrap">
+        <button className="btn primary" disabled={busy} onClick={() => dl(`/areas/${a.id}/expediente.zip`, `${a.code}_expediente.zip`)}>{busy ? L("Preparando…", "Preparing…") : L("Expediente completo (ZIP)", "Full case file (ZIP)")}</button>
+        <button className="btn" disabled={busy} onClick={() => dl(`/areas/${a.id}/expediente.pdf`, `${a.code}_expediente.pdf`)}>{L("Solo el PDF", "PDF only")}</button>
+        <button className="btn" disabled={busy} onClick={() => dl(`/areas/${a.id}/expediente.json`, `${a.code}_expediente.json`)}>{L("Solo el JSON firmado", "Signed JSON only")}</button>
+        <a className="btn" href="/verificador.html" target="_blank" rel="noopener">{L("Abrir VERIFICAR", "Open VERIFY")}</a>
+      </div>
+      <p className="small muted">{L("El ZIP lleva el PDF, el JSON firmado, su sello de tiempo (OpenTimestamps), los datos en CSV y GeoJSON, y todas las fotos e imágenes originales. Prepararlo puede tardar unos segundos porque consulta OpenStreetMap, la lluvia y el relieve.", "The ZIP holds the PDF, the signed JSON, its timestamp (OpenTimestamps), the data in CSV and GeoJSON, and all the original photos and images. Preparing it may take a few seconds because it queries OpenStreetMap, rainfall and terrain.")}</p>
+    </Card>
+    <Petition a={a} />
+    <Card title={L("Datos sueltos", "Individual datasets")}>
+      <div className="row gap wrap">
+        <button className="btn sm" onClick={() => dl(`/areas/${a.id}/export/observations.csv`, `${a.code}_observaciones.csv`)}>{L("Observaciones (CSV)", "Observations (CSV)")}</button>
+        <button className="btn sm" onClick={() => dl(`/areas/${a.id}/export/indicators.csv`, `${a.code}_indicadores.csv`)}>{L("Indicadores (CSV)", "Indicators (CSV)")}</button>
+        <button className="btn sm" onClick={() => dl(`/areas/${a.id}/export/alerts.csv`, `${a.code}_alertas.csv`)}>{L("Alertas (CSV)", "Alerts (CSV)")}</button>
+        <button className="btn sm" onClick={() => dl(`/areas/${a.id}/export/geojson`, `${a.code}.geojson`)}>{L("Geometrías (GeoJSON)", "Geometries (GeoJSON)")}</button>
+      </div>
+    </Card>
+  </div>;
 }

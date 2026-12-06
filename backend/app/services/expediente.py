@@ -14,7 +14,7 @@ from ..models import Area, Evidence, Observation
 from . import ledger, signing, storage
 
 FORMAT = "satgrd-expediente"
-FORMAT_VERSION = "1.1"
+FORMAT_VERSION = "1.2"
 
 LIMITS = [
     "Un hash SHA-256 que coincide demuestra que el archivo es idéntico, bit a bit, al que se registró. "
@@ -27,8 +27,11 @@ LIMITS = [
     "cualquier cambio, borrado, inserción o reordenamiento posterior.",
     "La firma digital demuestra que el expediente lo emitió la instancia dueña de la clave pública indicada y que no se "
     "editó después. Compare la huella de la clave con la publicada por la organización por un canal independiente.",
-    "Sin un sellado de tiempo de un tercero independiente, el administrador del servidor podría rehacer toda la cadena "
-    "antes de emitir un expediente. El sellado externo está previsto para una fase posterior.",
+    "El sello de tiempo de OpenTimestamps (expediente.json.ots) prueba que expediente.json existía, tal como está, en la "
+    "fecha del bloque de Bitcoin que lo confirma. Mientras está pendiente (unas horas después de emitido) solo prueba que "
+    "se envió a los calendarios públicos. No prueba que los hechos registrados sean ciertos, solo que el expediente no "
+    "se rehízo después de esa fecha.",
+    "Las cifras de exposición vienen de OpenStreetMap, que lo construyen voluntarios: son un mínimo, no un censo.",
     "Los registros marcados como simulados son datos de ejemplo y no describen hechos reales.",
 ]
 
@@ -66,9 +69,34 @@ def presentation(db: Session, area: Area) -> dict:
         except Exception as exc:  # noqa: BLE001 - sin relieve el análisis sigue sin signo
             coast = {"estado": "error", "series": [], "limitaciones": f"No se pudo calcular: {exc}"}
     alerts = db.scalars(select(Alert).where(Alert.area_id == area.id).order_by(Alert.created_at)).all()
+    from .. import geo
+    from . import dossier
+
+    place = dossier.place_name(db, area)
+    expo = dossier.exposure(db, area)
+    part = dossier.participation(list(obs))
+    metrics = geo.geodesic_metrics(geo.parse_geometry(area.geometry))
+    c = geo.parse_geometry(area.geometry).centroid
     return {
+        "resumen": dossier.summary(area, list(obs), coast, list(alerts), place, part, expo),
+        "identificacion": {"lugar": place, "pais": area.country or None, "localizacion_administrativa": area.admin_location or None,
+                           "centro": {"lat": round(c.y, 6), "lon": round(c.x, 6)},
+                           "superficie_ha": round(metrics["area_m2"] / 10000, 2) if metrics["area_m2"] else None,
+                           "longitud_m": round(metrics["length_m"]) if metrics["length_m"] else None,
+                           "tipo_geometria": area.geometry.get("type"), "categoria": area.domain,
+                           "tipo_observacion": area.observation_type or None, "finalidad": area.purpose or None,
+                           "creada": ledger.iso(area.created_at)},
+        "exposicion": expo,
+        "contexto": dossier.context(db, area),
+        "participacion": part,
+        "fuentes": dossier.sources(db, list(obs)),
+        "programa": dossier.software(),
+        "solicitud": area.petition or None,
         "imagenes": images, "nubosidad_pct": cloud, "validas": valid, "linea_costa": coast,
         "alertas": [{"id": a.id, "codigo": a.code, "titulo": a.title, "nivel": a.level, "estado": a.status,
+                     "tipo": a.alert_type, "descripcion": a.description, "valor": a.observed_value,
+                     "umbral": a.threshold, "referencia": a.reference_value, "unidad": a.unit,
+                     "confianza": a.confidence, "accion_recomendada": a.recommended_action,
                      "creada": ledger.iso(a.created_at)} for a in alerts],
         "nota": "Generada por el servidor al emitir el expediente y cubierta por la firma. Las fotos, valores y "
                 "geometrías salen de la cadena de registros.",
@@ -92,6 +120,8 @@ def build(db: Session, area: Area, role: str) -> dict:
             "tipo": o.kind, "variable": o.variable, "valor": o.value, "unidad": o.unit, "origen": o.origin,
             "fecha_captura": ledger.iso(o.acquisition_date), "fecha_recepcion": ledger.iso(o.received_at),
             "ubicacion": o.geometry, "gps_precision_m": o.gps_accuracy_m, "notas": o.notes,
+            "metodo": o.method, "incertidumbre": o.uncertainty, "nubosidad_pct": o.cloud_cover_pct,
+            "relacion_autor": o.author_relation or None,
             "marcas_integridad": o.integrity_flags or [], "simulada": o.is_simulated,
             "evidencias": [{"archivo": e.filename, "sha256": e.sha256, "sha256_dispositivo": e.device_sha256,
                             "hash_coincide": e.hash_match, "bytes": e.size_bytes} for e in o.evidence],
@@ -141,13 +171,26 @@ def verify_dict(doc: dict, files: dict[str, bytes] | None = None) -> dict:
             "evidencias_registradas": len(registered)}
 
 
-def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None = None) -> bytes:
-    """ZIP con expediente.json, el PDF y las evidencias. Si se da `doc`, el PDF y el JSON son el mismo expediente."""
+def json_bytes(doc: dict) -> bytes:
+    return json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8")
+
+
+def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None = None,
+              ots: bytes | None = None) -> bytes:
+    """ZIP con expediente.json, su sello de tiempo, el PDF, los datos en CSV y GeoJSON, y las evidencias."""
+    from . import datasets as ds
+
     doc = doc or build(db, area, role)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("expediente.json", json.dumps(doc, ensure_ascii=False, indent=2))
+        z.writestr("expediente.json", json_bytes(doc))
+        if ots:
+            z.writestr("expediente.json.ots", ots)
         z.writestr("expediente.pdf", pdf)
+        z.writestr("datos/observaciones.csv", ds.to_csv(ds.observation_rows(db, area)))
+        z.writestr("datos/indicadores.csv", ds.to_csv(ds.indicator_rows(db, area)))
+        z.writestr("datos/alertas.csv", ds.to_csv(ds.alert_rows(db, area)))
+        z.writestr("datos/area.geojson", json.dumps(ds.geojson(db, area), ensure_ascii=False))
         evs = db.scalars(select(Evidence).where(Evidence.area_id == area.id)).all()
         for ev in evs:
             content = storage.read(ev.storage_path)
@@ -158,5 +201,8 @@ def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None =
             "Para comprobarlo, abra el verificador público y cargue este ZIP completo (o expediente.json y los "
             f"archivos de la carpeta evidencias):\n{settings.verifier_url}\n\n"
             "El verificador trabaja en su navegador: los archivos no se envían a ningún servidor.\n\n"
+            "Sello de tiempo: cargue expediente.json y expediente.json.ots en https://opentimestamps.org para comprobar "
+            "la fecha en Bitcoin sin depender de SAT-GRD.\n\n"
+            "Datos para volver a calcular: carpeta datos/ (CSV y GeoJSON).\n\n"
             "Límites:\n- " + "\n- ".join(LIMITS) + "\n"))
     return buf.getvalue()

@@ -76,6 +76,27 @@ export interface Presentation {
   imagenes: Record<string, number[]>; nubosidad_pct: Record<string, number>; validas: Record<string, boolean>;
   linea_costa: Record<string, unknown> | null;
   alertas: { id: string; codigo: string; titulo: string; nivel: string; estado: string; creada: string }[];
+  // Desde 1.2:
+  resumen?: { texto: string; alertas_abiertas: number; principal?: { nombre: string; antes_periodo: string; veces?: number; cambio_pct?: number | null; dentro_de_lo_anterior?: boolean; variable: string } | null };
+  identificacion?: { lugar: string | null; superficie_ha: number | null; centro: { lat: number; lon: number } };
+  exposicion?: { estado: string; detalle?: string; radio_m?: number; edificaciones?: { dentro: number; a_200_m: number }; vias_m?: { dentro: number; a_200_m: number }; servicios?: Record<string, { dentro: string[]; a_200_m: string[] }>; licencia?: string; limitaciones?: string };
+  participacion?: { fotos: number; por_relacion: { habitante: number; visitante: number; no_declarada: number }; personas_distintas: number };
+  solicitud?: string | null;
+}
+
+/** Sello de tiempo OpenTimestamps: comprueba que el archivo .ots sella exactamente estos bytes y si ya está
+ *  confirmado en Bitcoin. La verificación completa contra la cadena de Bitcoin se hace en opentimestamps.org. */
+const OTS_MAGIC = new Uint8Array([0x00, 0x4f, 0x70, 0x65, 0x6e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x73, 0x00, 0x00, 0x50, 0x72, 0x6f, 0x6f, 0x66, 0x00, 0xbf, 0x89, 0xe2, 0xe8, 0x84, 0xe8, 0x92, 0x94]);
+const has = (a: Uint8Array, b: number[]) => { outer: for (let i = 0; i + b.length <= a.length; i++) { for (let j = 0; j < b.length; j++) if (a[i + j] !== b[j]) continue outer; return true; } return false; };
+export function checkOts(ots: Uint8Array, data: Uint8Array): { ok: boolean; estado: "confirmado" | "pendiente" | "invalido"; motivo?: string } {
+  if (ots.length < OTS_MAGIC.length + 34 || OTS_MAGIC.some((v, i) => ots[i] !== v)) return { ok: false, estado: "invalido", motivo: L("El archivo no es un sello de OpenTimestamps.", "The file is not an OpenTimestamps proof.") };
+  let i = OTS_MAGIC.length + 1; // versión 1
+  if (ots[i] !== 0x08) return { ok: false, estado: "invalido", motivo: L("El sello no usa SHA-256.", "The proof does not use SHA-256.") };
+  const digest = ots.slice(i + 1, i + 33);
+  const real = nobleSha256(data);
+  if (digest.some((v, k) => v !== real[k])) return { ok: false, estado: "invalido", motivo: L("El sello corresponde a otro archivo: expediente.json fue modificado o el sello es de otro expediente.", "The proof belongs to another file: expediente.json was modified or the proof is from another case file.") };
+  const confirmed = has(ots, [0x05, 0x88, 0x96, 0x0d, 0x73, 0xd7, 0x19, 0x01]);
+  return { ok: true, estado: confirmed ? "confirmado" : "pendiente" };
 }
 export function presentation(doc: Expediente): Presentation | null {
   if (!doc.presentacion) return null;

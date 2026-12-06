@@ -10,7 +10,7 @@ import hashlib
 import io
 import json
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
@@ -24,10 +24,20 @@ from ..security import current_user, writer
 from ..services import expediente as exp
 from ..services import storage
 from ..services.audit import audit
-from ..services.report import build_expediente_pdf
+from ..services import dossier
+from ..services import expediente_pdf as xpdf
 from .common import get_area
 
 router = APIRouter(tags=["expedientes publicados"])
+
+
+def _ots_key(slug: str) -> str:
+    return f"ots/{slug}"
+
+
+def _save_ots(db: Session, slug: str, ots: bytes) -> None:
+    from ..models import Blob
+    db.merge(Blob(key=_ots_key(slug), content=ots, size_bytes=len(ots), created_at=datetime.utcnow()))
 
 
 def _out(p: PublishedCase, private: bool = False) -> dict:
@@ -51,13 +61,16 @@ def publish(area_id: str, body: PublishIn, user: User = Depends(writer), db: Ses
     if not body.confirmo_revision:
         raise HTTPException(422, "Confirme que revisó las fotos y los datos antes de publicarlos")
     area = get_area(db, user, area_id)
-    doc = exp.build(db, area, user.role)
-    data = exp.build_zip(db, area, user.role, build_expediente_pdf(doc), doc)
-    n_ev = sum(1 for e in doc["cadena"]["entradas"] if e["tipo"] == "evidencia")
     day = datetime.utcnow().strftime("%Y%m%d")
     base = f"{area.code}-{day}"
     n = db.query(PublishedCase).filter(PublishedCase.slug.like(f"{base}%")).count()
     slug = base if n == 0 else f"{base}-{n + 1}"
+    doc = exp.build(db, area, user.role)
+    ots, info = dossier.timestamp(exp.json_bytes(doc))
+    data = exp.build_zip(db, area, user.role, xpdf.render(db, area, doc, info, slug=slug), doc, ots)
+    if ots:
+        _save_ots(db, slug, ots)
+    n_ev = sum(1 for e in doc["cadena"]["entradas"] if e["tipo"] == "evidencia")
     rel, digest = storage.save(area.org_id, "publicados", data, ".zip", db=db)
     p = PublishedCase(slug=slug, org_id=area.org_id, area_id=area.id, area_code=area.code, area_name=area.name,
                       area_domain=area.domain, simulated=area.is_simulated, generated_at=doc["generado_en"],
@@ -134,6 +147,36 @@ def public_zip(slug: str, db: Session = Depends(get_db)):
     return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{p.slug}_expediente.zip"',
                              "Cache-Control": "public, max-age=3600"})
+
+
+@router.get("/public/expedientes/{slug}/expediente.json.ots")
+def public_ots(slug: str, db: Session = Depends(get_db)):
+    """Sello de tiempo del expediente publicado. Mientras esté pendiente, como máximo una vez por hora se pide a
+    los calendarios la confirmación en Bitcoin y se guarda la versión completa."""
+    from ..models import Blob
+
+    p = _public(db, slug)
+    b = db.get(Blob, _ots_key(p.slug))
+    if b is None:
+        raise HTTPException(404, "Este expediente no tiene sello de tiempo")
+    data, state = b.content, "pendiente"
+    if BITCOIN_TAG in data:
+        state = "confirmado"
+    elif datetime.utcnow() - (b.created_at or datetime.utcnow()) > timedelta(hours=1):
+        try:
+            new, done = dossier.upgrade_timestamp(data)
+            state = "confirmado" if done else "pendiente"
+            _save_ots(db, p.slug, new)
+            db.commit()
+            data = new
+        except Exception:  # noqa: BLE001 - si el calendario falla se entrega el sello que hay
+            pass
+    return Response(data, media_type="application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="{p.slug}_expediente.json.ots"',
+                             "X-Sello": state, "Access-Control-Expose-Headers": "X-Sello", "Cache-Control": "no-store"})
+
+
+BITCOIN_TAG = bytes.fromhex("0588960d73d71901")
 
 
 def zip_json(data: bytes) -> dict:

@@ -133,6 +133,7 @@ class AreaUpdate(BaseModel):
     admin_location: str | None = None
     responsible: str | None = None
     purpose: str | None = None
+    petition: str | None = Field(default=None, max_length=5000)
     periodicity_days: int | None = Field(default=None, ge=1, le=3650)
     monitoring_start: UTCDateTime | None = None
     monitoring_end: UTCDateTime | None = None
@@ -156,6 +157,7 @@ class AreaOut(ORM):
     admin_location: str
     responsible: str
     purpose: str
+    petition: str = ""
     periodicity_days: int | None
     monitoring_start: UTCDateTime | None
     monitoring_end: UTCDateTime | None

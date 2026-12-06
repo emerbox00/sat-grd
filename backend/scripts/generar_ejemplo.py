@@ -31,7 +31,7 @@ from app.models import Evidence  # noqa: E402
 from app.schemas import AreaIn, ObservationIn  # noqa: E402
 from app.seed import COSTA_PC, COSTA_PC_BBOX, cargar_costa, seed_org, seed_sources  # noqa: E402
 from app.services import expediente, ledger, storage  # noqa: E402
-from app.services.report import build_expediente_pdf  # noqa: E402
+from app.services import expediente_pdf as xpdf  # noqa: E402
 
 cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
 cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
@@ -85,5 +85,5 @@ with SessionLocal() as db:
         ledger.record_evidence(db, ev)
     db.commit()
     doc = expediente.build(db, area, "analista")
-    out.write_bytes(expediente.build_zip(db, area, "analista", build_expediente_pdf(doc)))
+    out.write_bytes(expediente.build_zip(db, area, "analista", xpdf.render(db, area, doc), doc))
 print(f"Ejemplo generado: {out} ({out.stat().st_size} bytes)")

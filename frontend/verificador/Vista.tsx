@@ -7,6 +7,7 @@ import { TimelineEnvCtx, TimelineView, type Coast } from "../src/components/Time
 import { L } from "../src/i18n";
 import type { Alert, Area, Observation } from "../src/types";
 import { presentation, type Expediente, type Report } from "../src/verify/core";
+import type { Presentation } from "../src/verify/core";
 
 type Payload = Record<string, unknown>;
 
@@ -75,6 +76,26 @@ function Certainty({ ok, label, detail }: { ok: boolean | null; label: string; d
   </li>;
 }
 
+/** Resumen, lo que se solicita, lo que hay en riesgo y quién aportó las fotos: viene en la parte firmada (1.2). */
+function Summary({ p }: { p: Presentation }) {
+  const e = p.exposicion, part = p.participacion;
+  const services = e?.servicios ? Object.values(e.servicios).reduce((n, v) => n + v.dentro.length + v.a_200_m.length, 0) : 0;
+  return <div className="vista-sum">
+    <div className="vs-main">
+      <h3>{L("Resumen para quien decide", "Summary for decision-makers")}</h3>
+      {p.identificacion?.lugar && <p className="vs-place">{p.identificacion.lugar}{p.identificacion.superficie_ha ? ` · ${String(p.identificacion.superficie_ha).replace(".", L(",", "."))} ha` : ""}</p>}
+      <p>{p.resumen!.texto}</p>
+    </div>
+    <div className="vs-grid">
+      {e?.estado === "ok" && e.edificaciones && <div><b>{e.edificaciones.dentro + e.edificaciones.a_200_m}</b><span>{L(`edificaciones dentro del área o a menos de ${e.radio_m} m (OpenStreetMap)`, `buildings inside the area or within ${e.radio_m} m (OpenStreetMap)`)}</span></div>}
+      {e?.estado === "ok" && services > 0 && <div><b>{services}</b><span>{L("escuelas, centros de salud u otros servicios cerca", "schools, health centres or other services nearby")}</span></div>}
+      {part && <div><b>{part.fotos}</b><span>{L(`fotos de campo: ${part.por_relacion.habitante} de habitantes, ${part.por_relacion.visitante} de visitantes`, `field photos: ${part.por_relacion.habitante} by residents, ${part.por_relacion.visitante} by visitors`)}</span></div>}
+      <div><b>{p.resumen!.alertas_abiertas}</b><span>{L("alertas sin cerrar", "open alerts")}</span></div>
+    </div>
+    {p.solicitud && <div className="vs-req"><h4>{L("Lo que se solicita", "What is being requested")}</h4><p>{p.solicitud}</p></div>}
+  </div>;
+}
+
 function Vista({ doc, r, urls }: { doc: Expediente; r: Report; urls: Map<string, string> }) {
   const d = useMemo(() => build(doc, r, urls), [doc, r, urls]);
   const n = doc.cadena.entradas.length;
@@ -90,6 +111,7 @@ function Vista({ doc, r, urls }: { doc: Expediente; r: Report; urls: Map<string,
       <Certainty ok={d.field.total ? d.field.ok === d.field.total : null} label={L("Fotos de campo", "Field photos")} detail={d.field.total ? L(`${d.field.ok} de ${d.field.total} fotos comprobadas archivo por archivo.`, `${d.field.ok} of ${d.field.total} photos checked file by file.`) : L("El expediente no trae fotos de campo.", "The case file has no field photos.")} />
       <Certainty ok={true} label={L("Vista gráfica y cifras", "Graphic view and figures")} detail={L("Dibujadas y calculadas en este navegador con los registros firmados; el análisis de la orilla y la ubicación de las imágenes vienen en la parte firmada del expediente.", "Drawn and computed in this browser from the signed records; the shoreline analysis and image placement come in the signed part of the case file.")} />
     </ul>
+    {d.pres?.resumen && <Summary p={d.pres} />}
     {!d.pres && <p className="vista-warn">{L("Este expediente es de formato 1.0: no trae la parte firmada de presentación, así que la vista gráfica de la orilla y la ubicación de las imágenes pueden faltar.", "This case file uses format 1.0: it lacks the signed presentation part, so the shoreline graphic and image placement may be missing.")}</p>}
     <TimelineEnvCtx.Provider value={env}>
       <TimelineView a={d.area} all={d.obs} alerts={d.alerts} coast={d.coast} />

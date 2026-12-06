@@ -143,13 +143,13 @@ with sync_playwright() as p:
         expect(dp.locator(".timeline li", has_text="Captura en campo")).to_have_count(2)
         expect(dp.get_by_text("✔ hash del teléfono").first).to_be_visible()
         dp.screenshot(path=SHOTS / "c3_ficha_capturas.png", full_page=True)
-        dp.get_by_role("tab", name="Informes y exportación").click()
-        with dp.expect_download() as dl:
+        dp.get_by_role("tab", name="Expediente", exact=True).click()
+        with dp.expect_download(timeout=120000) as dl:
             dp.get_by_role("button", name=re.compile("Expediente completo")).click()
         zpath = SHOTS / "expediente.zip"
         dl.value.save_as(zpath)
-        with dp.expect_download() as dl2:
-            dp.get_by_role("button", name="Expediente (PDF)").click()
+        with dp.expect_download(timeout=120000) as dl2:
+            dp.get_by_role("button", name="Solo el PDF").click()
         assert open(dl2.value.path(), "rb").read(4) == b"%PDF"
         dl2.value.save_as(SHOTS / "expediente.pdf")
     except Exception:
@@ -158,6 +158,7 @@ with sync_playwright() as p:
     with zipfile.ZipFile(zpath) as z:
         names = z.namelist()
         assert "expediente.json" in names and sum(n.startswith("evidencias/") for n in names) == 2
+        assert "datos/observaciones.csv" in names and "expediente.pdf" in names
         z.extractall(SHOTS / "expediente")
 
     step(8, "Verificador público, sin sesión: el expediente íntegro pasa")

@@ -86,6 +86,10 @@ with sync_playwright() as p:
         expect(page.get_by_text("Geometría: Polygon")).to_be_visible()
         page.screenshot(path=SHOTS / "03_nueva_area.png", full_page=True)
         page.get_by_role("button", name="Guardar área").click()
+        # Si la base ya tiene un área en el mismo sitio (una corrida anterior), aparece el aviso de superposición.
+        page.wait_for_timeout(1500)
+        if page.get_by_role("button", name="Crear de todos modos").count():
+            page.get_by_role("button", name="Crear de todos modos").click()
         expect(page.get_by_role("heading", name=re.compile("E2E Talud kilómetro 4"))).to_be_visible()
 
         step(4, "Coordenadas y metadatos guardados")
@@ -149,10 +153,10 @@ with sync_playwright() as p:
         expect(page.locator("tbody tr").first).to_be_visible()
         assert page.locator("tbody tr").count() >= 5
 
-        step(15, "Exportar informe PDF y CSV")
-        page.get_by_role("tab", name="Informes y exportación").click()
-        with page.expect_download() as dl:
-            page.get_by_role("button", name="Informe técnico (PDF)").click()
+        step(15, "Exportar el expediente en PDF y los datos en CSV")
+        page.get_by_role("tab", name="Expediente", exact=True).click()
+        with page.expect_download(timeout=120000) as dl:
+            page.get_by_role("button", name="Solo el PDF").click()
         pdf = dl.value.path()
         assert open(pdf, "rb").read(4) == b"%PDF", "El PDF no es válido"
         with page.expect_download() as dl:

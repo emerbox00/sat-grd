@@ -23,7 +23,6 @@ import Privacy from "./pages/Privacy";
 import Register from "./pages/Register";
 import ModuleEntry from "./components/ModuleEntry";
 import NewSites from "./pages/NewSites";
-import Reports from "./pages/Reports";
 import Sources from "./pages/Sources";
 import "./styles.css";
 import { registerSW } from "virtual:pwa-register";
@@ -83,7 +82,6 @@ function Gate() {
       <Route path="/areas/:id" element={<AreaDetail />} />
       <Route path="/alertas" element={<Alerts />} />
       <Route path="/alertas/:id" element={<AlertDetail />} />
-      <Route path="/informes" element={<Reports />} />
       <Route path="/fuentes" element={<Sources />} />
       <Route path="/indicadores" element={<Catalog />} />
       <Route path="/personas" element={<People />} />

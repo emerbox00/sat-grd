@@ -74,3 +74,14 @@ tr.old td { color: var(--muted); }
 .publist button:hover { border-color: var(--mod); }
 .publist button span { font-size: .8rem; color: var(--muted); }
 .publist .empty { color: var(--muted); font-size: .86rem; padding: 6px 2px; }
+.vista-sum { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid rgba(52, 211, 153, .35); border-radius: 12px; background: rgba(52, 211, 153, .06); }
+.vista-sum h3 { margin: 0 0 4px; font-size: 1rem; }
+.vs-place { margin: 0 0 8px; color: #94a3b8; font-size: .85rem; }
+.vs-main p { line-height: 1.55; }
+.vs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+.vs-grid div { padding: 10px 12px; border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.vs-grid b { display: block; font-size: 1.6rem; color: #34d399; }
+.vs-grid span { font-size: .78rem; color: #cbd5e1; }
+.vs-req { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.vs-req h4 { margin: 0 0 4px; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; }
+.vs-req p { margin: 0; font-size: 1rem; line-height: 1.55; }

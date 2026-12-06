@@ -194,7 +194,7 @@ def test_expediente_presentacion_firmada(client, analyst, make_area):
     a = make_area(domain="riesgos", name="Presentación firmada")
     capture(client, analyst, a["id"])
     doc = client.get(f"/api/areas/{a['id']}/expediente.json", headers=analyst).json()
-    assert doc["version_formato"] == "1.1" and "presentacion:" in doc["firma"]["mensaje"]
+    assert doc["version_formato"] == "1.2" and "presentacion:" in doc["firma"]["mensaje"]
     pres = json.loads(doc["presentacion"])
     assert set(pres) >= {"imagenes", "linea_costa", "alertas", "validas"}
     assert exp.verify_dict(doc)["firma_ok"]
@@ -209,3 +209,32 @@ def test_expediente_presentacion_firmada(client, analyst, make_area):
     old["version_formato"] = "1.0"
     old.pop("presentacion")
     assert not exp.verify_dict(old)["firma_ok"]  # el mensaje firmado era el de 1.1
+
+
+def test_expediente_completo_zip_y_pdf(client, analyst, make_area):
+    import io as _io
+    import json as _json
+    import zipfile as _zip
+
+    a = make_area(name="Expediente completo")
+    r = client.patch(f"/api/areas/{a['id']}", headers=analyst,
+                     json={"petition": "Solicitamos una inspección técnica del borde de la ciénaga."})
+    assert r.status_code == 200 and r.json()["petition"].startswith("Solicitamos")
+    z = _zip.ZipFile(_io.BytesIO(client.get(f"/api/areas/{a['id']}/expediente.zip", headers=analyst).content))
+    names = set(z.namelist())
+    assert {"expediente.json", "expediente.pdf", "datos/observaciones.csv", "datos/indicadores.csv",
+            "datos/alertas.csv", "datos/area.geojson", "LEEME.txt"} <= names
+    doc = _json.loads(z.read("expediente.json"))
+    pres = _json.loads(doc["presentacion"])
+    for k in ("resumen", "identificacion", "exposicion", "contexto", "participacion", "fuentes", "programa"):
+        assert k in pres, k
+    assert pres["solicitud"].startswith("Solicitamos")
+    # Sin red en las pruebas: la exposición queda marcada como no disponible, nunca inventada.
+    assert pres["exposicion"]["estado"] == "no_disponible"
+    pdf = z.read("expediente.pdf")
+    assert pdf.startswith(b"%PDF") and len(pdf) > 20000
+    from pypdf import PdfReader
+    text = " ".join(p.extract_text() for p in PdfReader(_io.BytesIO(pdf)).pages)
+    for t in ("Resumen para quien decide", "Cadena de custodia", "Sello de tiempo", "Lo que se solicita",
+              "Solicitamos una inspección", "Anexos de datos"):
+        assert t in text, t

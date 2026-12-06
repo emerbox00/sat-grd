@@ -11,6 +11,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ["LOGIN_RATE_PER_MIN"] = "1000"
 os.environ["CHECK_SOURCES_ON_START"] = "0"
 os.environ["DEMO_ACCOUNTS"] = "1"
+os.environ["EXPEDIENTE_EXTERNAL"] = "0"
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402

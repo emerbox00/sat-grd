@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { entryHash, Expediente, GENESIS, presentation, verifyExpediente } from "../verify/core";
+import { checkOts, entryHash, Expediente, GENESIS, presentation, verifyExpediente } from "../verify/core";
 
 const dir = join(__dirname, "../verify/__fixtures__");
 const load = (): Expediente => JSON.parse(readFileSync(join(dir, "expediente.json"), "utf-8"));
@@ -64,5 +64,22 @@ describe("verificador de expedientes", () => {
     expect((await verifyExpediente(bad, [])).signature.ok).toBe(false);
     const old: Expediente = JSON.parse(readFileSync(join(dir, "expediente-1.0.json"), "utf-8"));
     expect((await verifyExpediente(old, [])).signature.ok).toBe(true);
+  });
+});
+
+describe("sello de tiempo OpenTimestamps", () => {
+  const magic = [0x00, 0x4f, 0x70, 0x65, 0x6e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x73, 0x00, 0x00, 0x50, 0x72, 0x6f, 0x6f, 0x66, 0x00, 0xbf, 0x89, 0xe2, 0xe8, 0x84, 0xe8, 0x92, 0x94];
+  const data = new TextEncoder().encode('{"formato":"satgrd-expediente"}');
+  const mk = (digest: Uint8Array, tail: number[]) => new Uint8Array([...magic, 0x01, 0x08, ...digest, ...tail]);
+  it("reconoce un sello pendiente y uno confirmado del mismo archivo", async () => {
+    const { sha256 } = await import("@noble/hashes/sha256");
+    const d = sha256(data);
+    expect(checkOts(mk(d, [0x00, 0x83, 0xdf, 0xe3, 0x0d, 0x2e, 0xf9, 0x0c, 0x8e]), data)).toMatchObject({ ok: true, estado: "pendiente" });
+    expect(checkOts(mk(d, [0x00, 0x05, 0x88, 0x96, 0x0d, 0x73, 0xd7, 0x19, 0x01]), data)).toMatchObject({ ok: true, estado: "confirmado" });
+  });
+  it("rechaza un sello de otro archivo", async () => {
+    const { sha256 } = await import("@noble/hashes/sha256");
+    const otro = sha256(new TextEncoder().encode("otro"));
+    expect(checkOts(mk(otro, [0x00]), data).ok).toBe(false);
   });
 });

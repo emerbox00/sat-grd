@@ -146,49 +146,13 @@ def summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/areas/{area_id}/lugar")
 def area_place(area_id: str, lang: str = "es", user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Nombre del lugar donde está el área (municipio, región, país), para la barra superior. Se consulta a
-    Nominatim una vez por punto e idioma y se guarda en la base."""
-    from shapely.geometry import shape
-
-    from ..models import Area, Blob
+    """Nombre del lugar donde está el área (municipio, región, país), para la barra superior."""
+    from ..models import Area
+    from ..services import dossier
 
     area = db.get(Area, area_id)
     if area is None or area.org_id != user.org_id:
         raise HTTPException(404, "Área no encontrada")
-    c = shape(area.geometry).centroid
-    lang = "en" if lang == "en" else "es"
-    key = f"cache/lugar/{lang}/{c.y:.3f},{c.x:.3f}"
-    hit = db.get(Blob, key)
-    if hit is not None:
-        return {"lugar": hit.content.decode() or None}
-    # El centro de un área costera puede caer en el mar, donde Nominatim solo devuelve el país: se prueban
-    # también algunos vértices del borde, uno por segundo como pide su política de uso.
-    import time
-
-    ring = list(shape(area.geometry).exterior.coords) if area.geometry.get("type") == "Polygon" else []
-    tries = [(c.x, c.y)] + ring[:: max(1, len(ring) // 4)][:4]
-    best, name = None, ""
-    for i, (x, y) in enumerate(tries):
-        if i:
-            time.sleep(1.1)
-        try:
-            r = httpx.get(f"{settings.nominatim_url.rstrip('/')}/reverse",
-                          params={"lat": f"{y:.5f}", "lon": f"{x:.5f}", "format": "jsonv2", "zoom": 10,
-                                  "accept-language": lang},
-                          headers={"User-Agent": settings.nominatim_user_agent}, timeout=settings.external_timeout_s)
-            r.raise_for_status()
-            ad = r.json().get("address", {})
-        except (httpx.HTTPError, ValueError):
-            continue
-        local = next((ad[k] for k in ("city", "town", "village", "municipality", "county", "suburb") if ad.get(k)), None)
-        parts = [p for p in (local, ad.get("state") or ad.get("region"), ad.get("country")) if p]
-        cand = ", ".join(dict.fromkeys(parts))
-        if cand and (best is None or len(parts) > best):
-            best, name = len(parts), cand
-        if local:
-            break
-    if best is None:
-        return {"lugar": None}  # sin respuesta: no se guarda y se reintenta la próxima vez
-    db.merge(Blob(key=key, content=name.encode(), size_bytes=len(name.encode())))
+    name = dossier.place_name(db, area, lang)
     db.commit()
-    return {"lugar": name or None}
+    return {"lugar": name}
