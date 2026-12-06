@@ -161,18 +161,34 @@ def area_place(area_id: str, lang: str = "es", user: User = Depends(current_user
     hit = db.get(Blob, key)
     if hit is not None:
         return {"lugar": hit.content.decode() or None}
-    try:
-        r = httpx.get(f"{settings.nominatim_url.rstrip('/')}/reverse",
-                      params={"lat": f"{c.y:.5f}", "lon": f"{c.x:.5f}", "format": "jsonv2", "zoom": 10,
-                              "accept-language": lang},
-                      headers={"User-Agent": settings.nominatim_user_agent}, timeout=settings.external_timeout_s)
-        r.raise_for_status()
-        ad = r.json().get("address", {})
-    except (httpx.HTTPError, ValueError):
-        return {"lugar": None}  # sin guardar: se reintenta la próxima vez
-    local = next((ad[k] for k in ("city", "town", "village", "municipality", "county", "suburb") if ad.get(k)), None)
-    parts = [p for p in (local, ad.get("state") or ad.get("region"), ad.get("country")) if p]
-    name = ", ".join(dict.fromkeys(parts))
+    # El centro de un área costera puede caer en el mar, donde Nominatim solo devuelve el país: se prueban
+    # también algunos vértices del borde, uno por segundo como pide su política de uso.
+    import time
+
+    ring = list(shape(area.geometry).exterior.coords) if area.geometry.get("type") == "Polygon" else []
+    tries = [(c.x, c.y)] + ring[:: max(1, len(ring) // 4)][:4]
+    best, name = None, ""
+    for i, (x, y) in enumerate(tries):
+        if i:
+            time.sleep(1.1)
+        try:
+            r = httpx.get(f"{settings.nominatim_url.rstrip('/')}/reverse",
+                          params={"lat": f"{y:.5f}", "lon": f"{x:.5f}", "format": "jsonv2", "zoom": 10,
+                                  "accept-language": lang},
+                          headers={"User-Agent": settings.nominatim_user_agent}, timeout=settings.external_timeout_s)
+            r.raise_for_status()
+            ad = r.json().get("address", {})
+        except (httpx.HTTPError, ValueError):
+            continue
+        local = next((ad[k] for k in ("city", "town", "village", "municipality", "county", "suburb") if ad.get(k)), None)
+        parts = [p for p in (local, ad.get("state") or ad.get("region"), ad.get("country")) if p]
+        cand = ", ".join(dict.fromkeys(parts))
+        if cand and (best is None or len(parts) > best):
+            best, name = len(parts), cand
+        if local:
+            break
+    if best is None:
+        return {"lugar": None}  # sin respuesta: no se guarda y se reintenta la próxima vez
     db.merge(Blob(key=key, content=name.encode(), size_bytes=len(name.encode())))
     db.commit()
     return {"lugar": name or None}
