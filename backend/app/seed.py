@@ -16,7 +16,7 @@ import math
 import os
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .db import SessionLocal
@@ -429,6 +429,12 @@ def main() -> None:
                 db.flush()
                 evaluate_rules(db, a, run_analysis(db, a, "carga_demo", users["analista"].id), "sistema (ejemplo)")
                 print(f"Caso real agregado: {nombre}.")
+        if os.environ.get("DEMO_ACCOUNTS") != "1":
+            # En el servidor público no se muestran las áreas de ejemplo: se archivan (no se borran).
+            n = db.execute(update(Area).where(Area.is_simulated.is_(True), Area.archived.is_(False))
+                           .values(archived=True)).rowcount
+            if n:
+                print(f"Áreas de ejemplo archivadas: {n}.")
         from .services.ledger import backfill
 
         n = backfill(db)
