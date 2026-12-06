@@ -633,3 +633,6 @@ g[transform] > .v-label { fill: var(--ink2); }
 .tl-thumb { flex: 0 0 auto; width: 64px; height: 48px; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: var(--panel2); cursor: pointer; }
 .tl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tl-thumb.on { border-color: var(--mod, #22d3ee); }
+.ov-card { max-width: 560px; }
+.ov-list { list-style: none; margin: 10px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ov-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 8px; }

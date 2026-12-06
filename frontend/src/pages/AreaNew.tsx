@@ -13,6 +13,8 @@ import type { LooseList } from "./NewSites";
 
 const BASE_IND = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"];
 
+type Overlap = { id: string; code: string; name: string; cubre_nueva_pct: number; cubre_existente_pct: number };
+
 export default function AreaNew() {
   const nav = useNavigate();
   const { canWrite } = useAuth();
@@ -82,11 +84,23 @@ export default function AreaNew() {
   const overlays = useMemo(() => (geom ? [{ id: "new", geometry: geom, color: "#38bdf8", label: L("Área nueva", "New area") }] : []), [geom]);
   const bbox = useMemo(() => { if (!geom) return null; const c = JSON.stringify(geom.coordinates).match(/-?\d+\.?\d*/g)!.map(Number); const xs = c.filter((_, i) => i % 2 === 0), ys = c.filter((_, i) => i % 2 === 1); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }, [geom]);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const [overlaps, setOverlaps] = useState<Overlap[] | null>(null);
+  const addToExisting = async (id: string) => {
+    setBusy(true);
+    try { await api.post("/field-captures/loose/assign", { ids: capIds, area_id: id }); nav(`/areas/${id}`); }
+    catch (x) { notice.err((x as Error).message); } finally { setBusy(false); }
+  };
+  const submit = async (e: FormEvent | null, force = false) => {
+    e?.preventDefault();
     if (!geom) { notice.err(L("Delimite el área en el mapa, por coordenadas o con un GeoJSON", "Outline the area on the map, with coordinates or with a GeoJSON file")); return; }
     setBusy(true);
     try {
+      if (!force) {
+        // Antes de crear, se avisa si ya hay un área sobre el mismo lugar.
+        const ov = await api.post<Overlap[]>("/areas/superpuestas", { geometry: geom }).catch(() => []);
+        if (ov.length) { setOverlaps(ov); return; }
+      }
+      setOverlaps(null);
       const body = { ...f, geometry: geom, indicators: inds, source_codes: srcs, periodicity_days: f.periodicity_days ? +f.periodicity_days : null,
         monitoring_start: f.monitoring_start || null, monitoring_end: f.monitoring_end || null };
       const a = await api.post<Area>("/areas", body);
@@ -97,7 +111,24 @@ export default function AreaNew() {
   if (!canWrite) return <div className="page"><p>{L("Su rol no permite crear áreas.", "Your role cannot create areas.")}</p></div>;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
-  return <form className="page" onSubmit={submit}>
+  return <form className="page" onSubmit={(e) => submit(e)}>
+    {overlaps && <div className="install-help" role="dialog" aria-modal="true" aria-labelledby="ov-h" onClick={() => setOverlaps(null)}>
+      <div className="install-card ov-card" onClick={(e) => e.stopPropagation()}>
+        <h2 id="ov-h">{overlaps.length === 1 ? L("Ya existe un área sobre este lugar", "An area already exists on this place") : L(`Ya existen ${overlaps.length} áreas sobre este lugar`, `${overlaps.length} areas already exist on this place`)}</h2>
+        <p className="small muted">{L("Si crea otra, las fotos y los análisis de este sitio quedarán repartidos y ningún expediente tendrá la historia completa.", "If you create another one, the photos and analyses of this site will be split and no case file will have the full history.")}</p>
+        <ul className="ov-list">{overlaps.map((o) => <li key={o.id}>
+          <div><b>{o.name}</b> <span className="mono small">{o.code}</span><br /><small className="muted">{L(`Cubre el ${o.cubre_nueva_pct} % de la nueva área`, `Covers ${o.cubre_nueva_pct} % of the new area`)}</small></div>
+          <div className="row gap">
+            {capIds.length > 0 && <button type="button" className="btn primary sm" disabled={busy} onClick={() => addToExisting(o.id)}>{capIds.length === 1 ? L("Agregar mi foto a esta área", "Add my photo to this area") : L(`Agregar mis ${capIds.length} fotos a esta área`, `Add my ${capIds.length} photos to this area`)}</button>}
+            <a className="btn sm" href={`/areas/${o.id}`}>{L("Ver área", "View area")}</a>
+          </div>
+        </li>)}</ul>
+        <div className="row gap between">
+          <button type="button" className="btn" onClick={() => setOverlaps(null)}>{L("Cancelar", "Cancel")}</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => submit(null, true)}>{L("Crear de todos modos", "Create anyway")}</button>
+        </div>
+      </div>
+    </div>}
     <div className="page-h row between"><h1>{L("Nueva área de monitoreo", "New monitoring area")}</h1><button className="btn primary" disabled={busy}>{busy ? L("Guardando…", "Saving…") : L("Guardar área", "Save area")}</button></div>
     {notice.node}
     {capCount > 0 && <p className="ns-banner">{L(`Área a partir de ${capCount} foto(s) de campo. El polígono propuesto cubre 100 m alrededor de las fotos: ajústelo o redibújelo para que cubra lo que se observa. Al guardar, las fotos quedan como primeras observaciones del área.`, `Area from ${capCount} field photo(s). The proposed polygon covers 100 m around the photos: adjust or redraw it so it covers what is being observed. When you save, the photos become the area’s first observations.`)}</p>}

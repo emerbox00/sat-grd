@@ -90,6 +90,34 @@ def list_areas(
     return [area_out(db, a) for a in areas]
 
 
+class OverlapIn(BaseModel):
+    geometry: dict
+
+
+@router.post("/superpuestas")
+def overlapping_areas(body: OverlapIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Áreas ya creadas que cubren parte del mismo lugar. Se consulta antes de crear una nueva para que las fotos
+    y los análisis de un sitio no queden repartidos entre varias áreas."""
+    try:
+        new = geo.parse_geometry(body.geometry)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, "Geometría no válida") from exc
+    if new.is_empty or new.area == 0:
+        return []
+    out = []
+    for a in db.scalars(select(Area).where(Area.org_id == user.org_id, Area.archived.is_(False))).all():
+        g = geo.parse_geometry(a.geometry)
+        if not g.intersects(new):
+            continue
+        inter = g.intersection(new).area
+        share_new, share_old = inter / new.area, inter / g.area if g.area else 0
+        if max(share_new, share_old) < 0.05:  # se tocan apenas en el borde
+            continue
+        out.append({"id": a.id, "code": a.code, "name": a.name, "domain": a.domain,
+                    "cubre_nueva_pct": round(100 * share_new), "cubre_existente_pct": round(100 * share_old)})
+    return sorted(out, key=lambda x: -max(x["cubre_nueva_pct"], x["cubre_existente_pct"]))
+
+
 @router.post("", response_model=AreaOut, status_code=201)
 def post_area(body: AreaIn, user: User = Depends(writer), db: Session = Depends(get_db)):
     area = create_area(db, user, body)

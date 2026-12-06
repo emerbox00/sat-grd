@@ -118,3 +118,11 @@ def test_borrar_datos_de_una_persona(client, admin):
     assert u["name"] == "Persona retirada" and u["phone"] == "" and not u["active"]
     assert client.post("/api/auth/login", json={"email": "se-retira@ejemplo.org", "password": "clave-segura-1"}).status_code == 401
 
+
+
+def test_aviso_de_areas_superpuestas(client, analyst, make_area):
+    a = make_area(name="Ciénaga original", geometry=square(-74.80, 10.95, 0.01))
+    near = client.post("/api/areas/superpuestas", headers=analyst, json={"geometry": square(-74.79, 10.95, 0.01)}).json()
+    assert [x["id"] for x in near] == [a["id"]] and 40 <= near[0]["cubre_nueva_pct"] <= 60
+    far = client.post("/api/areas/superpuestas", headers=analyst, json={"geometry": square(-70.0, 5.0, 0.01)}).json()
+    assert far == []
