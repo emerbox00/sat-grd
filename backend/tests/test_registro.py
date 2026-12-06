@@ -26,28 +26,28 @@ def test_registro_exige_aviso_y_no_permite_pedir_administrador(client):
     assert _reg(client, "quiere-revisor@ejemplo.org", ["revisor"]).status_code == 422
 
 
-def test_capturador_activo_observador_pendiente(client, admin):
+def test_capturador_y_observador_activos_de_inmediato(client, admin):
     r = _reg(client, "Ana@Ejemplo.org", ["capturador", "observador"], phone="+57 300 000 0000",
              default_relation="habitante", contact_consent=True)
     assert r.status_code == 201, r.text
     u = r.json()["user"]
-    assert u["email"] == "ana@ejemplo.org" and u["roles"] == ["capturador"] and u["pending_roles"] == ["observador"]
+    assert u["email"] == "ana@ejemplo.org" and u["roles"] == ["observador", "capturador"] and u["pending_roles"] == []
     h = _h(r)
-    assert client.get("/api/areas", headers=h).status_code == 200
-    assert client.post("/api/areas", headers=h, json={"name": "No debe", "domain": "costas",
-                                                       "geometry": square(-74.9, 11.0, 0.001)}).status_code == 403
+    assert client.post("/api/areas", headers=h, json={"name": "Área de Ana", "domain": "hidrologia",
+                                                       "geometry": square(-74.9, 11.0, 0.001)}).status_code == 201
     assert _reg(client, "ana@ejemplo.org", ["capturador"]).status_code == 409
 
-    solo = _reg(client, "solo-observador@ejemplo.org", ["observador"])
+    solo = _reg(client, "solo-fotos@ejemplo.org", ["capturador"])
     hs = _h(solo)
-    assert client.get("/api/auth/me", headers=hs).status_code == 200
-    assert client.get("/api/areas", headers=hs).status_code == 403  # espera aprobación
-
-    users = client.get("/api/users", headers=admin).json()
-    sid = next(x["id"] for x in users if x["email"] == "solo-observador@ejemplo.org")
-    r = client.patch(f"/api/users/{sid}", headers=admin, json={"roles": ["observador"]})
-    assert r.status_code == 200 and r.json()["roles"] == ["observador"] and r.json()["pending_roles"] == []
     assert client.get("/api/areas", headers=hs).status_code == 200
+    assert client.post("/api/areas", headers=hs, json={"name": "No debe", "domain": "hidrologia",
+                                                        "geometry": square(-74.9, 11.0, 0.001)}).status_code == 403
+
+    # Sin ningún rol (por ejemplo, si administración se los quita) solo puede ver su perfil.
+    sid = solo.json()["user"]["id"]
+    assert client.patch(f"/api/users/{sid}", headers=admin, json={"roles": []}).status_code == 200
+    assert client.get("/api/auth/me", headers=hs).status_code == 200
+    assert client.get("/api/areas", headers=hs).status_code == 403
 
 
 def test_correo_del_desarrollador_recibe_administrador(client):
@@ -114,10 +114,3 @@ def test_borrar_datos_de_una_persona(client, admin):
     assert u["name"] == "Persona retirada" and u["phone"] == "" and not u["active"]
     assert client.post("/api/auth/login", json={"email": "se-retira@ejemplo.org", "password": "clave-segura-1"}).status_code == 401
 
-
-def test_observador_no_se_ofrece_si_esta_apagado(client, monkeypatch):
-    from app.config import settings
-    monkeypatch.setattr(settings, "self_observer", False)
-    assert client.get("/api/auth/registro-opciones").json()["roles"] == ["capturador"]
-    assert _reg(client, "quiere-observar@ejemplo.org", ["observador"]).status_code == 422
-    assert _reg(client, "solo-fotos@ejemplo.org", ["capturador"]).status_code == 201

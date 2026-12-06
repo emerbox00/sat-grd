@@ -38,8 +38,6 @@ class Settings:
     token_ttl_hours: int = field(default_factory=lambda: int(os.getenv("TOKEN_TTL_HOURS", "12")))
     # Correos que reciben el rol de administrador al registrarse. No es secreto: el registro no confirma el
     # correo, así que quien figure aquí debe registrarse apenas se despliegue.
-    # Pedir el rol de observador al registrarse. Apagado por ahora: el administrador lo da a mano en Personas.
-    self_observer: bool = field(default_factory=lambda: os.getenv("SELF_OBSERVER", "0") == "1")
     admin_emails: tuple = field(default_factory=lambda: tuple(
         e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "emerbox00@gmail.com").split(",") if e.strip()))
     storage_dir: Path = field(default_factory=lambda: Path(os.getenv("STORAGE_DIR", "./storage")))

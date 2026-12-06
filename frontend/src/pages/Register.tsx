@@ -50,16 +50,16 @@ export default function Register({ module = "observar" }: { module?: ModuleId })
         <label><input type="checkbox" checked={roles.includes("capturador")} onChange={() => toggle("capturador")} />
           <span><b>{L("Capturador", "Capturer")}</b>{L("Toma fotos en campo con CAPTURAR. Queda activo de inmediato.", "Takes field photos with CAPTURE. Active right away.")}</span></label>
         {offered.includes("observador") ? <label><input type="checkbox" checked={roles.includes("observador")} onChange={() => toggle("observador")} />
-          <span><b>{L("Observador", "Observer")}</b>{L("Crea áreas, analiza y publica expedientes en OBSERVAR. Un administrador debe aprobarlo.", "Creates areas, analyses and publishes case files in OBSERVE. An administrator must approve it.")}</span></label>
+          <span><b>{L("Observador", "Observer")}</b>{L("Crea áreas, analiza y publica expedientes en OBSERVAR. Queda activo de inmediato.", "Creates areas, analyses and publishes case files in OBSERVE. Active right away.")}</span></label>
           : <small className="muted">{L("Por ahora el registro abierto es solo para tomar fotos. El rol de observador lo asigna el administrador.", "For now open sign-up is only for taking photos. The observer role is assigned by the administrator.")}</small>}
       </fieldset>
 
       <fieldset className="reg-roles">
-        <legend>{L("Normalmente, en los lugares que fotografía usted es…", "Usually, in the places you photograph you are…")}</legend>
+        <legend>{L("Usted es:", "You are:")}</legend>
         <div className="row gap">
           {(["habitante", "visitante"] as const).map((r) => <label key={r} className="chip-radio"><input type="radio" name="rel" checked={f.relation === r} onChange={() => setF({ ...f, relation: r })} />{r === "habitante" ? L("Habitante", "Resident") : L("Visitante", "Visitor")}</label>)}
         </div>
-        <small className="muted">{L("Lo podrá cambiar en cada foto.", "You can change it for each photo.")}</small>
+        <small className="muted">{L("Se refiere a los lugares que va a fotografiar. Lo podrá cambiar en cada foto.", "It refers to the places you will photograph. You can change it for each photo.")}</small>
       </fieldset>
 
       <div className="reg-consent">

@@ -1,8 +1,7 @@
 """Inicio de sesión, registro propio con correo y gestión de personas.
 
-El registro no confirma el correo (no hay servicio de envío configurado). Por eso el rol de observador,
-que crea áreas y publica expedientes, queda pendiente hasta que un administrador lo apruebe; el de
-capturador queda activo de inmediato.
+El registro no confirma el correo (no hay servicio de envío configurado). Los roles de observador y de
+capturador quedan activos de inmediato; administrador y revisor solo los asigna un administrador.
 """
 import re
 
@@ -51,7 +50,7 @@ def _roles(raw: list[str], allowed) -> str:
 
 
 def self_roles() -> tuple:
-    return SELF_ROLES if settings.self_observer else tuple(r for r in SELF_ROLES if r != "observador")
+    return SELF_ROLES
 
 
 @router.get("/registro-opciones")

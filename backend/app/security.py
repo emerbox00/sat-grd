@@ -86,10 +86,10 @@ def current_user(
 
 
 ROLES = ("administrador", "observador", "capturador", "revisor")
-# Roles que una persona puede pedir al registrarse. El capturador queda activo de inmediato; el observador
-# espera la aprobación de un administrador. Administrador y revisor solo los asigna un administrador.
+# Roles que una persona puede elegir al registrarse. Los dos quedan activos de inmediato.
+# Administrador y revisor solo los asigna un administrador.
 SELF_ROLES = ("capturador", "observador")
-AUTO_APPROVED = {"capturador"}
+AUTO_APPROVED = {"capturador", "observador"}
 
 
 def require_role(*roles: str):

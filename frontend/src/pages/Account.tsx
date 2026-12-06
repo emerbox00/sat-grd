@@ -37,7 +37,7 @@ export default function Account() {
             {(user!.pending_roles ?? []).length > 0 && <> · {L("pendiente de aprobación:", "awaiting approval:")} {user!.pending_roles.map(roleName).join(", ")}</>}</p>
           <label className="field"><span>{L("Nombre", "Name")}</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required minLength={2} /></label>
           <label className="field"><span>{L("Teléfono", "Phone")}</span><input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} maxLength={40} /></label>
-          <label className="field"><span>{L("En los lugares que fotografío suelo ser", "In the places I photograph I am usually")}</span>
+          <label className="field"><span>{L("Usted es:", "You are:")}</span>
             <select value={f.relation} onChange={(e) => setF({ ...f, relation: e.target.value })}>
               <option value="">{L("Sin definir", "Not set")}</option><option value="habitante">{L("Habitante", "Resident")}</option><option value="visitante">{L("Visitante", "Visitor")}</option>
             </select></label>

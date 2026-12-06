@@ -32,13 +32,13 @@ import { applyTheme, storedTheme } from "./theme";
 registerSW({ immediate: true });
 applyTheme(storedTheme());
 
-/** Cuenta registrada que solo pidió el rol de observador: espera aprobación. */
+/** Cuenta sin ningún rol activo (por ejemplo, si administración se los quitó). */
 function Waiting() {
   const { user, logout } = useAuth();
   return <ModuleEntry id="observar"><div className="me-card">
-    <h2>{L("Su solicitud está en revisión", "Your request is under review")}</h2>
-    <p>{L(`Hola, ${user!.name}. Un administrador debe aprobar el rol de observador antes de que pueda entrar a OBSERVAR.`, `Hello, ${user!.name}. An administrator must approve the observer role before you can enter OBSERVE.`)}</p>
-    <p className="muted small">{L("Si también quiere tomar fotos mientras tanto, escriba al administrador para que le active el rol de capturador.", "If you also want to take photos meanwhile, ask the administrator to enable the capturer role.")}</p>
+    <h2>{L("Su cuenta no tiene un rol activo", "Your account has no active role")}</h2>
+    <p>{L(`Hola, ${user!.name}. Para entrar a OBSERVAR o a CAPTURAR, su cuenta necesita el rol de observador o el de capturador.`, `Hello, ${user!.name}. To enter OBSERVE or CAPTURE your account needs the observer or the capturer role.`)}</p>
+    <p className="muted small">{L("Escriba al administrador para que se lo asigne.", "Ask the administrator to assign it.")}</p>
     <button className="btn" onClick={logout}>{L("Salir", "Sign out")}</button>
   </div></ModuleEntry>;
 }

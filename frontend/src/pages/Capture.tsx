@@ -145,7 +145,7 @@ export default function CapturePage() {
       {pos ? <>📍 {pos.lat.toFixed(6)}, {pos.lon.toFixed(6)} · {L("precisión", "accuracy")} ±{Math.round(pos.acc)} m</> : <>📍 {gpsErr ?? L("Buscando señal GPS…", "Looking for GPS signal…")}</>}
     </div>
 
-    <fieldset className="cap-dist cap-rel"><legend>{L("En este lugar usted es…", "In this place you are…")}</legend>
+    <fieldset className="cap-dist cap-rel"><legend>{L("Usted es:", "You are:")}</legend>
       {([["habitante", "Habitante", "Resident"], ["visitante", "Visitante", "Visitor"]] as const).map(([v, es, en]) => <label key={v} className={relation === v ? "on" : ""}><input type="radio" name="rel" value={v} checked={relation === v} onChange={() => setRelation(v)} />{L(es, en)}</label>)}
     </fieldset>
     <fieldset className="cap-dist"><legend>{L("¿A qué distancia está de lo que fotografía?", "How far are you from what you are photographing?")}</legend>
