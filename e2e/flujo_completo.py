@@ -133,25 +133,15 @@ with sync_playwright() as p:
         page.screenshot(path=SHOTS / "09_indicadores.png", full_page=True)
 
         step(11, "Abrir la evidencia que originó la alerta")
-        page.get_by_role("tab", name="Alertas y planes").click()
+        page.get_by_role("tab", name="Alertas", exact=True).click()
         page.locator(".mini-alert").first.click()
         expect(page.get_by_text("Evidencia que originó la alerta")).to_be_visible()
         expect(page.locator("table").filter(has_text="Fecha adquisición").locator("tbody tr")).to_have_count(2)
 
-        step(12, "Confirmar la alerta y crear un plan de acción")
+        step(12, "Confirmar la alerta")
         page.get_by_label(re.compile("Comentario")).fill("Verificado en campo")
         page.get_by_role("button", name="→ Confirmada").click()
         expect(page.locator(".notice.ok")).to_contain_text("Confirmada")
-        page.get_by_role("button", name="Crear plan de acción").click()
-        expect(page.get_by_text("Recomendación automática — pendiente de aprobación profesional")).to_be_visible()
-
-        step(13, "Cambiar el estado del plan")
-        page.get_by_label("Responsable").fill("Ing. Prueba")
-        page.get_by_role("button", name="Guardar").first.click()
-        expect(page.locator(".notice.ok")).to_contain_text("Plan guardado")
-        page.get_by_role("button", name="→ Propuesto").click()
-        expect(page.locator(".badge-pl-propuesto, .badge").filter(has_text="Propuesto").first).to_be_visible()
-        page.screenshot(path=SHOTS / "13_plan.png", full_page=True)
 
         step(14, "Consultar el historial")
         page.goto(area_url)

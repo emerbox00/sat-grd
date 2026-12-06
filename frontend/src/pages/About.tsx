@@ -1,6 +1,6 @@
 import { LangSwitch, MODULES, type ModuleId } from "../components/ModuleEntry";
 import { LogoMark } from "../components/Logo";
-import { ABOUT, SUMMARY } from "../about";
+import { ABOUT, HOW, LIMITS, SUMMARY } from "../about";
 import { L } from "../i18n";
 import { PICK } from "./Home";
 
@@ -17,8 +17,22 @@ export default function About() {
       <p className="home-open"><span className="home-badge">{L("Acceso público y gratuito", "Public and free access")}</span></p>
       <p className="home-lead">{SUMMARY}</p>
     </section>
-    <section className="home-about">
-      {ABOUT.map((a) => <div key={a.h}><h3>{a.h}</h3><p>{a.p}</p></div>)}
+    <nav className="about-toc" aria-label={L("En esta página", "On this page")}>
+      {ABOUT.map((a, i) => <a key={a.h} href={`#s${i}`}>{a.h}</a>)}
+      <a href="#como">{L("¿Cómo funciona SAT-GRD?", "How does SAT-GRD work?")}</a>
+      <a href="#limites">{L("Lo que no puede demostrar", "What it cannot prove")}</a>
+    </nav>
+    {ABOUT.map((a, i) => <section key={a.h} id={`s${i}`} className="about-sec"><h2>{a.h}</h2>{a.p.map((t) => <p key={t}>{t}</p>)}</section>)}
+    <section id="como" className="about-sec">
+      <h2>{L("¿Cómo funciona SAT-GRD?", "How does SAT-GRD work?")}</h2>
+      <ol className="about-how">{HOW.map((h, i) => <li key={h.h} data-module={h.mod}>
+        <span className="about-n">{i + 1}</span>
+        <div><h3>{h.h} <small>{MODULES[h.mod].verb}</small></h3><p>{h.p}</p></div>
+      </li>)}</ol>
+    </section>
+    <section id="limites" className="about-sec">
+      <h2>{L("Lo que SAT-GRD no puede demostrar", "What SAT-GRD cannot prove")}</h2>
+      <ul className="about-limits">{LIMITS.map((t) => <li key={t}>{t}</li>)}</ul>
     </section>
     <section className="about-mods">
       <h2>{L("Los tres módulos", "The three modules")}</h2>

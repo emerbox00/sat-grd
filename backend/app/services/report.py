@@ -123,17 +123,11 @@ def build_pdf(area, observations, results, alerts, plans, catalog, user_name) ->
         story.append(P(f"• {lim}"))
     story.append(P("• Los resultados algorítmicos no sustituyen una inspección profesional. Las predicciones y "
                    "estimaciones deben validarse por especialistas."))
-    story.append(Paragraph("10–11. Recomendaciones y plan de acción", h2))
-    if plans:
-        for p in plans:
-            cost = f"{p.estimated_cost:g} {p.cost_currency} ({p.cost_origin})" if p.estimated_cost is not None else "sin dato"
-            story.append(P(f"{p.code} · {p.title} · estado {p.status} · origen {p.origin} · coste {cost}. "
-                           f"Acciones: {p.recommended_actions}"))
-    else:
-        story.append(P("Sin planes de acción. Ante alertas confirmadas sin datos suficientes, la acción recomendada "
-                       "es una inspección o un estudio especializado."))
+    story.append(Paragraph("10. Recomendación", h2))
+    story.append(P("Ante alertas confirmadas sin datos suficientes, la acción recomendada es una inspección o un "
+                   "estudio especializado."))
     story.append(Spacer(1, 10))
-    story.append(P(f"12. Generado el {now.isoformat(timespec='seconds')} UTC por {user_name}.", small))
+    story.append(P(f"11. Generado el {now.isoformat(timespec='seconds')} UTC por {user_name}.", small))
     doc.build(story)
     return buf.getvalue()
 

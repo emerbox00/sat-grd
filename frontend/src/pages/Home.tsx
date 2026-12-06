@@ -32,7 +32,7 @@ export default function Home() {
     <section className="home-hero">
       <h1>{TAGLINE}</h1>
       <p className="home-open"><span className="home-badge">{L("Acceso público y gratuito", "Public and free access")}</span></p>
-      <p className="home-lead">{SUMMARY} <a href="/acerca">{L("Conozca SAT-GRD en detalle", "Learn about SAT-GRD in detail")} →</a></p>
+      <p className="home-lead">{SUMMARY} <a href="/acerca">{L("Conozca más de SAT-GRD", "Learn more about SAT-GRD")} →</a></p>
     </section>
     <h2 className="home-pick-h">{L("Elija por dónde empezar", "Choose where to start")}</h2>
     <div className="home-mods">

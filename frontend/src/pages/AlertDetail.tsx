@@ -1,25 +1,23 @@
 import { L } from "../i18n";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import MapView from "../components/MapView";
 import { AlertStatusBadge, Card, ErrorBox, Field, LevelBadge, Loading, SimBadge, useNotice } from "../components/ui";
 import { useAuth, useRefresh } from "../context";
 import { useAsync } from "../hooks";
 import { ALERT_NEXT, ALERT_STATUS, ALERT_TYPE, NATURE, QUALITY, fmtDate, fmtNum } from "../labels";
-import type { Alert, Area, Observation, Plan } from "../types";
+import type { Alert, Area, Observation } from "../types";
 import { EvidenceLink } from "./AreaDetail";
 
 export default function AlertDetail() {
   const { id } = useParams();
-  const nav = useNavigate();
   const { canWrite } = useAuth();
   const { bump } = useRefresh();
   const notice = useNotice();
   const al = useAsync(() => api.get<Alert>(`/alerts/${id}`), [id]);
   const area = useAsync(() => (al.data ? api.get<Area>(`/areas/${al.data.area_id}`) : Promise.resolve(null)), [al.data?.area_id]);
   const obs = useAsync(() => (al.data ? api.get<Observation[]>(`/areas/${al.data.area_id}/observations?include_superseded=true`) : Promise.resolve([])), [al.data?.area_id]);
-  const plans = useAsync(() => (al.data ? api.get<Plan[]>(`/plans?area_id=${al.data.area_id}`) : Promise.resolve([])), [al.data?.area_id]);
   const [comment, setComment] = useState("");
   const [assignee, setAssignee] = useState("");
   const evidence = useMemo(() => (obs.data ?? []).filter((o) => al.data?.evidence_observation_ids.includes(o.id)), [obs.data, al.data]);
@@ -31,8 +29,6 @@ export default function AlertDetail() {
     try { await fn(); notice.ok(ok); setComment(""); al.reload(); bump(); } catch (e) { notice.err((e as Error).message); }
   };
   const setStatus = (s: string) => act(() => api.post(`/alerts/${a.id}/status`, { status: s, comment }), L(`Estado cambiado a «${ALERT_STATUS[s]}»`, `Status changed to “${ALERT_STATUS[s]}”`));
-  const linked = (plans.data ?? []).filter((p) => p.alert_id === a.id);
-  const canPlan = ["confirmada", "asignada", "en_intervencion"].includes(a.status);
   return <div className="page">
     <p className="crumbs"><Link to="/alertas">{L("Alertas", "Alerts")}</Link> / {a.code}</p>
     <div className="page-h"><h1>{a.title} <SimBadge show={a.is_simulated} /></h1>
@@ -70,14 +66,6 @@ export default function AlertDetail() {
             <input placeholder={L("Responsable", "Owner")} value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label={L("Responsable", "Owner")} />
             <button className="btn sm" disabled={!assignee.trim()} onClick={() => act(() => api.post(`/alerts/${a.id}/assign`, { assignee }), L("Responsable asignado", "Owner assigned"))}>{L("Asignar", "Assign")}</button>
           </div>
-          <div className="row gap">
-            <button className="btn primary" disabled={!canPlan} title={canPlan ? "" : L("Primero confirme la alerta", "Confirm the alert first")} onClick={async () => {
-              try { const p = await api.post<Plan>("/plans", { title: `${L("Plan para", "Plan for")} ${a.code}: ${a.title}`.slice(0, 300), alert_id: a.id }); nav(`/planes/${p.id}`); }
-              catch (e) { notice.err((e as Error).message); }
-            }}>{L("Crear plan de acción", "Create action plan")}</button>
-            {!canPlan && <span className="small muted">{L("Disponible cuando la alerta esté confirmada.", "Available once the alert is confirmed.")}</span>}
-          </div>
-          {linked.length > 0 && <p className="small">{L("Planes vinculados", "Linked plans")}: {linked.map((p) => <Link key={p.id} to={`/planes/${p.id}`}>{p.code} </Link>)}</p>}
         </Card>}
       </div>
       <div>

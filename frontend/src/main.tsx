@@ -23,8 +23,6 @@ import Privacy from "./pages/Privacy";
 import Register from "./pages/Register";
 import ModuleEntry from "./components/ModuleEntry";
 import NewSites from "./pages/NewSites";
-import PlanDetail from "./pages/PlanDetail";
-import Plans from "./pages/Plans";
 import Reports from "./pages/Reports";
 import Sources from "./pages/Sources";
 import "./styles.css";
@@ -85,8 +83,6 @@ function Gate() {
       <Route path="/areas/:id" element={<AreaDetail />} />
       <Route path="/alertas" element={<Alerts />} />
       <Route path="/alertas/:id" element={<AlertDetail />} />
-      <Route path="/planes" element={<Plans />} />
-      <Route path="/planes/:id" element={<PlanDetail />} />
       <Route path="/informes" element={<Reports />} />
       <Route path="/fuentes" element={<Sources />} />
       <Route path="/indicadores" element={<Catalog />} />

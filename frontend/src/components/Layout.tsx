@@ -4,7 +4,7 @@ import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
 import { LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
-import { MapPinPlus, Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, type LucideIcon } from "lucide-react";
+import { MapPinPlus, Bell, Building2, Camera, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
 import { L, lang } from "../i18n";
 import Logo from "./Logo";
@@ -29,7 +29,6 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     { to: "/captura", label: L("Capturar en campo", "Capture in the field"), icon: Camera },
     { to: "/sitios-nuevos", label: L("Fotos de sitios nuevos", "New-site photos"), icon: MapPinPlus, count: "loose" },
     { to: "/alertas", label: L("Alertas", "Alerts"), icon: TriangleAlert },
-    { to: "/planes", label: L("Planes de acción", "Action plans"), icon: ClipboardCheck },
     { to: "/informes", label: L("Informes", "Reports"), icon: FileText },
   ] },
   { group: L("Datos", "Data"), items: [

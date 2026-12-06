@@ -1,5 +1,5 @@
 import { L } from "../i18n";
-import { Activity, ClipboardCheck, Database, Eye, Hourglass, Layers, SquareStack, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, ClipboardCheck, Database, Eye, Hourglass, Layers, SquareStack, type LucideIcon } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell } from "recharts";
 import { api } from "../api";
@@ -45,7 +45,6 @@ export default function Dashboard() {
         <Kpi icon={Activity} tone="t-prev" label={L("Alertas activas", "Active alerts")} value={totalActive} to="/alertas?only_open=1" hint={Object.entries(d.alertas_activas).filter(([, v]) => v).map(([k, v]) => `${v} ${LEVEL[k].toLowerCase()}`).join(" · ") || L("ninguna", "none")} />
         <Kpi icon={Layers} label={L("Áreas con cambios", "Areas with changes")} value={d.areas_con_cambios} to={`/areas?ids=${d.ids.areas_con_cambios.join(",")}`} />
         <Kpi icon={ClipboardCheck} tone="t-warn" label={L("Inspección pendiente", "Inspection pending")} value={d.areas_inspeccion_pendiente} to={`/areas?ids=${d.ids.areas_inspeccion_pendiente.join(",")}`} hint={L("Vencida según periodicidad", "Overdue for its schedule")} />
-        <Kpi icon={Wrench} label={L("Intervenciones pendientes", "Pending interventions")} value={d.planes_pendientes} to="/planes" />
         <Kpi icon={Hourglass} label={L("Sin datos recientes", "No recent data")} value={d.areas_sin_datos_recientes} to={`/areas?ids=${d.ids.areas_sin_datos_recientes.join(",")}`} hint={L("Más antiguos que su periodicidad", "Older than its schedule")} />
         <Kpi icon={Database} tone="t-brand" label={L("Fuentes verificadas", "Verified sources")} value={`${d.fuentes.conectadas}/${d.fuentes.total}`} to="/fuentes" hint={d.fuentes.sin_verificar ? `${d.fuentes.sin_verificar} ${L("sin verificar", "not verified")}` : L("todas verificadas", "all verified")} />
       </div>

@@ -614,3 +614,17 @@ g[transform] > .v-label { fill: var(--ink2); }
 .about-mod p { margin: 4px 0 0; color: var(--ink2); line-height: 1.45; }
 .about-page .me-brand { text-decoration: none; color: inherit; }
 @media (max-width: 900px) { .about-mods { grid-template-columns: 1fr; } }
+.about-toc { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.about-toc a { padding: 5px 12px; border: 1px solid var(--line2); border-radius: 99px; font-size: .82rem; text-decoration: none; }
+.about-sec { max-width: 860px; scroll-margin-top: 20px; }
+.about-sec h2 { font-size: 1.35rem; margin: 0 0 10px; letter-spacing: -0.01em; }
+.about-sec > p { margin: 0 0 12px; color: var(--ink2); line-height: 1.65; font-size: 1rem; }
+.about-how { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.about-how li { --mod: #22d3ee; display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; }
+.about-how li[data-module=capturar] { --mod: #fbbf24; } .about-how li[data-module=verificar] { --mod: #34d399; }
+.about-n { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--mod); color: var(--mod); font-weight: 700; }
+.about-how h3 { margin: 4px 0 4px; font-size: 1.02rem; }
+.about-how h3 small { margin-left: 8px; font: 600 .66rem var(--mono); letter-spacing: .08em; color: var(--mod); }
+.about-how p { margin: 0; color: var(--ink2); line-height: 1.6; }
+.about-limits { margin: 0; padding-left: 20px; color: var(--ink2); line-height: 1.6; }
+.about-limits li { margin-bottom: 6px; }

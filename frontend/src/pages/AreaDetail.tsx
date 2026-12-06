@@ -8,11 +8,11 @@ import Participants from "../components/Participants";
 import TimelineTab from "../components/Timeline";
 import ImageCompare from "../components/ImageCompare";
 import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
-import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, PlanStatusBadge, ResultBadge, SimBadge, Tabs, useNotice } from "../components/ui";
+import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, ResultBadge, SimBadge, Tabs, useNotice } from "../components/ui";
 import { useAuth, useRefresh, useTime } from "../context";
 import { useAsync } from "../hooks";
 import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERATOR, ORIGIN, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
-import type { Alert, Area, Geometry, Indicator, IndicatorResult, Observation, Plan, Rule, VariableSeries } from "../types";
+import type { Alert, Area, Geometry, Indicator, IndicatorResult, Observation, Rule, VariableSeries } from "../types";
 
 const VARIABLES: [string, string, string][] = [
   ["desplazamiento_vertical_mm", "mm", L("Desplazamiento vertical (GNSS, nivelación, InSAR externo)", "Vertical displacement (GNSS, levelling, external InSAR)")],
@@ -47,7 +47,7 @@ export default function AreaDetail() {
       { id: "cmp", label: L("Comparar fechas", "Compare dates"), content: () => <Compare a={a} /> },
       { id: "ind", label: L("Indicadores", "Indicators"), content: () => <Indicators a={a} cat={catIdx} /> },
       { id: "rules", label: L("Umbrales y reglas", "Thresholds and rules"), content: () => <Rules a={a} cat={catIdx} /> },
-      { id: "alerts", label: L("Alertas y planes", "Alerts and plans"), content: () => <AreaAlerts a={a} /> },
+      { id: "alerts", label: L("Alertas", "Alerts"), content: () => <AreaAlerts a={a} /> },
       { id: "hist", label: L("Historial", "History"), content: () => <History a={a} /> },
       { id: "exp", label: L("Informes y exportación", "Reports and export"), content: () => <Exports a={a} /> },
     ]} />
@@ -450,17 +450,10 @@ function Rules({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
 
 function AreaAlerts({ a }: { a: Area }) {
   const alerts = useAsync(() => api.get<Alert[]>(`/alerts?area_id=${a.id}`), [a.id]);
-  const plans = useAsync(() => api.get<Plan[]>(`/plans?area_id=${a.id}`), [a.id]);
-  return <div className="grid-2">
-    <Card title={L("Alertas", "Alerts")}>
-      {alerts.data?.length === 0 ? <Empty>{L("Sin alertas.", "No alerts.")}</Empty> : <ul className="plain">{alerts.data?.map((x) => <li key={x.id}>
-        <Link to={`/alertas/${x.id}`} className="mini-alert"><LevelBadge level={x.level} /> <AlertStatusBadge s={x.status} /> <b>{x.code}</b> {x.title}<br /><small className="muted">{fmtDate(x.created_at, true)} · {ALERT_TYPE[x.alert_type]}</small></Link></li>)}</ul>}
-    </Card>
-    <Card title={L("Planes de acción", "Action plans")} actions={<Link className="btn sm" to={`/planes?nuevo=${a.id}`}>{L("+ Plan sin alerta", "+ Plan without alert")}</Link>}>
-      {plans.data?.length === 0 ? <Empty>{L("Sin planes.", "No plans.")}</Empty> : <ul className="plain">{plans.data?.map((p) => <li key={p.id}>
-        <Link to={`/planes/${p.id}`}><PlanStatusBadge s={p.status} /> <b>{p.code}</b> {p.title}</Link></li>)}</ul>}
-    </Card>
-  </div>;
+  return <Card title={L("Alertas", "Alerts")}>
+    {alerts.data?.length === 0 ? <Empty>{L("Sin alertas.", "No alerts.")}</Empty> : <ul className="plain">{alerts.data?.map((x) => <li key={x.id}>
+      <Link to={`/alertas/${x.id}`} className="mini-alert"><LevelBadge level={x.level} /> <AlertStatusBadge s={x.status} /> <b>{x.code}</b> {x.title}<br /><small className="muted">{fmtDate(x.created_at, true)} · {ALERT_TYPE[x.alert_type]}</small></Link></li>)}</ul>}
+  </Card>;
 }
 
 function History({ a }: { a: Area }) {
@@ -560,6 +553,6 @@ export function Exports({ a }: { a: Area }) {
       <a className="btn" href="/verificador.html" target="_blank" rel="noopener">{L("Abrir el verificador público", "Open the public verifier")}</a>
     </div>
     <p className="small muted">{L("El expediente incluye cada observación con su hash, origen, fecha de captura, fecha de recepción e historial de versiones, en una cadena de registros firmada. Cualquiera puede comprobarlo en el verificador público, sin cuenta.", "The case file includes each observation with its hash, origin, capture date, reception date and version history, in a signed chain of records. Anyone can check it in the public verifier, without an account.")}</p>
-    <p className="small muted">{L("El PDF incluye identificación, periodo, fuentes, indicadores, cambios, gráficos, alertas, limitaciones, recomendaciones y planes. Toda cifra del CSV de indicadores lleva los identificadores de sus observaciones de origen y la versión del método.", "The PDF includes identification, period, sources, indicators, changes, charts, alerts, limitations, recommendations and plans. Every figure in the indicators CSV carries the identifiers of its source observations and the method version.")}</p>
+    <p className="small muted">{L("El PDF incluye identificación, periodo, fuentes, indicadores, cambios, gráficos, alertas, limitaciones y recomendaciones. Toda cifra del CSV de indicadores lleva los identificadores de sus observaciones de origen y la versión del método.", "The PDF includes identification, period, sources, indicators, changes, charts, alerts, limitations and recommendations. Every figure in the indicators CSV carries the identifiers of its source observations and the method version.")}</p>
   </Card>;
 }
