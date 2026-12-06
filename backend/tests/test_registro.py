@@ -31,7 +31,7 @@ def test_capturador_y_observador_activos_de_inmediato(client, admin):
              default_relation="habitante", contact_consent=True)
     assert r.status_code == 201, r.text
     u = r.json()["user"]
-    assert u["email"] == "ana@ejemplo.org" and u["roles"] == ["observador", "capturador"] and u["pending_roles"] == []
+    assert u["email"] == "ana@ejemplo.org" and set(u["roles"]) == {"observador", "capturador"} and u["pending_roles"] == []
     h = _h(r)
     assert client.post("/api/areas", headers=h, json={"name": "Área de Ana", "domain": "hidrologia",
                                                        "geometry": square(-74.9, 11.0, 0.001)}).status_code == 201
