@@ -107,8 +107,14 @@ admin_only = require_role("administrador")
 
 
 def sees_people(user: User) -> bool:
-    """Nombre y contacto de quien tomó cada foto: solo para quien pasa reportes y para administración."""
+    """Nombre de quien tomó cada foto: observador y administración."""
     return bool(user.roles & {"administrador", "observador"})
+
+
+def sees_contact(user: User) -> bool:
+    """Teléfono y correo de quien tomó cada foto: solo administración. El registro de observador es abierto
+    y sin confirmar el correo, así que los datos de contacto no pueden quedar a su alcance."""
+    return "administrador" in user.roles
 
 
 class RateLimiter:

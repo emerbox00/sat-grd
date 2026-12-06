@@ -15,7 +15,7 @@ export const ResultBadge = ({ s }: { s: string }) =>
 export const SourceBadge = ({ s }: { s: string }) =>
   <Badge kind={`src-${s}`}>{s === "conectada" ? "●" : s === "sin_verificar" ? "○" : "×"} {SOURCE_STATUS[s] ?? s}</Badge>;
 export const SimBadge = ({ show = true }: { show?: boolean }) =>
-  show ? <Badge kind="sim" title={L("Datos simulados de demostración: no usar para decisiones", "Simulated demo data: do not use for decisions")}>{L("SIMULADO", "SIMULATED")}</Badge> : null;
+  show ? <Badge kind="sim" title={L("Datos simulados: no usar para decisiones", "Simulated data: do not use for decisions")}>{L("SIMULADO", "SIMULATED")}</Badge> : null;
 
 export const Loading = ({ label = L("Cargando…", "Loading…") }: { label?: string }) => <div className="loading" role="status"><span className="spinner" />{label}</div>;
 export const ErrorBox = ({ error, onRetry }: { error: string; onRetry?: () => void }) =>

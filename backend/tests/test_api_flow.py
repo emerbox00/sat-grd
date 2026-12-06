@@ -133,7 +133,7 @@ def test_full_workflow(client, analyst, admin, make_area):
     client.patch(f"/api/plans/{pid}", json={"responsible": "Ing. Pérez", "estimated_cost": 1200, "cost_currency": "COP",
                                             "cost_origin": "introducido"}, headers=analyst)
     r = client.post(f"/api/plans/{pid}/status", json={"status": "aprobado"}, headers=admin)
-    assert r.json()["origin"] == "decision_profesional" and r.json()["approved_by"] == "Administración Demo"
+    assert r.json()["origin"] == "decision_profesional" and r.json()["approved_by"] == "Administración"
     client.post(f"/api/plans/{pid}/status", json={"status": "en_ejecucion"}, headers=analyst)
     assert client.get(f"/api/alerts/{alert_id}", headers=analyst).json()["status"] == "en_intervencion"
     assert client.post(f"/api/plans/{pid}/status", json={"status": "completado"}, headers=analyst).status_code == 409

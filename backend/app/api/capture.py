@@ -24,7 +24,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import Area, Evidence, LooseCapture, Observation, User, utcnow
 from ..schemas import ObservationIn
-from ..security import capturer, current_user, sees_people, writer
+from ..security import capturer, current_user, sees_contact, sees_people, writer
 from ..services import ledger, storage
 from ..services.audit import audit
 from .common import get_area, obs_out
@@ -266,16 +266,18 @@ def _people(db: Session, ids: set) -> dict:
     return {u.id: u for u in db.scalars(select(U).where(U.id.in_(ids))).all()} if ids else {}
 
 
-def person_out(u) -> dict | None:
-    """Datos de contacto de quien tomó una foto (solo para observador y administración)."""
+def person_out(u, contact: bool) -> dict | None:
+    """Quién tomó una foto: el nombre para observador y administración; teléfono y correo solo para administración."""
     if u is None:
         return None
+    if not contact:
+        return {"nombre": u.name}
     return {"nombre": u.name, "correo": u.email, "telefono": u.phone or None,
             "acepta_contacto": bool(u.contact_consent)}
 
 
-def _loose_out(c: LooseCapture, people: dict | None = None) -> dict:
-    extra = {"autor": person_out(people.get(c.created_by))} if people is not None else {}
+def _loose_out(c: LooseCapture, people: dict | None = None, contact: bool = False) -> dict:
+    extra = {"autor": person_out(people.get(c.created_by), contact)} if people is not None else {}
     return {**extra, "id": c.id, "client_uuid": c.client_uuid, "captured_at": c.captured_at.isoformat() + "Z",
             "received_at": c.received_at.isoformat() + "Z", "lat": c.lat, "lon": c.lon, "accuracy_m": c.accuracy_m,
             "distance": c.distance, "note": c.note, "sha256": c.sha256, "hash_match": c.sha256 == c.device_sha256,
@@ -341,7 +343,7 @@ def list_loose(user: User = Depends(current_user), db: Session = Depends(get_db)
     for g in _groups(list(caps)):
         lat = sum(c.lat for c in g) / len(g)
         lon = sum(c.lon for c in g) / len(g)
-        groups.append({"capturas": [_loose_out(c, people) for c in g], "centro": [round(lon, 6), round(lat, 6)],
+        groups.append({"capturas": [_loose_out(c, people, sees_contact(user)) for c in g], "centro": [round(lon, 6), round(lat, 6)],
                        "poligono_propuesto": proposed_polygon([(c.lat, c.lon) for c in g]),
                        "area_cercana": _nearest_area(db, user.org_id, lat, lon)})
     return {"grupos": groups, "total": len(caps), "agrupar_m": GROUP_M, "sugerir_m": SUGGEST_M}

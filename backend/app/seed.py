@@ -16,7 +16,7 @@ import math
 import os
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .db import SessionLocal
@@ -105,16 +105,25 @@ def seed_org(db: Session) -> tuple[Organization, dict[str, User]]:
     enabled = os.getenv("DEMO_ACCOUNTS", "0") == "1"
     users = {}
     for key, email, name, roles in (
-        ("admin", "admin@satgrd.local", "Administración Demo", "administrador,observador,capturador"),
-        ("analista", "analista@satgrd.local", "Analista Demo", "observador,capturador"),
-        ("revisor", "revisor@satgrd.local", "Revisor Demo", "revisor"),
+        ("admin", "admin@satgrd.local", "Administración", "administrador,observador,capturador"),
+        ("analista", "analista@satgrd.local", "Analista", "observador,capturador"),
+        ("revisor", "revisor@satgrd.local", "Revisor", "revisor"),
     ):
         u = db.scalars(select(User).where(User.email == email)).first()
         if u is None:
             u = User(org_id=org.id, email=email, name=name, role=roles, password_hash=hash_password(pwd))
             db.add(u)
         u.active = enabled
+        u.name = name
         users[key] = u
+    # Textos que antes decían «Demo»: se actualizan también en bases ya cargadas.
+    from sqlalchemy import update
+
+    from .models import AlertEvent, Area
+    db.execute(update(Area).where(Area.responsible == "Analista Demo").values(responsible="Analista"))
+    db.execute(update(AlertEvent).where(AlertEvent.user_name == "sistema (demo)").values(user_name="sistema (ejemplo)"))
+    db.execute(update(AlertEvent).where(AlertEvent.user_name.like("% Demo")).values(
+        user_name=func.replace(AlertEvent.user_name, " Demo", "")))
     old = db.scalars(select(User).where(User.email == "observador@satgrd.local")).first()
     if old is not None:
         old.active = False
@@ -209,7 +218,7 @@ def seed_palomino(db: Session, analyst: User):
     a0 = create_area(db, analyst, AreaIn(
         name=PALOMINO, domain="riesgos", observation_type="Erosión costera",
         geometry=COSTA_PAL, country="Colombia", admin_location="Palomino, Dibulla (La Guajira)",
-        responsible="Analista Demo", periodicity_days=365, monitoring_start=datetime(2018, 1, 1),
+        responsible="Analista", periodicity_days=365, monitoring_start=datetime(2018, 1, 1),
         purpose="Posición de la orilla en 3,5 km de playa, de 1,1 km al oeste de la desembocadura del río Palomino a "
                 "2,4 km al este, frente al pueblo y la zona hotelera. Una escena despejada por año desde 2018 (en 2017 "
                 "no hubo ninguna sin nubes sobre el área). La orilla se trazó con NDWI de Sentinel-2 a 10 m; la espuma "
@@ -235,7 +244,7 @@ def seed_manaties(db: Session, analyst: User):
     am = create_area(db, analyst, AreaIn(
         name=MANATIES, domain="riesgos", observation_type="Humedal costero: manglar, laguna y barra de playa",
         geometry=COSTA_MAN, country="Colombia", admin_location="Sabanilla, Puerto Colombia (Atlántico)",
-        responsible="Analista Demo", periodicity_days=30, monitoring_start=datetime(2018, 1, 1),
+        responsible="Analista", periodicity_days=30, monitoring_start=datetime(2018, 1, 1),
         purpose="Laguna costera, manglar y barra de playa de la Ciénaga de los Manatíes, de Punta Roca hacia el oriente "
                 "(unos 2,2 × 0,9 km). Tres mediciones reales por escena de Sentinel-2, una por año desde 2018 más la "
                 "más reciente: la orilla de la barra (NDWI, con la espuma contada como mar), la superficie de agua de "
@@ -303,7 +312,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     a1 = create_area(db, analyst, AreaIn(
         name="Puente Pumarejo (ejemplo)", domain="infraestructura", observation_type="Inspección de puente y asentamientos",
         geometry=PUMAREJO, country="Colombia", admin_location="Barranquilla (Atlántico) – Sitionuevo (Magdalena)",
-        responsible="Analista Demo", periodicity_days=365, monitoring_start=today - timedelta(days=1460),
+        responsible="Analista", periodicity_days=365, monitoring_start=today - timedelta(days=1460),
         purpose="Seguimiento de inspecciones principales y de asentamientos del terraplén de acceso. " + aviso,
         indicators=["GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA", "GES-DIAS-INSPECCION",
                     "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL"]), simulated=True)
@@ -332,7 +341,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     a2 = create_area(db, analyst, AreaIn(
         name="Litoral de Puerto Colombia", domain="riesgos", observation_type="Erosión costera",
         geometry=COSTA_PC, country="Colombia", admin_location="Puerto Colombia (Atlántico)",
-        responsible="Analista Demo", periodicity_days=365, monitoring_start=datetime(2018, 1, 1),
+        responsible="Analista", periodicity_days=365, monitoring_start=datetime(2018, 1, 1),
         purpose="Posición de la orilla entre el casco urbano y Pradomar, una escena despejada por año desde 2018. "
                 "Cada línea se trazó con el índice de agua NDWI de Sentinel-2 a 10 m. No hay corrección de marea "
                 "ni de oleaje: diferencias menores de unos 10 a 15 m pueden deberse a eso.",
@@ -345,7 +354,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     a3 = create_area(db, analyst, AreaIn(
         name="Bloque de banano, Zona Bananera", domain="agricultura", observation_type="Vigor vegetal (NDVI)",
         geometry=BANANERA, country="Colombia", admin_location="Zona Bananera (Magdalena)",
-        responsible="Analista Demo", periodicity_days=15, monitoring_start=datetime(2024, 12, 1),
+        responsible="Analista", periodicity_days=15, monitoring_start=datetime(2024, 12, 1),
         purpose="Vigor del cultivo frente a lluvia y sequía. El polígono es un bloque de muestreo de 76 ha dentro "
                 "de la zona bananera y no corresponde a un predio identificado. Los valores de NDVI son reales: "
                 "se calcularon con escenas Sentinel-2 L2A, enmascarando nubes y sombras con la capa SCL."))
@@ -367,7 +376,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
     a4 = create_area(db, analyst, AreaIn(
         name="Arroyo de la 84, Barranquilla (ejemplo)", domain="urbano",
         observation_type="Impermeabilización y anegamientos", geometry=ARROYO84, country="Colombia",
-        admin_location="Barranquilla (Atlántico), localidad Riomar", responsible="Analista Demo", periodicity_days=90,
+        admin_location="Barranquilla (Atlántico), localidad Riomar", responsible="Analista", periodicity_days=90,
         monitoring_start=today - timedelta(days=1825),
         purpose="Crecimiento de superficie construida en la microcuenca y zonas anegadas tras aguaceros. "
                 "Delimitación aproximada alrededor del cauce canalizado. " + aviso,
@@ -393,7 +402,7 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
 
     for area in (am, a0, a1, a2, a3, a4):
         r = run_analysis(db, area, "carga_demo", analyst.id)
-        evaluate_rules(db, area, r, "sistema (demo)")
+        evaluate_rules(db, area, r, "sistema (ejemplo)")
 
 
 def main() -> None:
@@ -407,7 +416,7 @@ def main() -> None:
 
         if args.demo and not db.scalars(select(Area).where(Area.is_simulated.is_(True))).first():
             seed_demo(db, users)
-            print("Datos de demostración SIMULADOS cargados.")
+            print("Datos de ejemplo SIMULADOS cargados.")
         elif args.demo:
             # Instalaciones con la demostración ya cargada (base persistente) reciben los casos reales nuevos.
             from .services.alerts import evaluate_rules
@@ -418,7 +427,7 @@ def main() -> None:
                     continue
                 a = fn(db, users["analista"])
                 db.flush()
-                evaluate_rules(db, a, run_analysis(db, a, "carga_demo", users["analista"].id), "sistema (demo)")
+                evaluate_rules(db, a, run_analysis(db, a, "carga_demo", users["analista"].id), "sistema (ejemplo)")
                 print(f"Caso real agregado: {nombre}.")
         from .services.ledger import backfill
 

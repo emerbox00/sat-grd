@@ -2,7 +2,7 @@ import { L } from "./i18n";
 
 /** Debe coincidir con PRIVACY_VERSION en backend/app/api/auth.py. Si el texto cambia, cambia la versión
  *  y quien se registre después acepta el texto nuevo. */
-export const PRIVACY_VERSION = "2026-12-06b";
+export const PRIVACY_VERSION = "2026-12-06c";
 export const RESPONSIBLE = { name: "Emerson Martínez Palacios", email: "emerbox00@gmail.com" };
 
 /** Aviso genérico: el sistema puede usarse en cualquier país, así que no cita una ley en particular. */
@@ -26,7 +26,7 @@ export function privacySections(): { h: string; p: string[] }[] {
       p: [
         L("Para documentar lo que pasa en el territorio con evidencia que se pueda comprobar, y para saber quién aportó cada foto.", "To document what happens in the territory with evidence that can be checked, and to know who contributed each photo."),
         L("Los expedientes públicos y la verificación nunca muestran su nombre ni su contacto. Solo dicen si la foto la tomó un habitante o un visitante del lugar.", "Public case files and verification never show your name or contact details. They only say whether the photo was taken by someone who lives there or by a visitor."),
-        L("Su nombre, correo y teléfono solo los ven las personas con rol de observador o de administrador.", "Your name, email and phone are only seen by people with the observer or administrator role."),
+        L("Su nombre lo ven las personas con rol de observador o de administrador. Su teléfono y su correo solo los ve el administrador.", "Your name is seen by people with the observer or administrator role. Your phone and email are only seen by the administrator."),
       ],
     },
     {

@@ -29,7 +29,7 @@ LIMITS = [
     "editó después. Compare la huella de la clave con la publicada por la organización por un canal independiente.",
     "Sin un sellado de tiempo de un tercero independiente, el administrador del servidor podría rehacer toda la cadena "
     "antes de emitir un expediente. El sellado externo está previsto para una fase posterior.",
-    "Los registros marcados como simulados son datos de demostración y no describen hechos reales.",
+    "Los registros marcados como simulados son datos de ejemplo y no describen hechos reales.",
 ]
 
 

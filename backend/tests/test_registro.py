@@ -98,6 +98,10 @@ def test_relacion_firmada_y_quien_ve_nombres(client, admin, viewer, make_area):
     p = full["personas"][0]
     assert p["nombre"] == "Pescador de prueba" and p["telefono"] == "3000000000" and p["relaciones"] == ["habitante"]
     assert full["autor_por_foto"][o["id"]] == p["id"]
+    obs_user = _reg(client, "observa@ejemplo.org", ["observador"])
+    mid = client.get(f"/api/areas/{a['id']}/participantes", headers=_h(obs_user)).json()
+    q = mid["personas"][0]
+    assert q["nombre"] == "Pescador de prueba" and q["telefono"] is None and q["correo"] is None
     limited = client.get(f"/api/areas/{a['id']}/participantes", headers=viewer).json()
     assert limited["fotos_por_relacion"]["habitante"] == 1 and "personas" not in limited
 

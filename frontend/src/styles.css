@@ -552,3 +552,22 @@ g[transform] > .v-label { fill: var(--ink2); }
 .people-new > button { justify-self: start; }
 @media (max-width: 700px) { .people-new { grid-template-columns: 1fr; } }
 .reg-roles input[type=checkbox], .reg-roles input[type=radio], .reg-consent input[type=checkbox] { flex: 0 0 auto; width: 16px; height: 16px; margin: 2px 0 0; }
+
+/* Teléfono: nada debe ensanchar la página más allá de la pantalla */
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .profile .who { display: none; }
+  .status-strip { gap: 10px; padding: 0 10px; overflow: hidden; }
+  .status-strip .me-mods a { padding: 3px 7px; letter-spacing: .02em; }
+  .status-strip .ver { display: none; }
+  .topbar { gap: 8px; padding: 0 10px; }
+  .content { min-width: 0; }
+}
+@media (max-width: 760px) {
+  .content .row { flex-wrap: wrap; }
+  .content .mono { overflow-wrap: anywhere; }
+  .content select, .content input:not([type=checkbox]):not([type=radio]) { max-width: 100%; }
+}
+/* Los íconos de los botones de acercamiento no deben heredar la regla de la capa de líneas (svg a pantalla completa). */
+.tl-sat .zoom-ctl svg { position: static; inset: auto; width: 14px; height: 14px; }
+@media (max-width: 600px) { .dz-hero b, .dz.sev-grave .dz-hero b { font-size: 1.75rem; } .tl-num:first-child b { font-size: 2.2rem; } }

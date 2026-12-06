@@ -15,14 +15,14 @@ from ..models import Area, Observation, Organization, User, utcnow
 from ..schemas import (LoginIn, MeUpdate, PasswordIn, RegisterIn, TokenOut, UserAdminOut, UserAdminUpdate,
                        UserCreateIn, UserOut)
 from ..security import (AUTO_APPROVED, ROLES, SELF_ROLES, admin_only, client_key, create_token, current_user,
-                        hash_password, login_limiter, sees_people, verify_password)
+                        hash_password, login_limiter, sees_contact, sees_people, verify_password)
 from ..services.audit import audit
 
 router = APIRouter(prefix="/auth", tags=["autenticación"])
 people = APIRouter(tags=["personas"])
 
 # Debe coincidir con PRIVACY_VERSION en frontend/src/privacy.ts. Si cambia el aviso, cambia la versión.
-PRIVACY_VERSION = "2026-12-06b"
+PRIVACY_VERSION = "2026-12-06c"
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE_RE = re.compile(r"^[0-9+()\-\s.]{0,40}$")
 RELATIONS = ("", "habitante", "visitante")
@@ -222,7 +222,8 @@ def participants(area_id: str, user: User = Depends(current_user), db: Session =
     for _, rel, n in rows:
         by_rel[rel if rel in by_rel else ""] += n
     out: dict = {"fotos_por_relacion": {"habitante": by_rel["habitante"], "visitante": by_rel["visitante"],
-                                        "no_declarada": by_rel[""]}, "ve_personas": sees_people(user)}
+                                        "no_declarada": by_rel[""]}, "ve_personas": sees_people(user),
+                 "ve_contacto": sees_contact(user)}
     if not sees_people(user):
         return out
     ids = {uid for uid, _, _ in rows if uid}
@@ -232,8 +233,9 @@ def participants(area_id: str, user: User = Depends(current_user), db: Session =
         u = users.get(uid)
         if u is None:
             continue
-        p = persons.setdefault(uid, {"id": uid, "nombre": u.name, "correo": u.email, "telefono": u.phone or None,
-                                     "acepta_contacto": bool(u.contact_consent), "fotos": 0, "relaciones": []})
+        contact = {"correo": u.email, "telefono": u.phone or None, "acepta_contacto": bool(u.contact_consent)} \
+            if sees_contact(user) else {"correo": None, "telefono": None, "acepta_contacto": None}
+        p = persons.setdefault(uid, {"id": uid, "nombre": u.name, **contact, "fotos": 0, "relaciones": []})
         p["fotos"] += n
         if rel and rel not in p["relaciones"]:
             p["relaciones"].append(rel)

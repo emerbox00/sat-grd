@@ -64,7 +64,7 @@ def build_pdf(area, observations, results, alerts, plans, catalog, user_name) ->
     story.append(P(f"SAT-GRD · Informe técnico de área", small))
     story.append(Paragraph(area.name.replace("&", "&amp;"), h1))
     if area.is_simulated:
-        story.append(P("ATENCIÓN: esta área contiene DATOS SIMULADOS de demostración. No usar para decisiones.",
+        story.append(P("ATENCIÓN: esta área contiene DATOS SIMULADOS. No usar para decisiones.",
                        ParagraphStyle("w", parent=body, textColor=colors.HexColor("#b42318"), fontName="Helvetica-Bold")))
     current = [o for o in observations if not o.superseded]
     dates = [o.acquisition_date for o in current]
@@ -139,7 +139,7 @@ def build_pdf(area, observations, results, alerts, plans, catalog, user_name) ->
 
 
 ORIGIN_LABEL = {"web": "aplicación web", "csv": "importación CSV", "captura_campo": "captura en campo (teléfono)",
-                "demo": "demostración (simulado)"}
+                "demo": "ejemplo (simulado)"}
 
 
 def build_expediente_pdf(doc: dict) -> bytes:
@@ -159,7 +159,7 @@ def build_expediente_pdf(doc: dict) -> bytes:
     a, f, ch = doc["area"], doc["firma"], doc["cadena"]
     st = [P("SAT-GRD · Expediente verificable", small), Paragraph(esc(f"{a['nombre']} ({a['codigo']})"), h1)]
     if a["simulada"]:
-        st.append(P("ATENCIÓN: área con DATOS SIMULADOS de demostración. No describe hechos reales.",
+        st.append(P("ATENCIÓN: área con DATOS SIMULADOS. No describe hechos reales.",
                     PS("w", parent=body, textColor=colors.HexColor("#b42318"), fontName="Helvetica-Bold")))
     st.append(_table([
         ["Campo", "Valor"], ["Instancia emisora", P(f"{doc['instancia']['nombre']} — {doc['instancia']['url']}", small)],

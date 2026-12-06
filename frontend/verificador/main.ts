@@ -8,8 +8,8 @@ import { L, LOC, lang, setLang } from "../src/i18n";
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const ORIGEN: Record<string, string> = lang === "en"
-  ? { web: "web app", csv: "CSV import", captura_campo: "field capture with a phone", demo: "demo (simulated)", sentinel2: "Sentinel-2 (satellite)" }
-  : { web: "aplicación web", csv: "importación CSV", captura_campo: "captura en campo con teléfono", demo: "demostración (simulado)", sentinel2: "Sentinel-2 (satélite)" };
+  ? { web: "web app", csv: "CSV import", captura_campo: "field capture with a phone", demo: "example (simulated)", sentinel2: "Sentinel-2 (satellite)" }
+  : { web: "aplicación web", csv: "importación CSV", captura_campo: "captura en campo con teléfono", demo: "ejemplo (simulado)", sentinel2: "Sentinel-2 (satélite)" };
 const MARCA: Record<string, string> = {
   hash_archivo_no_coincide: L("el archivo que llegó al servidor no es el que el teléfono resumió al capturarlo", "the file that reached the server is not the one the phone hashed at capture"),
   hash_registro_no_coincide: L("los datos de la captura (hora, ubicación o nota) cambiaron entre el teléfono y el servidor", "the capture data (time, location or note) changed between the phone and the server"),
@@ -118,7 +118,7 @@ function render(doc: Expediente, r: Report) {
   $("#result").innerHTML = `
     <section class="verdict ${allOk ? "ok" : "bad"}" role="status">
       <h2>${allOk ? L("✔ El expediente pasó todas las comprobaciones posibles", "✔ The case file passed every possible check") : L("✘ El expediente tiene problemas o no pudo comprobarse por completo", "✘ The case file has problems or could not be fully checked")}</h2>
-      <p>${esc(doc.area.nombre)} · ${esc(doc.area.codigo)} · ${L("generado", "generated")} ${fecha(doc.generado_en)}${doc.area.simulada ? L(" · <b>DATOS SIMULADOS de demostración</b>", " · <b>SIMULATED demo data</b>") : ""}</p>
+      <p>${esc(doc.area.nombre)} · ${esc(doc.area.codigo)} · ${L("generado", "generated")} ${fecha(doc.generado_en)}${doc.area.simulada ? L(" · <b>DATOS SIMULADOS</b>", " · <b>SIMULATED data</b>") : ""}</p>
     </section>
     <h3>${L("Qué se comprobó", "What was checked")}</h3><ul class="items">${items.join("")}</ul>
     <h3>${L("Lo que esta verificación no demuestra", "What this check does not prove")}</h3>

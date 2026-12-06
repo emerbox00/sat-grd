@@ -68,8 +68,8 @@ export interface TimelineEnv { image: (evidenceId: string) => Promise<string | n
 export const TimelineEnvCtx = createContext<TimelineEnv>({ image: (id) => evidenceUrl(id), standalone: false });
 
 /** Quién tomó cada foto. Solo llega a observador y administración; el resto ve habitante o visitante. */
-export interface Author { id: string; nombre: string; correo: string; telefono: string | null; acepta_contacto: boolean; fotos: number; relaciones: string[] }
-export interface Participants { fotos_por_relacion: { habitante: number; visitante: number; no_declarada: number }; ve_personas: boolean; personas?: Author[]; autor_por_foto?: Record<string, string> }
+export interface Author { id: string; nombre: string; correo: string | null; telefono: string | null; acepta_contacto: boolean | null; fotos: number; relaciones: string[] }
+export interface Participants { fotos_por_relacion: { habitante: number; visitante: number; no_declarada: number }; ve_personas: boolean; ve_contacto?: boolean; personas?: Author[]; autor_por_foto?: Record<string, string> }
 const AuthorsCtx = createContext<Participants | null>(null);
 export const relationLabel = (r: string) => (r === "habitante" ? L("habitante del lugar", "lives in the place") : r === "visitante" ? L("visitante del lugar", "visitor to the place") : L("no declarada", "not declared"));
 
@@ -332,7 +332,7 @@ function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
           const au = people?.autor_por_foto?.[o.id] ? people.personas?.find((x) => x.id === people.autor_por_foto![o.id]) : undefined;
           const rel = relationLabel(o.author_relation ?? "");
           if (!au) return <>{L("Una persona que se declara", "A person who declares")} {rel}</>;
-          return <>{au.nombre} · {rel}{au.telefono && <> · <a href={`tel:${au.telefono}`}>{au.telefono}</a></>} · <a href={`mailto:${au.correo}`}>{au.correo}</a>{!au.acepta_contacto && <small className="muted"> · {L("no autorizó contacto de terceros", "did not allow third-party contact")}</small>}</>;
+          return <>{au.nombre} · {rel}{au.telefono && <> · <a href={`tel:${au.telefono}`}>{au.telefono}</a></>}{au.correo && <> · <a href={`mailto:${au.correo}`}>{au.correo}</a></>}{au.acepta_contacto === false && <small className="muted"> · {L("no autorizó contacto de terceros", "did not allow third-party contact")}</small>}</>;
         })()}</dd>
         {o.notes && <><dt>{L("Nota", "Note")}</dt><dd>{o.notes}</dd></>}
         {p && <><dt>{L("Ubicación declarada", "Declared location")}</dt><dd className="mono">{p[1].toFixed(5)}, {p[0].toFixed(5)}{o.gps_accuracy_m != null && ` · ±${Math.round(o.gps_accuracy_m)} m`}</dd></>}
