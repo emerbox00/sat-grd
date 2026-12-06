@@ -37,7 +37,7 @@ function build(doc: Expediente, r: Report, urls: Map<string, string>) {
       id, area_id: doc.area.id, kind: o.tipo_observacion, variable: o.variable, value: o.valor, unit: o.unidad ?? "",
       uncertainty: o.incertidumbre ?? null, geometry: o.geometria ?? null, acquisition_date: o.fecha_captura,
       received_at: o.fecha_recepcion, origin: o.origen, quality: o.calidad, nature: o.naturaleza, method: o.metodo ?? "",
-      notes: o.notas ?? "", gps_accuracy_m: o.gps_precision_m ?? null, integrity_flags: o.marcas_integridad ?? [],
+      notes: o.notas ?? "", gps_accuracy_m: o.gps_precision_m ?? null, author_relation: o.relacion_autor ?? "", integrity_flags: o.marcas_integridad ?? [],
       is_simulated: !!o.simulada, version: o.version, superseded: false,
       valid: pres?.validas?.[id] ?? o.calidad !== "no_valida",
       image_bounds: pres?.imagenes?.[id] ?? null, cloud_cover_pct: pres?.nubosidad_pct?.[id] ?? null,

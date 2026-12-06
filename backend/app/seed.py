@@ -99,14 +99,24 @@ def seed_org(db: Session) -> tuple[Organization, dict[str, User]]:
         org = Organization(name="Organización de demostración")
         db.add(org)
         db.flush()
+    # Cuentas de demostración con contraseña conocida. Solo se activan con DEMO_ACCOUNTS=1 (pruebas y
+    # entorno local): en un servidor con personas reales registradas verían nombres y teléfonos.
+    enabled = os.getenv("DEMO_ACCOUNTS", "0") == "1"
     users = {}
-    for role, name in (("admin", "Administración Demo"), ("analista", "Analista Demo"), ("observador", "Observador Demo")):
-        email = f"{role}@satgrd.local"
+    for key, email, name, roles in (
+        ("admin", "admin@satgrd.local", "Administración Demo", "administrador,observador,capturador"),
+        ("analista", "analista@satgrd.local", "Analista Demo", "observador,capturador"),
+        ("revisor", "revisor@satgrd.local", "Revisor Demo", "revisor"),
+    ):
         u = db.scalars(select(User).where(User.email == email)).first()
         if u is None:
-            u = User(org_id=org.id, email=email, name=name, role=role, password_hash=hash_password(pwd))
+            u = User(org_id=org.id, email=email, name=name, role=roles, password_hash=hash_password(pwd))
             db.add(u)
-        users[role] = u
+        u.active = enabled
+        users[key] = u
+    old = db.scalars(select(User).where(User.email == "observador@satgrd.local")).first()
+    if old is not None:
+        old.active = False
     db.flush()
     return org, users
 

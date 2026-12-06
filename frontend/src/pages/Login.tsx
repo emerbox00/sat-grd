@@ -5,7 +5,7 @@ import { useAuth } from "../context";
 
 export default function Login({ module = "observar" }: { module?: ModuleId }) {
   const { login } = useAuth();
-  const [email, setEmail] = useState("analista@satgrd.local");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,6 +20,8 @@ export default function Login({ module = "observar" }: { module?: ModuleId }) {
       <label className="field"><span>{L("Contraseña", "Password")}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
       {err && <div className="error-box" role="alert">{err}</div>}
       <button className="btn primary" disabled={busy}>{busy ? L("Entrando…", "Signing in…") : L("Entrar", "Sign in")}</button>
+      <p className="small me-alt">{L("¿No tiene cuenta?", "No account?")} <a href={`/registro?modulo=${module}`}>{L("Crear una cuenta", "Create an account")}</a></p>
+      <p className="small muted">{L("Si olvidó la contraseña, pídale una temporal al administrador.", "If you forgot your password, ask the administrator for a temporary one.")} <a href="/privacidad">{L("Tratamiento de datos", "Data notice")}</a></p>
     </form>
   </ModuleEntry>;
 }

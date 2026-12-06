@@ -67,18 +67,25 @@ const otime = (o: Observation) => toTs(o.acquisition_date);
 export interface TimelineEnv { image: (evidenceId: string) => Promise<string | null>; standalone: boolean }
 export const TimelineEnvCtx = createContext<TimelineEnv>({ image: (id) => evidenceUrl(id), standalone: false });
 
+/** Quién tomó cada foto. Solo llega a observador y administración; el resto ve habitante o visitante. */
+export interface Author { id: string; nombre: string; correo: string; telefono: string | null; acepta_contacto: boolean; fotos: number; relaciones: string[] }
+export interface Participants { fotos_por_relacion: { habitante: number; visitante: number; no_declarada: number }; ve_personas: boolean; personas?: Author[]; autor_por_foto?: Record<string, string> }
+const AuthorsCtx = createContext<Participants | null>(null);
+export const relationLabel = (r: string) => (r === "habitante" ? L("habitante del lugar", "lives in the place") : r === "visitante" ? L("visitante del lugar", "visitor to the place") : L("no declarada", "not declared"));
+
 export default function TimelineTab({ a, footer }: { a: Area; footer?: ReactNode }) {
   const obsQ = useAsync(() => api.get<Observation[]>(`/areas/${a.id}/observations`), [a.id]);
   const alertsQ = useAsync(() => api.get<Alert[]>(`/alerts?area_id=${a.id}`), [a.id]);
   const all = useMemo(() => (obsQ.data ?? []).filter((o) => !o.superseded).sort((x, y) => otime(x) - otime(y)), [obsQ.data]);
   const hasCoast = all.some((o) => o.variable === "linea_costa");
   const coastQ = useAsync(() => (hasCoast ? api.get<Coast>(`/areas/${a.id}/linea-costa`) : Promise.resolve(null)), [a.id, hasCoast, all.length]);
+  const peopleQ = useAsync(() => api.get<Participants>(`/areas/${a.id}/participantes`).catch(() => null), [a.id, all.length]);
   if (obsQ.error) return <ErrorBox error={obsQ.error} onRetry={obsQ.reload} />;
   if (!obsQ.data || alertsQ.loading || (hasCoast && coastQ.loading)) return <Loading />;
   const reload = () => { obsQ.reload(); alertsQ.reload(); coastQ.reload(); };
-  return <TimelineView a={a} all={all} alerts={alertsQ.data ?? []} coast={coastQ.data ?? null}
+  return <AuthorsCtx.Provider value={peopleQ.data ?? null}><TimelineView a={a} all={all} alerts={alertsQ.data ?? []} coast={coastQ.data ?? null}
     empty={<HistoryCard a={a} onDone={reload} />}
-    after={<>{footer}<HistoryCard a={a} compact onDone={reload} /></>} />;
+    after={<>{footer}<HistoryCard a={a} compact onDone={reload} /></>} /></AuthorsCtx.Provider>;
 }
 
 /** Línea de tiempo con sus cinco vistas, a partir de datos ya cargados. La usan OBSERVAR y VERIFICAR. */
@@ -314,12 +321,19 @@ function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
   const ev = o?.evidence.find((e) => e.content_type.startsWith("image/"));
   const src = useImage(ev?.id);
   const { standalone } = useContext(TimelineEnvCtx);
+  const people = useContext(AuthorsCtx);
   if (!o || !ev) return <Panel title={L("Fotos de campo", "Field photos")}><Empty>{L("Todavía no hay fotos tomadas en el sitio.", "No photos have been taken on site yet.")} {!standalone && <a href="/captura" className="btn sm">{L("Tomar una foto", "Take a photo")}</a>}</Empty></Panel>;
   const p = o.geometry?.type === "Point" ? (o.geometry.coordinates as number[]) : null;
   return <Panel title={L("Fotos de campo", "Field photos")} meta={dia(otime(o))} note={gapNote(otime(o), cur, "foto")}>
     <div className="tl-photo">
       {src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} /> : <Ph src={src} />}
       <dl>
+        <dt>{L("Quién la tomó", "Taken by")}</dt><dd>{(() => {
+          const au = people?.autor_por_foto?.[o.id] ? people.personas?.find((x) => x.id === people.autor_por_foto![o.id]) : undefined;
+          const rel = relationLabel(o.author_relation ?? "");
+          if (!au) return <>{L("Una persona que se declara", "A person who declares")} {rel}</>;
+          return <>{au.nombre} · {rel}{au.telefono && <> · <a href={`tel:${au.telefono}`}>{au.telefono}</a></>} · <a href={`mailto:${au.correo}`}>{au.correo}</a>{!au.acepta_contacto && <small className="muted"> · {L("no autorizó contacto de terceros", "did not allow third-party contact")}</small>}</>;
+        })()}</dd>
         {o.notes && <><dt>{L("Nota", "Note")}</dt><dd>{o.notes}</dd></>}
         {p && <><dt>{L("Ubicación declarada", "Declared location")}</dt><dd className="mono">{p[1].toFixed(5)}, {p[0].toFixed(5)}{o.gps_accuracy_m != null && ` · ±${Math.round(o.gps_accuracy_m)} m`}</dd></>}
         <dt>{L("Huella de la foto", "Photo fingerprint")}</dt><dd className="mono">{ev.sha256.slice(0, 8)}…{ev.sha256.slice(-6)} {ev.hash_match === true && <span className="badge badge-ok">✓ {L("coincide", "matches")}</span>}{ev.hash_match === false && <span className="badge badge-src-error">✗ {L("no coincide", "does not match")}</span>}</dd>
@@ -597,7 +611,7 @@ function UrbanVector({ obs, cur, a }: { obs: Observation[]; cur: number; a: Area
 
 /* ------------------------------------------------------------------ cifras y titulares */
 
-/* ------------------------------------------------------------------ datos del área: lo normal del sitio frente a hoy */
+/* ------------------------------------------------------------------ datos del área: antes (primeros años con datos) y ahora */
 
 type Meta = { mode: "disp" | "level"; label: [string, string]; unit: string; dec: number; bad: "up" | "down" | "both"; eps: number };
 const META: Partial<Record<Kind, Meta>> = {
@@ -614,7 +628,7 @@ const META: Partial<Record<Kind, Meta>> = {
 type Sev = "normal" | "mejor" | "atencion" | "grave";
 interface Compare { m: Meta; years: string; normal: number; lo: number; hi: number; now: number; nowT: number; inRef: boolean; sev: Sev; verdict: string; sentence: string }
 
-/** «Lo normal» es lo que se midió en el mismo sitio en sus primeros años (hasta dos). */
+/** «Antes» es lo que se midió en el mismo sitio en sus primeros años con datos (hasta dos). No se afirma que fuera un estado sano. */
 function compareAt(kind: Kind, obs: Observation[], coast: Coast | null, cur: number): Compare | null {
   const m = META[kind];
   if (!m) return null;
@@ -640,7 +654,7 @@ function compareAt(kind: Kind, obs: Observation[], coast: Coast | null, cur: num
   if (m.mode === "disp") {
     normal = Math.max(Math.abs(lo), Math.abs(hi), m.eps);
     ratio = Math.abs(now) / normal;
-    verdict = inside ? L("Dentro de lo normal", "Within normal") : L(`${n1(ratio)} veces lo normal`, `${n1(ratio)} times normal`);
+    verdict = inside ? L(`Sin cambio notable frente a ${years}`, `No notable change against ${years}`) : L(`${n1(ratio)} veces más que en ${years}`, `${n1(ratio)} times more than in ${years}`);
     sentence = kind === "costa"
       ? L(`En ${years} la orilla iba y venía hasta ${n1(normal)} m con las temporadas. Hoy está ${n1(Math.abs(now))} m ${now >= 0 ? "tierra adentro" : "mar afuera"} de donde estaba al empezar.`,
           `In ${years} the shoreline moved back and forth up to ${n1(normal)} m with the seasons. Today it is ${n1(Math.abs(now))} m ${now >= 0 ? "inland" : "seaward"} of where it was at the start.`)
@@ -650,9 +664,9 @@ function compareAt(kind: Kind, obs: Observation[], coast: Coast | null, cur: num
     const big = Math.abs(mean) > 4 * m.eps;
     const pct = big ? ((now - mean) / Math.abs(mean)) * 100 : null;
     ratio = (Math.abs(now - mean)) / Math.max((hi - lo) / 2, m.eps);
-    verdict = inside ? L("Dentro de lo normal", "Within normal")
-      : pct != null ? L(`${pct >= 0 ? "+" : "−"}${n1(Math.abs(pct))} % ${pct >= 0 ? "sobre" : "bajo"} lo normal`, `${pct >= 0 ? "+" : "−"}${n1(Math.abs(pct))} % ${pct >= 0 ? "above" : "below"} normal`)
-      : L(`${now >= mean ? "+" : "−"}${fmt(Math.abs(now - mean))}${m.unit} frente a lo normal`, `${now >= mean ? "+" : "−"}${fmt(Math.abs(now - mean))}${m.unit} against normal`);
+    verdict = inside ? L(`Sin cambio notable frente a ${years}`, `No notable change against ${years}`)
+      : pct != null ? L(`${pct >= 0 ? "+" : "−"}${n1(Math.abs(pct))} % frente a ${years}`, `${pct >= 0 ? "+" : "−"}${n1(Math.abs(pct))} % against ${years}`)
+      : L(`${now >= mean ? "+" : "−"}${fmt(Math.abs(now - mean))}${m.unit} frente a ${years}`, `${now >= mean ? "+" : "−"}${fmt(Math.abs(now - mean))}${m.unit} against ${years}`);
     sentence = L(`Entre ${years} el ${label} estuvo entre ${fmt(lo)} y ${fmt(hi)}${m.unit} (promedio ${fmt(mean)}). En la fecha elegida marca ${fmt(now)}${m.unit}.`,
       `In ${years} the ${label} ranged from ${fmt(lo)} to ${fmt(hi)}${m.unit} (average ${fmt(mean)}). On the chosen date it reads ${fmt(now)}${m.unit}.`);
   }
@@ -660,7 +674,7 @@ function compareAt(kind: Kind, obs: Observation[], coast: Coast | null, cur: num
   return { m, years, normal, lo, hi, now, nowT: nowP.t, inRef: nowP.t <= refEnd, sev, verdict, sentence };
 }
 
-const SEV_LABEL: Record<Sev, [string, string]> = { normal: ["Como siempre", "As usual"], mejor: ["Mejor que lo normal", "Better than normal"], atencion: ["Requiere atención", "Needs attention"], grave: ["Muy fuera de lo normal", "Far outside normal"] };
+const SEV_LABEL: Record<Sev, [string, string]> = { normal: ["Sin cambio notable", "No notable change"], mejor: ["Cambio favorable", "Favourable change"], atencion: ["Cambio moderado", "Moderate change"], grave: ["Cambio fuerte", "Strong change"] };
 
 function NormalCompare({ c }: { c: Compare }) {
   const fmt = (v: number) => (c.m.dec === 2 ? fmtNum(v, 2) : n1(v));
@@ -674,9 +688,9 @@ function NormalCompare({ c }: { c: Compare }) {
       <b>{c.verdict}</b>
       <p>{c.sentence}</p>
     </div>
-    <div className="dz-bars" role="img" aria-label={`${L("Lo normal", "Normal")}: ${fmt(a)}${c.m.unit}; ${L("ahora", "now")}: ${fmt(b)}${c.m.unit}`}>
+    <div className="dz-bars" role="img" aria-label={`${L("Antes", "Before")} (${c.years}): ${fmt(a)}${c.m.unit}; ${L("ahora", "now")}: ${fmt(b)}${c.m.unit}`}>
       <div className="dz-row">
-        <span className="dz-k">{disp ? L(`Vaivén normal (${c.years})`, `Normal swing (${c.years})`) : L(`Lo normal (${c.years})`, `Normal (${c.years})`)}</span>
+        <span className="dz-k">{L("Antes", "Before")} ({c.years}){disp && <small>{L("vaivén máximo", "largest swing")}</small>}{!disp && <small>{L("promedio", "average")}</small>}</span>
         <div className="dz-track">{band && <em style={{ left: `${band[0] * 100}%`, width: `${Math.max(0.6, (band[1] - band[0]) * 100)}%` }} />}<i className="dz-normal" style={{ width: `${(a / max) * 100}%` }} /></div>
         <span className="dz-v mono">{fmt(a)}<small>{c.m.unit}</small></span>
       </div>
@@ -687,15 +701,15 @@ function NormalCompare({ c }: { c: Compare }) {
       </div>
     </div>
     <p className="dz-foot">{c.inRef
-      ? L("La fecha elegida cae dentro del periodo que se toma como normal. Avance en la línea de tiempo para ver la comparación.", "The chosen date falls inside the period taken as normal. Move forward on the timeline to see the comparison.")
-      : L(`Lo normal es lo que el satélite midió en este mismo sitio en ${c.years}${band ? "; la franja clara marca el rango de ese periodo" : ""}.`, `Normal is what the satellite measured at this same site in ${c.years}${band ? "; the light band marks that period’s range" : ""}.`)}</p>
+      ? L(`La fecha elegida cae dentro de ${c.years}, el periodo con el que se compara. Avance en la línea de tiempo para ver la comparación.`, `The chosen date falls inside ${c.years}, the period used for comparison. Move forward on the timeline to see the comparison.`)
+      : L(`«Antes» es lo que el satélite midió en este mismo sitio en ${c.years}, los primeros años con datos${band ? "; la franja clara marca el rango de ese periodo" : ""}. No quiere decir que entonces el sitio estuviera bien: el problema puede venir de más atrás.`, `“Before” is what the satellite measured at this same site in ${c.years}, the first years with data${band ? "; the light band marks that period’s range" : ""}. It does not mean the site was fine then: the problem may go further back.`)}</p>
   </div>;
 }
 
 function NumbersPanel({ kind, obs, cur, coast }: { kind: Kind; obs: Observation[]; cur: number; coast: Coast | null }) {
   const nums = numbersAt(kind, obs, cur, coast);
   const c = compareAt(kind, obs, coast, cur);
-  return <Panel title={L("Datos del área", "Area data")} meta={c ? L(`comparado con ${c.years}`, `compared with ${c.years}`) : undefined}>
+  return <Panel title={L("Datos del área", "Area data")} meta={c ? L(`antes (${c.years}) y ahora`, `before (${c.years}) and now`) : undefined}>
     {c && <NormalCompare c={c} />}
     {nums.length === 0 ? (!c && <Empty>{L("Sin cifras para esta fecha.", "No figures for this date.")}</Empty>) : <div className="tl-nums">
       {nums.map((n) => <div key={n.label} className={`tl-num ${n.tone ?? ""}`}><b className="mono">{n.value}<small>{n.unit}</small></b><span>{n.label}</span>{n.note && <em>{n.note}</em>}</div>)}

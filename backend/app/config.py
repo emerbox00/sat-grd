@@ -36,6 +36,10 @@ class Settings:
     files_in_db: bool = field(default_factory=lambda: os.getenv("FILES_IN_DB", "0") == "1")
     secret_key: str = field(default_factory=lambda: os.getenv("SECRET_KEY", _DEV_SECRET))
     token_ttl_hours: int = field(default_factory=lambda: int(os.getenv("TOKEN_TTL_HOURS", "12")))
+    # Correos que reciben el rol de administrador al registrarse. No es secreto: el registro no confirma el
+    # correo, así que quien figure aquí debe registrarse apenas se despliegue.
+    admin_emails: tuple = field(default_factory=lambda: tuple(
+        e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "emerbox00@gmail.com").split(",") if e.strip()))
     storage_dir: Path = field(default_factory=lambda: Path(os.getenv("STORAGE_DIR", "./storage")))
     max_upload_mb: int = field(default_factory=lambda: int(os.getenv("MAX_UPLOAD_MB", "25")))
     cors_origins: list[str] = field(

@@ -71,7 +71,7 @@ def decode_token(token: str) -> str | None:
 
 
 def current_user(
-    creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)
+    request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)
 ) -> User:
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Autenticación requerida")
@@ -79,20 +79,36 @@ def current_user(
     user = db.get(User, uid) if uid else None
     if user is None or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token inválido o expirado")
+    # Quien pidió solo el rol de observador y espera aprobación puede ver y editar su perfil, nada más.
+    if not user.roles and not request.url.path.startswith("/api/auth/"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Su cuenta espera la aprobación de un administrador")
     return user
+
+
+ROLES = ("administrador", "observador", "capturador", "revisor")
+# Roles que una persona puede pedir al registrarse. El capturador queda activo de inmediato; el observador
+# espera la aprobación de un administrador. Administrador y revisor solo los asigna un administrador.
+SELF_ROLES = ("capturador", "observador")
+AUTO_APPROVED = {"capturador"}
 
 
 def require_role(*roles: str):
     def dep(user: User = Depends(current_user)) -> User:
-        if user.role not in roles:
+        if not user.roles & set(roles):
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"Se requiere rol: {', '.join(roles)}")
         return user
 
     return dep
 
 
-writer = require_role("admin", "analista")
-admin_only = require_role("admin")
+writer = require_role("administrador", "observador")
+capturer = require_role("administrador", "capturador")
+admin_only = require_role("administrador")
+
+
+def sees_people(user: User) -> bool:
+    """Nombre y contacto de quien tomó cada foto: solo para quien pasa reportes y para administración."""
+    return bool(user.roles & {"administrador", "observador"})
 
 
 class RateLimiter:

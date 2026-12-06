@@ -14,7 +14,12 @@ import CapturePage from "./pages/Capture";
 import Catalog from "./pages/Catalog";
 import Dashboard from "./pages/Dashboard";
 import GlobalMap from "./pages/GlobalMap";
+import Account from "./pages/Account";
 import Login from "./pages/Login";
+import People from "./pages/People";
+import Privacy from "./pages/Privacy";
+import Register from "./pages/Register";
+import ModuleEntry from "./components/ModuleEntry";
 import NewSites from "./pages/NewSites";
 import PlanDetail from "./pages/PlanDetail";
 import Plans from "./pages/Plans";
@@ -27,12 +32,43 @@ import { applyTheme, storedTheme } from "./theme";
 registerSW({ immediate: true });
 applyTheme(storedTheme());
 
+/** Cuenta registrada que solo pidió el rol de observador: espera aprobación. */
+function Waiting() {
+  const { user, logout } = useAuth();
+  return <ModuleEntry id="observar"><div className="me-card">
+    <h2>{L("Su solicitud está en revisión", "Your request is under review")}</h2>
+    <p>{L(`Hola, ${user!.name}. Un administrador debe aprobar el rol de observador antes de que pueda entrar a OBSERVAR.`, `Hello, ${user!.name}. An administrator must approve the observer role before you can enter OBSERVE.`)}</p>
+    <p className="muted small">{L("Si también quiere tomar fotos mientras tanto, escriba al administrador para que le active el rol de capturador.", "If you also want to take photos meanwhile, ask the administrator to enable the capturer role.")}</p>
+    <button className="btn" onClick={logout}>{L("Salir", "Sign out")}</button>
+  </div></ModuleEntry>;
+}
+
+function OnlyCapture() {
+  const { user, logout } = useAuth();
+  return <ModuleEntry id="observar"><div className="me-card">
+    <h2>{L("Su cuenta es de capturador", "Your account is a capturer account")}</h2>
+    <p>{L(`Hola, ${user!.name}. Con su rol se toman fotos en CAPTURAR.`, `Hello, ${user!.name}. With your role you take photos in CAPTURE.`)}{(user!.pending_roles ?? []).includes("observador") && L(" Su solicitud para ser observador está en revisión.", " Your request to be an observer is under review.")}</p>
+    <a className="btn primary" href="/captura">{L("Ir a CAPTURAR", "Go to CAPTURE")}</a>
+    <a className="small" href="/cuenta">{L("Mi cuenta", "My account")}</a>
+    <button className="btn" onClick={logout}>{L("Salir", "Sign out")}</button>
+  </div></ModuleEntry>;
+}
+
 function Gate() {
   const { user, ready } = useAuth();
   const { pathname } = useLocation();
   if (!ready) return <Loading label={L("Iniciando SAT-GRD…", "Starting SAT-GRD…")} />;
+  if (pathname.startsWith("/privacidad")) return <Privacy />;
+  if (pathname.startsWith("/registro")) {
+    if (user) return <Navigate to={new URLSearchParams(location.search).get("modulo") === "capturar" ? "/captura" : "/"} />;
+    return <Register module={new URLSearchParams(location.search).get("modulo") === "capturar" ? "capturar" : "observar"} />;
+  }
   if (pathname.startsWith("/captura")) return <CapturePage />;
   if (!user) return <Login />;
+  const roles = user.roles ?? [];
+  if (!roles.length) return <Waiting />;
+  // Solo capturador: su lugar es CAPTURAR; OBSERVAR muestra datos que su rol no necesita.
+  if (!roles.some((r) => r !== "capturador") && !pathname.startsWith("/cuenta")) return <OnlyCapture />;
   return <Layout>
     <Routes>
       <Route path="/" element={<Dashboard />} />
@@ -48,6 +84,8 @@ function Gate() {
       <Route path="/informes" element={<Reports />} />
       <Route path="/fuentes" element={<Sources />} />
       <Route path="/indicadores" element={<Catalog />} />
+      <Route path="/personas" element={<People />} />
+      <Route path="/cuenta" element={<Account />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
   </Layout>;

@@ -4,14 +4,15 @@ import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
 import { LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
-import { MapPinPlus, Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, type LucideIcon } from "lucide-react";
+import { MapPinPlus, Bell, Building2, Camera, ClipboardCheck, Database, FileText, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
 import { L } from "../i18n";
 import Logo from "./Logo";
 import { LangSwitch, ModuleSwitch } from "./ModuleEntry";
 import { LevelBadge } from "./ui";
+import { roleName } from "../pages/Account";
 
-type NavItem = { to: string; label: string; icon: LucideIcon; tone?: string; count?: "loose" };
+type NavItem = { to: string; label: string; icon: LucideIcon; tone?: string; count?: "loose" | "people"; admin?: boolean };
 const NAV: { group?: string; items: NavItem[] }[] = [
   { items: [
     { to: "/", label: L("Resumen general", "Overview"), icon: LayoutGrid },
@@ -35,10 +36,15 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     { to: "/fuentes", label: L("Fuentes de datos", "Data sources"), icon: Database },
     { to: "/indicadores", label: L("Indicadores", "Indicators"), icon: Sigma },
   ] },
+  { group: L("Cuentas", "Accounts"), items: [
+    { to: "/personas", label: L("Personas", "People"), icon: Users, count: "people", admin: true },
+    { to: "/cuenta", label: L("Mi cuenta", "My account"), icon: UserRound },
+  ] },
 ];
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { user, org, logout } = useAuth();
+  const { user, org, logout, isAdmin } = useAuth();
+  const [pendingPeople, setPendingPeople] = useState(0);
   const { from, to, setRange } = useTime();
   const { tick } = useRefresh();
   const nav = useNavigate();
@@ -55,7 +61,8 @@ export default function Layout({ children }: { children: ReactNode }) {
     api.get<Alert[]>("/alerts?status=nueva").then(setNotif).catch(() => setNotif([]));
     api.get<Summary>("/dashboard/summary").then(setSummary).catch(() => setSummary(null));
     api.get<{ total: number }>("/field-captures/loose").then((r) => setLoose(r.total)).catch(() => setLoose(0));
-  }, [tick]);
+    if (isAdmin) api.get<{ active: boolean; pending_roles: string[] }[]>("/users").then((u) => setPendingPeople(u.filter((x) => x.active && x.pending_roles.length).length)).catch(() => setPendingPeople(0));
+  }, [tick, isAdmin]);
 
   const search = async (e: FormEvent) => {
     e.preventDefault();
@@ -110,16 +117,17 @@ export default function Layout({ children }: { children: ReactNode }) {
         {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
       </button>
       <div className="profile">
-        <span className="who" title={user?.email}><b>{user?.name}</b><small>{user?.role}</small></span>
+        <Link to="/cuenta" className="who" title={user?.email}><b>{user?.name}</b><small>{(user?.roles ?? []).map(roleName).join(" · ")}</small></Link>
         <button className="btn ghost icon" onClick={logout} aria-label={L("Salir", "Sign out")} title={L("Salir", "Sign out")}><LogOut size={17} /></button>
       </div>
     </header>
     <nav className="sidebar" onClick={() => setMenu(false)}>
       {NAV.map((g, i) => <div key={i} className="nav-group">
         {g.group && <div className="nav-h">{g.group}</div>}
-        {g.items.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
+        {g.items.filter((n) => !n.admin || isAdmin).map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
           <n.icon size={16} className={n.tone ? `ico tone-${n.tone}` : "ico"} aria-hidden />{n.label}
-          {n.count === "loose" && loose > 0 && <span className="nav-count" aria-label={L(`${loose} pendientes`, `${loose} pending`)}>{loose}</span>}</NavLink>)}
+          {n.count === "loose" && loose > 0 && <span className="nav-count" aria-label={L(`${loose} pendientes`, `${loose} pending`)}>{loose}</span>}
+          {n.count === "people" && pendingPeople > 0 && <span className="nav-count" aria-label={L(`${pendingPeople} solicitudes`, `${pendingPeople} requests`)}>{pendingPeople}</span>}</NavLink>)}
       </div>)}
       {summary && <div className="side-sum">
         {Object.entries(summary.alertas_activas).reverse().map(([k, v]) => <div key={k}><span>{LEVEL[k]}</span><b>{v}</b></div>)}

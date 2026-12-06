@@ -38,7 +38,58 @@ class UserOut(ORM):
     email: str
     name: str
     role: str
+    roles: list[str] = []
+    pending_roles: list[str] = []
     org_id: str
+    phone: str = ""
+    default_relation: str = ""
+    contact_consent: bool = False
+
+
+class UserAdminOut(UserOut):
+    active: bool
+    self_registered: bool
+    consent_version: str
+    consent_at: UTCDateTime | None = None
+    created_at: UTCDateTime
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=200)
+    phone: str = Field(default="", max_length=40)
+    roles: list[str] = Field(min_length=1)
+    default_relation: str = ""
+    accepts_privacy: bool
+    privacy_version: str
+    contact_consent: bool = False
+
+
+class MeUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    default_relation: str | None = None
+    contact_consent: bool | None = None
+    current_password: str | None = None
+    new_password: str | None = Field(default=None, min_length=8, max_length=200)
+
+
+class UserCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=200)
+    roles: list[str] = Field(min_length=1)
+    phone: str = Field(default="", max_length=40)
+
+
+class UserAdminUpdate(BaseModel):
+    roles: list[str] | None = None
+    active: bool | None = None
+
+
+class PasswordIn(BaseModel):
+    password: str = Field(min_length=8, max_length=200)
 
 
 class TokenOut(BaseModel):
@@ -182,6 +233,7 @@ class ObservationOut(ORM):
     origin: str = "web"
     received_at: UTCDateTime | None = None
     gps_accuracy_m: float | None = None
+    author_relation: str = ""
     integrity_flags: list[str] = []
     source_code: str | None = None
     evidence: list[EvidenceOut] = []

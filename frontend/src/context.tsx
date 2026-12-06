@@ -2,7 +2,14 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useState 
 import { api, ApiError, setUnauthorizedHandler, token } from "./api";
 import type { User } from "./types";
 
-interface AuthState { user: User | null; org: string; ready: boolean; login: (e: string, p: string) => Promise<void>; logout: () => void; canWrite: boolean }
+export interface RegisterBody { name: string; email: string; password: string; phone: string; roles: string[]; default_relation: string; accepts_privacy: boolean; privacy_version: string; contact_consent: boolean }
+interface AuthState {
+  user: User | null; org: string; ready: boolean; login: (e: string, p: string) => Promise<void>; logout: () => void;
+  register: (b: RegisterBody) => Promise<void>; setUser: (u: User) => void;
+  /** Crea áreas, analiza y publica: observador o administrador. */ canWrite: boolean;
+  /** Toma fotos en CAPTURAR: capturador o administrador. */ canCapture: boolean;
+  isAdmin: boolean;
+}
 const AuthCtx = createContext<AuthState>(null as never);
 const USER_KEY = "satgrd.user";
 const cache = {
@@ -27,11 +34,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .finally(() => setReady(true));
   }, []);
-  const login = async (email: string, password: string) => {
-    const r = await api.post<{ token: string; user: User; organization: string }>("/auth/login", { email, password });
+  const accept = (r: { token: string; user: User; organization: string }) => {
     token.set(r.token); setUser(r.user); setOrg(r.organization); cache.set({ user: r.user, org: r.organization });
   };
-  return <AuthCtx.Provider value={{ user, org, ready, login, logout, canWrite: !!user && user.role !== "observador" }}>{children}</AuthCtx.Provider>;
+  const login = async (email: string, password: string) => accept(await api.post("/auth/login", { email, password }));
+  const register = async (b: RegisterBody) => accept(await api.post("/auth/register", b));
+  const update = (u: User) => { setUser(u); cache.set({ user: u, org }); };
+  const has = (...r: string[]) => !!user && (user.roles ?? []).some((x) => r.includes(x));
+  return <AuthCtx.Provider value={{ user, org, ready, login, logout, register, setUser: update,
+    canWrite: has("administrador", "observador"), canCapture: has("administrador", "capturador"), isAdmin: has("administrador") }}>{children}</AuthCtx.Provider>;
 }
 export const useAuth = () => useContext(AuthCtx);
 

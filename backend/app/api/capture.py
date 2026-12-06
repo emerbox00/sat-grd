@@ -24,7 +24,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import Area, Evidence, LooseCapture, Observation, User, utcnow
 from ..schemas import ObservationIn
-from ..security import current_user, writer
+from ..security import capturer, current_user, sees_people, writer
 from ..services import ledger, storage
 from ..services.audit import audit
 from .common import get_area, obs_out
@@ -36,19 +36,31 @@ HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def canonical_record(client_uuid: str, area_id: str, captured_at: str, lat: str, lon: str, accuracy: str,
-                     photo_sha256: str, note: str) -> str:
-    """Texto que el teléfono resume. Debe coincidir carácter a carácter con frontend/src/capture/record.ts."""
+                     photo_sha256: str, note: str, relation: str = "") -> str:
+    """Texto que el teléfono resume. Debe coincidir carácter a carácter con frontend/src/capture/record.ts.
+    La versión 2 añade si quien toma la foto es habitante o visitante del lugar; la 1 sigue valiendo para
+    capturas que quedaron en cola antes del cambio."""
+    if relation:
+        return "\n".join(["satgrd-captura/2", client_uuid, area_id, captured_at, lat, lon, accuracy, photo_sha256,
+                          relation, note])
     return "\n".join(["satgrd-captura/1", client_uuid, area_id, captured_at, lat, lon, accuracy, photo_sha256,
                       note])
+
+
+RELATIONS = {"": "no declarada", "habitante": "habitante del lugar", "visitante": "visitante del lugar"}
 
 
 # Distancia que declara quien toma la foto entre el teléfono y lo que fotografía.
 DISTANCES = {"": "no declarada", "cerca": "menos de 10 m", "media": "entre 10 y 30 m", "lejos": "más de 30 m"}
 
 
-def capture_method(distance: str) -> str:
+def capture_method(distance: str, relation: str = "") -> str:
     m = "Captura en campo con teléfono (PWA)"
-    return f"{m} · distancia declarada al objeto: {DISTANCES[distance]}" if distance else m
+    if distance:
+        m += f" · distancia declarada al objeto: {DISTANCES[distance]}"
+    if relation:
+        m += f" · quien la tomó se declara {RELATIONS[relation]}"
+    return m
 
 
 def _parse_time(s: str) -> datetime:
@@ -75,12 +87,15 @@ async def receive_capture(
     device_record_hash: str = Form(...),
     device_info: str = Form(""),
     distance: str = Form(""),
-    user: User = Depends(writer),
+    relation: str = Form(""),
+    user: User = Depends(capturer),
     db: Session = Depends(get_db),
 ):
     area = get_area(db, user, area_id)
     if distance not in DISTANCES:
         raise HTTPException(422, "Distancia no válida")
+    if relation not in RELATIONS:
+        raise HTTPException(422, "La relación con el lugar debe ser habitante o visitante")
     if not UUID_RE.match(client_uuid):
         raise HTTPException(422, "client_uuid no válido")
     if not HEX64.match(device_sha256) or not HEX64.match(device_record_hash):
@@ -109,7 +124,7 @@ async def receive_capture(
         raise HTTPException(422, "La captura en campo debe ser una fotografía")
 
     server_sha = hashlib.sha256(content).hexdigest()
-    record = canonical_record(client_uuid, area.id, captured_at, lat, lon, accuracy, device_sha256, note)
+    record = canonical_record(client_uuid, area.id, captured_at, lat, lon, accuracy, device_sha256, note, relation)
     flags = []
     if server_sha != device_sha256:
         flags.append("hash_archivo_no_coincide")
@@ -124,12 +139,12 @@ async def receive_capture(
     body = ObservationIn(
         kind="captura_campo", variable="foto_campo", acquisition_date=captured,
         geometry={"type": "Point", "coordinates": [flon, flat]}, quality="aceptable", nature="observacion_original",
-        method=capture_method(distance), notes=note, source_code="manual",
+        method=capture_method(distance, relation), notes=note, source_code="manual",
     )
     try:
         obs = add_observation(db, area, user, body, origin="captura_campo", client_uuid=client_uuid,
                               gps_accuracy_m=facc, device_info=device_info[:300], device_record_hash=device_record_hash,
-                              integrity_flags=flags, received_at=now, allow_future=True)
+                              integrity_flags=flags, received_at=now, allow_future=True, author_relation=relation)
         rel, digest = storage.save(area.org_id, area.id, content, ext, db=db)
         ev = Evidence(area_id=area.id, observation_id=obs.id, filename=storage.safe_name(file.filename or f"captura{ext}"),
                       content_type=file.content_type, size_bytes=len(content), sha256=digest, storage_path=rel,
@@ -176,7 +191,8 @@ async def receive_loose_capture(
     device_record_hash: str = Form(...),
     device_info: str = Form(""),
     distance: str = Form(""),
-    user: User = Depends(writer),
+    relation: str = Form(""),
+    user: User = Depends(capturer),
     db: Session = Depends(get_db),
 ):
     """Foto de un sitio que todavía no es un área. Se verifica igual que una captura normal; el registro
@@ -187,6 +203,8 @@ async def receive_loose_capture(
         raise HTTPException(422, "Los hashes del dispositivo deben ser SHA-256 en hexadecimal (64 caracteres)")
     if distance not in DISTANCES:
         raise HTTPException(422, "Distancia no válida")
+    if relation not in RELATIONS:
+        raise HTTPException(422, "La relación con el lugar debe ser habitante o visitante")
     existing = db.scalars(select(LooseCapture).where(LooseCapture.client_uuid == client_uuid)).first()
     if existing is not None:
         return {"duplicado": True, "captura": _loose_out(existing)}
@@ -210,7 +228,7 @@ async def receive_loose_capture(
     if not (file.content_type or "").startswith("image/"):
         raise HTTPException(422, "La captura en campo debe ser una fotografía")
     server_sha = hashlib.sha256(content).hexdigest()
-    record = canonical_record(client_uuid, "", captured_at, lat, lon, accuracy, device_sha256, note)
+    record = canonical_record(client_uuid, "", captured_at, lat, lon, accuracy, device_sha256, note, relation)
     flags = []
     if server_sha != device_sha256:
         flags.append("hash_archivo_no_coincide")
@@ -226,7 +244,8 @@ async def receive_loose_capture(
                       received_at=now, lat=flat, lon=flon, accuracy_m=facc, distance=distance, note=note,
                       filename=storage.safe_name(file.filename or f"captura{ext}"), content_type=file.content_type,
                       size_bytes=len(content), sha256=digest, storage_path=rel, device_sha256=device_sha256,
-                      device_record_hash=device_record_hash, device_info=device_info[:300], integrity_flags=flags)
+                      device_record_hash=device_record_hash, device_info=device_info[:300], integrity_flags=flags,
+                      author_relation=relation)
     db.add(lc)
     try:
         db.flush()
@@ -241,11 +260,27 @@ async def receive_loose_capture(
     return {"duplicado": False, "captura": _loose_out(lc), "hash_coincide": server_sha == device_sha256, "marcas": flags}
 
 
-def _loose_out(c: LooseCapture) -> dict:
-    return {"id": c.id, "client_uuid": c.client_uuid, "captured_at": c.captured_at.isoformat() + "Z",
+def _people(db: Session, ids: set) -> dict:
+    from ..models import User as U
+    ids = {i for i in ids if i}
+    return {u.id: u for u in db.scalars(select(U).where(U.id.in_(ids))).all()} if ids else {}
+
+
+def person_out(u) -> dict | None:
+    """Datos de contacto de quien tomó una foto (solo para observador y administración)."""
+    if u is None:
+        return None
+    return {"nombre": u.name, "correo": u.email, "telefono": u.phone or None,
+            "acepta_contacto": bool(u.contact_consent)}
+
+
+def _loose_out(c: LooseCapture, people: dict | None = None) -> dict:
+    extra = {"autor": person_out(people.get(c.created_by))} if people is not None else {}
+    return {**extra, "id": c.id, "client_uuid": c.client_uuid, "captured_at": c.captured_at.isoformat() + "Z",
             "received_at": c.received_at.isoformat() + "Z", "lat": c.lat, "lon": c.lon, "accuracy_m": c.accuracy_m,
             "distance": c.distance, "note": c.note, "sha256": c.sha256, "hash_match": c.sha256 == c.device_sha256,
-            "integrity_flags": c.integrity_flags, "assigned_area_id": c.assigned_area_id}
+            "integrity_flags": c.integrity_flags, "assigned_area_id": c.assigned_area_id,
+            "author_relation": c.author_relation}
 
 
 def _groups(caps: list[LooseCapture]) -> list[list[LooseCapture]]:
@@ -302,10 +337,11 @@ def list_loose(user: User = Depends(current_user), db: Session = Depends(get_db)
                                                  LooseCapture.assigned_area_id.is_(None))
                       .order_by(LooseCapture.captured_at)).all()
     groups = []
+    people = _people(db, {c.created_by for c in caps}) if sees_people(user) else None
     for g in _groups(list(caps)):
         lat = sum(c.lat for c in g) / len(g)
         lon = sum(c.lon for c in g) / len(g)
-        groups.append({"capturas": [_loose_out(c) for c in g], "centro": [round(lon, 6), round(lat, 6)],
+        groups.append({"capturas": [_loose_out(c, people) for c in g], "centro": [round(lon, 6), round(lat, 6)],
                        "poligono_propuesto": proposed_polygon([(c.lat, c.lon) for c in g]),
                        "area_cercana": _nearest_area(db, user.org_id, lat, lon)})
     return {"grupos": groups, "total": len(caps), "agrupar_m": GROUP_M, "sugerir_m": SUGGEST_M}
@@ -344,10 +380,11 @@ def assign_loose(body: AssignIn, user: User = Depends(writer), db: Session = Dep
             ObservationIn(kind="captura_campo", variable="foto_campo", acquisition_date=c.captured_at,
                           geometry={"type": "Point", "coordinates": [c.lon, c.lat]}, quality="aceptable",
                           nature="observacion_original", source_code="manual", notes=c.note,
-                          method=capture_method(c.distance) + " · tomada como «sitio nuevo» y asignada después al área"),
+                          method=capture_method(c.distance, c.author_relation) + " · tomada como «sitio nuevo» y asignada después al área"),
             origin="captura_campo", client_uuid=c.client_uuid, gps_accuracy_m=c.accuracy_m, device_info=c.device_info,
             device_record_hash=c.device_record_hash, integrity_flags=c.integrity_flags, received_at=c.received_at,
-            allow_future=True)
+            allow_future=True, author_relation=c.author_relation)
+        obs.created_by = c.created_by  # la autoría es de quien tomó la foto, no de quien la asignó
         ev = Evidence(area_id=area.id, observation_id=obs.id, filename=c.filename, content_type=c.content_type,
                       size_bytes=c.size_bytes, sha256=c.sha256, storage_path=c.storage_path,
                       device_sha256=c.device_sha256, hash_match=c.sha256 == c.device_sha256, created_by=user.id)

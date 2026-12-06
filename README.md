@@ -6,7 +6,7 @@ SAT-GRD es una herramienta de código abierto para que las comunidades del Carib
 
 ## Demostración pública
 
-https://sat-grd.onrender.com, con datos simulados. Entre con `analista@satgrd.local` y la contraseña `satgrd-demo`. La aplicación de captura está en https://sat-grd.onrender.com/captura y el verificador en https://sat-grd.onrender.com/verificador.html.
+https://sat-grd.onrender.com, con datos simulados. Cada persona crea su cuenta con su correo en https://sat-grd.onrender.com/registro. Las cuentas de demostración con contraseña conocida están desactivadas en el servidor público; se activan en local con `DEMO_ACCOUNTS=1`. La aplicación de captura está en https://sat-grd.onrender.com/captura y el verificador en https://sat-grd.onrender.com/verificador.html.
 
 Corre en el plan gratuito de Render: se duerme tras 15 minutos sin visitas, tarda cerca de un minuto en despertar y al despertar vuelve a cargar la demostración desde cero.
 

@@ -24,7 +24,7 @@ const NEW_SITE = "__sitio_nuevo__";
 const DIST: [string, string, string][] = [["cerca", "Menos de 10 m", "Under 10 m"], ["media", "Entre 10 y 30 m", "10 to 30 m"], ["lejos", "Más de 30 m", "Over 30 m"]];
 
 export default function CapturePage() {
-  const { user, canWrite, logout } = useAuth();
+  const { user, canCapture, logout } = useAuth();
   const [online, setOnline] = useState(navigator.onLine);
   const [areas, setAreas] = useState<AreaLite[]>([]);
   const [areaId, setAreaId] = useState("");
@@ -33,6 +33,8 @@ export default function CapturePage() {
   const [gpsErr, setGpsErr] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [distance, setDistance] = useState("");
+  const [relation, setRelation] = useState<string>(user?.default_relation ?? "");
+  useEffect(() => { if (user?.default_relation && !relation) setRelation(user.default_relation); }, [user?.default_relation]);
   const [items, setItems] = useState<Cap[]>([]);
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,7 +94,7 @@ export default function CapturePage() {
       const isNew = areaId === NEW_SITE;
       const area = isNew ? { name: L("Sitio nuevo", "New site") } : areas.find((a) => a.id === areaId)!;
       const base = { client_uuid: newUuid(), area_id: isNew ? "" : areaId, captured_at: photo.at, lat: pos.lat.toFixed(7), lon: pos.lon.toFixed(7),
-        accuracy: pos.acc.toFixed(1), photo_sha256: photo.sha, note: note.trim().slice(0, 500) };
+        accuracy: pos.acc.toFixed(1), photo_sha256: photo.sha, note: note.trim().slice(0, 500), relation };
       const c: Cap = { ...base, distance, area_name: area.name, record_hash: await recordHash(base), photo: photo.file,
         photo_name: photo.file.name || "captura.jpg", photo_type: photo.file.type || "image/jpeg",
         device_info: `${navigator.userAgent.slice(0, 200)} · ${L("foto modificada", "photo modified")} ${new Date(photo.file.lastModified).toISOString()} · gps ${new Date(pos.at).toISOString()}`,
@@ -108,7 +110,9 @@ export default function CapturePage() {
   };
 
   if (!user) return <Login module="capturar" />;
-  if (!canWrite) return <div className="cap" data-module="capturar"><h1>{L("Captura en campo", "Field capture")}</h1><p>{L(`Su rol (${user.role}) no permite registrar observaciones.`, `Your role (${user.role}) cannot record observations.`)}</p></div>;
+  if (!canCapture) return <div className="cap" data-module="capturar"><h1>{L("Captura en campo", "Field capture")}</h1>
+    <p>{(user.pending_roles ?? []).length || !(user.roles ?? []).length ? L("Su cuenta todavía no tiene el rol de capturador. Pídale a un administrador que lo active.", "Your account does not have the capturer role yet. Ask an administrator to enable it.") : L("Su rol no incluye tomar fotos. Pídale a un administrador el rol de capturador.", "Your role does not include taking photos. Ask an administrator for the capturer role.")}</p>
+    <button className="btn" onClick={logout}>{L("Salir", "Sign out")}</button></div>;
   const pending = items.filter((i) => i.status !== "enviada").length;
 
   return <div className="cap" data-module="capturar">
@@ -141,6 +145,9 @@ export default function CapturePage() {
       {pos ? <>📍 {pos.lat.toFixed(6)}, {pos.lon.toFixed(6)} · {L("precisión", "accuracy")} ±{Math.round(pos.acc)} m</> : <>📍 {gpsErr ?? L("Buscando señal GPS…", "Looking for GPS signal…")}</>}
     </div>
 
+    <fieldset className="cap-dist cap-rel"><legend>{L("En este lugar usted es…", "In this place you are…")}</legend>
+      {([["habitante", "Habitante", "Resident"], ["visitante", "Visitante", "Visitor"]] as const).map(([v, es, en]) => <label key={v} className={relation === v ? "on" : ""}><input type="radio" name="rel" value={v} checked={relation === v} onChange={() => setRelation(v)} />{L(es, en)}</label>)}
+    </fieldset>
     <fieldset className="cap-dist"><legend>{L("¿A qué distancia está de lo que fotografía?", "How far are you from what you are photographing?")}</legend>
       {DIST.map(([v, es, en]) => <label key={v} className={distance === v ? "on" : ""}><input type="radio" name="dist" value={v} checked={distance === v} onChange={() => setDistance(v)} />{L(es, en)}</label>)}
     </fieldset>
@@ -149,7 +156,8 @@ export default function CapturePage() {
       <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("Qué se ve, dónde exactamente, desde cuándo", "What you see, where exactly, since when")} />
     </label>
 
-    <button className="btn primary big" disabled={!photo || !pos || !areaId || busy} onClick={save}>{busy ? L("Procesando…", "Processing…") : L("Guardar captura", "Save capture")}</button>
+    <button className="btn primary big" disabled={!photo || !pos || !areaId || !relation || busy} onClick={save}>{busy ? L("Procesando…", "Processing…") : L("Guardar captura", "Save capture")}</button>
+    {photo && pos && !relation && <p className="small muted">{L("Indique si es habitante o visitante del lugar para poder guardar.", "Say whether you live in the place or are visiting to be able to save.")}</p>}
     {!pos && photo && <p className="small muted">{L("Para guardar hace falta la posición GPS.", "A GPS position is needed to save.")}</p>}
 
     <div className="cap-honest">

@@ -58,6 +58,7 @@ with sync_playwright() as p:
     try:
         step(1, "Abrir /captura en un teléfono emulado (Pixel 7) e iniciar sesión con conexión")
         page.goto(args.url + "/captura")
+        page.get_by_label("Correo").fill("analista@satgrd.local")
         page.get_by_label("Contraseña").fill(args.password)
         page.get_by_role("button", name="Entrar").click()
         expect(page.get_by_role("heading", name="Captura en campo")).to_be_visible()
@@ -93,6 +94,7 @@ with sync_playwright() as p:
             hashes.append(page.locator("p.mono").inner_text().split(": ")[1].strip())
             expect(page.locator(".gps.ok")).to_contain_text("11.007123")
             page.get_by_label(re.compile("Nota corta")).fill(note)
+            page.get_by_role("radio", name="Habitante").check()
             page.get_by_role("button", name="Guardar captura").click()
             expect(page.locator(".notice.ok")).to_contain_text("Se enviará cuando haya señal")
         import hashlib
@@ -132,6 +134,7 @@ with sync_playwright() as p:
     watch(dp)
     try:
         dp.goto(args.url)
+        dp.get_by_label("Correo").fill("analista@satgrd.local")
         dp.get_by_label("Contraseña").fill(args.password)
         dp.get_by_role("button", name="Entrar").click()
         expect(dp.get_by_role("heading", name="Resumen general")).to_be_visible()

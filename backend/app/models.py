@@ -36,7 +36,7 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-ROLES = ("admin", "analista", "observador")
+ROLES = ("administrador", "observador", "capturador", "revisor")
 DOMAINS = ("infraestructura", "geodinamica", "hidrologia", "riesgos", "agricultura", "urbano", "otro")
 OBS_KINDS = ("medicion", "imagen", "inspeccion", "geometria", "sensor", "captura_campo")
 QUALITY = ("buena", "aceptable", "baja", "no_valida")
@@ -59,11 +59,27 @@ class User(Base):
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     name: Mapped[str] = mapped_column(String(200))
-    role: Mapped[str] = mapped_column(String(20), default="observador")
+    # Roles separados por coma: administrador, observador, capturador, revisor (ver ROLES).
+    role: Mapped[str] = mapped_column(String(100), default="revisor")
     password_hash: Mapped[str] = mapped_column(String(300))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    requested_roles: Mapped[str] = mapped_column(String(100), default="")   # pedidos al registrarse, por aprobar
+    default_relation: Mapped[str] = mapped_column(String(20), default="")   # habitante | visitante
+    consent_version: Mapped[str] = mapped_column(String(20), default="")
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    contact_consent: Mapped[bool] = mapped_column(Boolean, default=False)   # acepta que entidades lo contacten
+    self_registered: Mapped[bool] = mapped_column(Boolean, default=False)
     organization: Mapped[Organization] = relationship()
+
+    @property
+    def roles(self) -> set[str]:
+        return {r for r in (self.role or "").split(",") if r}
+
+    @property
+    def pending_roles(self) -> set[str]:
+        return {r for r in (self.requested_roles or "").split(",") if r} - self.roles
 
 
 class DataSource(Base):
@@ -150,6 +166,7 @@ class Observation(Base):
     client_uuid: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     gps_accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
     device_info: Mapped[str] = mapped_column(Text, default="")
+    author_relation: Mapped[str] = mapped_column(String(20), default="")  # habitante | visitante | "" (no declarada)
     device_record_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     integrity_flags: Mapped[list] = mapped_column(JSON, default=list)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
@@ -419,6 +436,7 @@ class LooseCapture(Base):
     device_sha256: Mapped[str] = mapped_column(String(64))
     device_record_hash: Mapped[str] = mapped_column(String(64))
     device_info: Mapped[str] = mapped_column(Text, default="")
+    author_relation: Mapped[str] = mapped_column(String(20), default="")  # habitante | visitante | "" (no declarada)
     integrity_flags: Mapped[list] = mapped_column(JSON, default=list)
     assigned_area_id: Mapped[str | None] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"), nullable=True)
     assigned_observation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)

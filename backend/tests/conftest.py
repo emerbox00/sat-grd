@@ -10,6 +10,7 @@ os.environ["STORAGE_DIR"] = str(_TMP / "storage")
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ["LOGIN_RATE_PER_MIN"] = "1000"
 os.environ["CHECK_SOURCES_ON_START"] = "0"
+os.environ["DEMO_ACCOUNTS"] = "1"
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -64,7 +65,7 @@ def admin(client):
 
 @pytest.fixture(scope="session")
 def viewer(client):
-    return _login(client, "observador@satgrd.local")
+    return _login(client, "revisor@satgrd.local")
 
 
 def square(lon, lat, d):

@@ -171,7 +171,7 @@ def test_org_isolation(client, analyst, make_area):
         org = Organization(name="Otra organización")
         db.add(org)
         db.flush()
-        db.add(User(org_id=org.id, email="intruso@otra.org", name="Intruso", role="admin",
+        db.add(User(org_id=org.id, email="intruso@otra.org", name="Intruso", role="administrador",
                     password_hash=hash_password("x-pass-123")))
         db.commit()
     tok = client.post("/api/auth/login", json={"email": "intruso@otra.org", "password": "x-pass-123"}).json()["token"]
@@ -314,7 +314,7 @@ def test_demo_seed_is_flagged_and_generates_alerts(client, analyst):
     from app.seed import seed_demo
 
     with SessionLocal() as db:
-        users = {u.role: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
+        users = {u.email.split("@")[0]: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
         seed_demo(db, users)
         db.commit()
     areas = [a for a in client.get("/api/areas", headers=analyst).json() if a["is_simulated"]]
@@ -343,7 +343,7 @@ def test_demo_seed_palomino_real_shoreline(client, analyst):
     pal = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == "Litoral de Palomino"]
     if not pal:  # la base de pruebas es compartida: otra prueba pudo cargar ya la demostración
         with SessionLocal() as db:
-            users = {u.role: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
+            users = {u.email.split("@")[0]: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
             seed_demo(db, users)
             db.commit()
         pal = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == "Litoral de Palomino"]
@@ -368,7 +368,7 @@ def test_demo_seed_manaties_real_series(client, analyst):
     found = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == MANATIES]
     if not found:
         with SessionLocal() as db:
-            users = {u.role: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
+            users = {u.email.split("@")[0]: u for u in db.scalars(select(User).where(User.email.like("%@satgrd.local"))).all()}
             seed_demo(db, users)
             db.commit()
         found = [a for a in client.get("/api/areas", headers=analyst).json() if a["name"] == MANATIES]

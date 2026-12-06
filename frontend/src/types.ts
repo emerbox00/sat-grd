@@ -1,6 +1,8 @@
 export type Geometry = { type: string; coordinates: unknown };
 
-export interface User { id: string; email: string; name: string; role: "admin" | "analista" | "observador"; org_id: string }
+export type Role = "administrador" | "observador" | "capturador" | "revisor";
+export type Relation = "" | "habitante" | "visitante";
+export interface User { id: string; email: string; name: string; role: string; roles: Role[]; pending_roles: Role[]; org_id: string; phone: string; default_relation: Relation; contact_consent: boolean }
 
 export interface Area {
   id: string; code: string; name: string; description: string; domain: string; observation_type: string;
@@ -22,7 +24,7 @@ export interface Observation {
   spatial_resolution_m: number | null; nature: string; method: string; notes: string; version: number;
   supersedes_id: string | null; superseded: boolean; is_simulated: boolean; source_code: string | null;
   evidence: Evidence[]; valid: boolean; invalid_reason: string | null;
-  origin: string; received_at: string | null; gps_accuracy_m: number | null; integrity_flags: string[];
+  origin: string; received_at: string | null; gps_accuracy_m: number | null; author_relation?: string; integrity_flags: string[];
 }
 
 export interface Indicator {

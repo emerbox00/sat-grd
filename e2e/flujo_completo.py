@@ -52,6 +52,7 @@ with sync_playwright() as p:
     try:
         step(1, "Abrir la aplicación e iniciar sesión")
         page.goto(args.url)
+        page.get_by_label("Correo").fill("analista@satgrd.local")
         page.get_by_label("Contraseña").fill(args.password)
         page.get_by_role("button", name="Entrar").click()
         expect(page.get_by_role("heading", name="Resumen general")).to_be_visible()

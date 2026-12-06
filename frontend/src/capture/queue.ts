@@ -4,7 +4,7 @@ import { api, ApiError, token } from "../api";
 
 export interface Capture {
   client_uuid: string; area_id: string; area_name: string; captured_at: string; lat: string; lon: string;
-  accuracy: string; note: string; distance?: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
+  accuracy: string; note: string; distance?: string; relation?: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
   record_hash: string; device_info: string; status: "pendiente" | "enviada" | "error";
   error?: string; server?: { received_at?: string; hash_coincide?: boolean; marcas?: string[]; duplicado?: boolean; observation_id?: string };
 }
@@ -62,6 +62,7 @@ export async function syncPending(onProgress?: () => void): Promise<SyncResult> 
       f.append("device_sha256", c.photo_sha256);
       f.append("device_record_hash", c.record_hash);
       f.append("distance", c.distance ?? "");
+      f.append("relation", c.relation ?? "");
       try {
         if (!c.area_id) {
           // Sitio nuevo: llega sin área y espera en OBSERVAR a que se cree o elija el área.

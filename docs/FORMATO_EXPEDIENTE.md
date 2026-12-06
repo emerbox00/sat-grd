@@ -56,6 +56,23 @@ satgrd-captura/1
 
 El servidor lo recalcula con los valores recibidos. Si no coincide, marca `hash_registro_no_coincide`.
 
+Desde diciembre de 2026 quien toma la foto declara si es habitante o visitante del lugar. Ese dato entra en la versión 2 del registro, entre el SHA-256 de la foto y la nota:
+
+```
+satgrd-captura/2
+<client_uuid>
+<area_id>
+<captured_at>
+<latitud>
+<longitud>
+<precisión>
+<SHA-256 de la foto>
+<habitante | visitante>
+<nota>
+```
+
+La versión 1 sigue aceptándose para capturas que quedaron en cola antes del cambio. En la cadena, la observación lleva `"relacion_autor": "habitante"` o `"visitante"` (solo si se declaró, para no alterar el contenido de entradas anteriores), y el método lo repite en texto. El expediente nunca incluye el nombre, el correo ni el teléfono de quien tomó la foto.
+
 ## Firma
 
 `firma.mensaje` es exactamente (versión 1.1):

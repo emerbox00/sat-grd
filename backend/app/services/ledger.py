@@ -80,6 +80,8 @@ def observation_payload(o: Observation) -> dict:
         "calidad": o.quality, "naturaleza": o.nature, "metodo": o.method, "notas": o.notes,
         "gps_precision_m": o.gps_accuracy_m, "hash_registro_dispositivo": o.device_record_hash,
         "marcas_integridad": list(o.integrity_flags or []), "simulada": o.is_simulated,
+        # Solo si se declaró: así las entradas anteriores conservan su contenido y su hash.
+        **({"relacion_autor": o.author_relation} if getattr(o, "author_relation", "") else {}),
     }
 
 

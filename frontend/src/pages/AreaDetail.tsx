@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, evidenceUrl } from "../api";
 import { HistoryChart, SeriesChart } from "../components/Charts";
 import EnvironmentTab from "../components/Environment";
+import Participants from "../components/Participants";
 import TimelineTab from "../components/Timeline";
 import ImageCompare from "../components/ImageCompare";
 import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
@@ -39,6 +40,7 @@ export default function AreaDetail() {
     </div>
     <Tabs initial={(a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
       { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <TimelineTab a={a} footer={<ExpedienteBar a={a} />} /> },
+      { id: "gente", label: L("Participantes", "Participants"), content: () => <Participants a={a} /> },
       { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
       { id: "obs", label: L("Observaciones y línea de tiempo", "Observations and records"), content: () => <Observations a={a} onChange={area.reload} /> },
       { id: "env", label: L("Clima y relieve", "Climate and relief"), content: () => <EnvironmentTab a={a} /> },

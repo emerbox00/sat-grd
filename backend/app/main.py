@@ -36,6 +36,7 @@ async def unhandled(request: Request, exc: Exception):
 
 for r in (auth, areas, observations, capture, environment, analysis, alerts, plans, exports, misc, published):
     app.include_router(r.router, prefix="/api")
+app.include_router(auth.people, prefix="/api")
 
 
 def _check_sources() -> None:
