@@ -133,7 +133,7 @@ with sync_playwright() as p:
     dp = desk.new_page()
     watch(dp)
     try:
-        dp.goto(args.url)
+        dp.goto(args.url + "/observar")
         dp.get_by_label("Correo").fill("analista@satgrd.local")
         dp.get_by_label("Contraseña").fill(args.password)
         dp.get_by_role("button", name="Entrar").click()

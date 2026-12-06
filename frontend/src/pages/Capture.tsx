@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import Logo from "../components/Logo";
 import Login from "./Login";
+import InstallButton from "../components/InstallButton";
 import { LangSwitch, ModuleSwitch } from "../components/ModuleEntry";
 import { L, LOC } from "../i18n";
 import { Capture as Cap, queue, syncPending } from "../capture/queue";
@@ -118,7 +119,7 @@ export default function CapturePage() {
   return <div className="cap" data-module="capturar">
     <header className="cap-h">
       <Link to="/" className="cap-brand" aria-label={L("SAT-GRD, inicio", "SAT-GRD, home")}><Logo size={30} /></Link>
-      <LangSwitch />
+      <div className="row gap"><InstallButton /><LangSwitch /></div>
     </header>
     <ModuleSwitch current="capturar" compact />
     <div className="row between cap-title">

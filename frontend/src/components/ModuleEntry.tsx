@@ -5,7 +5,7 @@ import { LogoMark } from "./Logo";
 export type ModuleId = "observar" | "capturar" | "verificar";
 
 export const MODULES: Record<ModuleId, { verb: string; href: string; what: string; color: string }> = {
-  observar: { verb: L("OBSERVAR", "OBSERVE"), href: "/", color: "#22d3ee",
+  observar: { verb: L("OBSERVAR", "OBSERVE"), href: "/observar", color: "#22d3ee",
     what: L("Mapa de las áreas, línea de tiempo con imágenes de satélite y fotos de campo, análisis del pasado, alertas y plan de acción.", "Map of the areas, a timeline with satellite images and field photos, analysis of the past, alerts and action plans.") },
   capturar: { verb: L("CAPTURAR", "CAPTURE"), href: "/captura", color: "#fbbf24",
     what: L("Fotos con ubicación y hora desde el celular. Funciona sin señal y envía todo cuando vuelve la conexión.", "Photos with location and time from a phone. It works without signal and sends everything once the connection is back.") },

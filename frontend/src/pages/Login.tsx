@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import InstallButton from "../components/InstallButton";
 import ModuleEntry, { type ModuleId } from "../components/ModuleEntry";
 import { L } from "../i18n";
 import { useAuth } from "../context";
@@ -15,7 +16,7 @@ export default function Login({ module = "observar" }: { module?: ModuleId }) {
   };
   return <ModuleEntry id={module}>
     <form onSubmit={submit} className="me-card">
-      <h2>{L("Iniciar sesión", "Sign in")}</h2>
+      <div className="row between"><h2>{L("Iniciar sesión", "Sign in")}</h2>{module === "capturar" && <InstallButton />}</div>
       <label className="field"><span>{L("Correo", "Email")}</span><input value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required /></label>
       <label className="field"><span>{L("Contraseña", "Password")}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
       {err && <div className="error-box" role="alert">{err}</div>}

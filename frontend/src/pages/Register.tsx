@@ -72,7 +72,7 @@ export default function Register({ module = "observar" }: { module?: ModuleId })
 
       {err && <div className="error-box" role="alert">{err}</div>}
       <button className="btn primary" disabled={busy}>{busy ? L("Creando…", "Creating…") : L("Crear cuenta", "Create account")}</button>
-      <a className="small" href={module === "capturar" ? "/captura" : "/"}>{L("Ya tengo cuenta", "I already have an account")}</a>
+      <a className="small" href={module === "capturar" ? "/captura" : "/observar"}>{L("Ya tengo cuenta", "I already have an account")}</a>
     </form>
   </ModuleEntry>;
 }

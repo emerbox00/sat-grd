@@ -15,6 +15,7 @@ import Catalog from "./pages/Catalog";
 import Dashboard from "./pages/Dashboard";
 import GlobalMap from "./pages/GlobalMap";
 import Account from "./pages/Account";
+import Home from "./pages/Home";
 import Login from "./pages/Login";
 import People from "./pages/People";
 import Privacy from "./pages/Privacy";
@@ -64,7 +65,10 @@ function Gate() {
     return <Register module={new URLSearchParams(location.search).get("modulo") === "capturar" ? "capturar" : "observar"} />;
   }
   if (pathname.startsWith("/captura")) return <CapturePage />;
+  // Sin sesión, la dirección principal presenta el sistema y deja elegir el módulo.
+  if (!user && pathname === "/") return <Home />;
   if (!user) return <Login />;
+  if (pathname === "/observar") return <Navigate to="/" replace />;
   const roles = user.roles ?? [];
   if (!roles.length) return <Waiting />;
   // Solo capturador: su lugar es CAPTURAR; OBSERVAR muestra datos que su rol no necesita.

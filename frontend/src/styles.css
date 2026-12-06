@@ -571,3 +571,34 @@ g[transform] > .v-label { fill: var(--ink2); }
 /* Los íconos de los botones de acercamiento no deben heredar la regla de la capa de líneas (svg a pantalla completa). */
 .tl-sat .zoom-ctl svg { position: static; inset: auto; width: 14px; height: 14px; }
 @media (max-width: 600px) { .dz-hero b, .dz.sev-grave .dz-hero b { font-size: 1.75rem; } .tl-num:first-child b { font-size: 2.2rem; } }
+
+/* Página principal: presenta el sistema y deja elegir el módulo */
+.home { min-height: 100vh; max-width: 1180px; margin: 0 auto; padding: 28px 28px 40px; display: flex; flex-direction: column; gap: 28px; }
+.home-top { display: flex; justify-content: space-between; align-items: center; }
+.home-top .me-brand { margin: 0; }
+.home-hero h1 { font-size: clamp(1.7rem, 4vw, 2.8rem); line-height: 1.12; letter-spacing: -0.025em; margin: 0 0 14px; max-width: 900px; }
+.home-open { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0; color: var(--ink2); font-size: 1rem; max-width: 900px; }
+.home-badge { font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #052e16; background: #34d399; padding: 4px 10px; border-radius: 99px; }
+.home-pick-h { margin: 6px 0 -12px; font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.home-mods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.home-mod { --mod: #22d3ee; position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px 20px 20px; border: 1px solid var(--line2); border-top: 3px solid var(--mod); border-radius: 14px; background: var(--panel); color: var(--ink); text-decoration: none; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.home-mod[data-module=capturar] { --mod: #fbbf24; } .home-mod[data-module=verificar] { --mod: #34d399; }
+.home-mod:hover, .home-mod:focus-visible { transform: translateY(-2px); border-color: var(--mod); box-shadow: 0 14px 34px color-mix(in srgb, var(--mod) 18%, transparent); }
+.home-mod .me-art { width: 100%; height: 120px; color: var(--mod); margin-bottom: 6px; }
+.home-mod b { font-size: 1.6rem; letter-spacing: .04em; color: var(--mod); font-weight: 800; }
+.home-who { font: 600 .7rem var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.home-mod p { margin: 4px 0 6px; color: var(--ink2); line-height: 1.45; flex: 1; }
+.home-cta { font-weight: 600; color: var(--mod); }
+.home-about { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 36px; padding-top: 22px; border-top: 1px solid var(--line); }
+.home-about h3 { margin: 0 0 6px; font-size: 1rem; }
+.home-about p { margin: 0; color: var(--ink2); line-height: 1.55; }
+.home-foot { display: flex; flex-wrap: wrap; gap: 8px 22px; padding-top: 16px; border-top: 1px solid var(--line); font-size: .85rem; }
+@media (max-width: 900px) { .home-mods, .home-about { grid-template-columns: 1fr; } .home { padding: 18px 16px 32px; gap: 22px; } }
+
+/* Botón Instalar y sus instrucciones */
+.install-btn { display: inline-flex; align-items: center; gap: 6px; border-color: #fbbf24; color: #fbbf24; }
+.install-help { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .6); display: grid; place-items: end center; padding: 16px; }
+.install-card { width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; padding: 20px; }
+.install-card h2 { margin: 0 0 10px; font-size: 1.05rem; }
+.install-card ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.55; }
+@media (min-width: 700px) { .install-help { place-items: center; } }
