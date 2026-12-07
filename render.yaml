@@ -17,8 +17,12 @@ services:
         generateValue: true
       - key: SIGNING_KEY_B64
         generateValue: true
+      # La base va en el panel de Render (Neon u otra PostgreSQL). sync: false evita que un cambio en este
+      # archivo la reemplace por una SQLite temporal, que se borra en cada reinicio.
       - key: DATABASE_URL
-        value: sqlite:////tmp/satgrd.db
+        sync: false
+      - key: FILES_IN_DB
+        value: "1"
       - key: STORAGE_DIR
         value: /tmp/satgrd-storage
       - key: DEMO_PASSWORD
