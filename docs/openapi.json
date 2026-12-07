@@ -409,6 +409,31 @@
     ]
    }
   },
+  "/api/areas/archivadas": {
+   "get": {
+    "tags": [
+     "áreas"
+    ],
+    "summary": "Archived Areas",
+    "description": "Áreas archivadas de la organización, con cuántas fotos de campo reales tiene cada una.",
+    "operationId": "archived_areas_api_areas_archivadas_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/areas/{area_id}": {
    "get": {
     "tags": [
@@ -535,6 +560,51 @@
     "responses": {
      "204": {
       "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/restaurar": {
+   "post": {
+    "tags": [
+     "áreas"
+    ],
+    "summary": "Restore Area",
+    "operationId": "restore_area_api_areas__area_id__restaurar_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
      },
      "422": {
       "description": "Validation Error",

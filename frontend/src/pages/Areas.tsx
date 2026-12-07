@@ -1,7 +1,9 @@
 import { L } from "../i18n";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { Empty, ErrorBox, Loading, SimBadge } from "../components/ui";
+import { Card, Empty, ErrorBox, Loading, SimBadge, useNotice } from "../components/ui";
+import { useAuth } from "../context";
+import { useState } from "react";
 import { useAsync } from "../hooks";
 import { DOMAIN, fmtDate } from "../labels";
 import type { Area } from "../types";
@@ -35,5 +37,32 @@ export default function Areas() {
           <td>{a.responsible || "—"}</td><td>{a.periodicity_days ? `${a.periodicity_days} ${L("días", "days")}` : "—"}</td><td>{fmtDate(a.created_at)}</td>
         </tr>)}</tbody>
       </table>}
+    <Archived onRestore={reload} />
   </div>;
+}
+
+type ArchivedArea = { id: string; code: string; name: string; domain: string; is_simulated: boolean; fotos_campo: number; registros_reales: number; updated_at: string };
+
+/** Áreas archivadas: no se borran, solo dejan de mostrarse. La administración puede restaurarlas. */
+function Archived({ onRestore }: { onRestore: () => void }) {
+  const { isAdmin } = useAuth();
+  const notice = useNotice();
+  const [open, setOpen] = useState(false);
+  const q = useAsync(() => (isAdmin ? api.get<ArchivedArea[]>("/areas/archivadas") : Promise.resolve([])), [isAdmin]);
+  if (!isAdmin || !q.data?.length) return null;
+  const restore = async (a: ArchivedArea) => {
+    try { await api.post(`/areas/${a.id}/restaurar`); notice.ok(L(`«${a.name}» vuelve a estar visible, con todos sus registros.`, `“${a.name}” is visible again, with all its records.`)); q.reload(); onRestore(); }
+    catch (e) { notice.err((e as Error).message); }
+  };
+  return <Card title={<button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "▾" : "▸"} {L(`Áreas archivadas (${q.data.length})`, `Archived areas (${q.data.length})`)}</button>}>
+    {notice.node}
+    {open ? <>
+      <p className="small muted">{L("Archivar no borra nada: el área, sus fotos y su cadena de registros se conservan, pero dejan de mostrarse. Al restaurarla vuelve todo.", "Archiving deletes nothing: the area, its photos and its chain of records are kept, but are no longer shown. Restoring brings everything back.")}</p>
+      <table className="tbl compact"><thead><tr><th>{L("Área", "Area")}</th><th>{L("Fotos de campo", "Field photos")}</th><th>{L("Registros reales", "Real records")}</th><th /></tr></thead>
+        <tbody>{q.data.map((a) => <tr key={a.id}>
+          <td>{a.code} · {a.name} <SimBadge show={a.is_simulated} /></td><td>{a.fotos_campo}</td><td>{a.registros_reales}</td>
+          <td><button className="btn sm" onClick={() => restore(a)}>{L("Restaurar", "Restore")}</button></td>
+        </tr>)}</tbody></table>
+    </> : <p className="small muted">{L("Se conservan con sus fotos y registros. Ábralas para ver cuáles hay y restaurarlas.", "They are kept with their photos and records. Open to see them and restore them.")}</p>}
+  </Card>;
 }

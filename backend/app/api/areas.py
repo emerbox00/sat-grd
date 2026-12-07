@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import or_, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from .. import geo
@@ -159,6 +159,24 @@ def import_geojson(body: ImportIn, user: User = Depends(writer), db: Session = D
     return [area_out(db, a) for a in created]
 
 
+@router.get("/archivadas")
+def archived_areas(user: User = Depends(admin_only), db: Session = Depends(get_db)):
+    """Áreas archivadas de la organización, con cuántas fotos de campo reales tiene cada una."""
+    from ..models import Observation
+
+    rows = db.scalars(select(Area).where(Area.org_id == user.org_id, Area.archived.is_(True))
+                      .order_by(Area.name)).all()
+    out = []
+    for a in rows:
+        photos = db.scalar(select(func.count()).select_from(Observation).where(
+            Observation.area_id == a.id, Observation.origin == "captura_campo", Observation.superseded.is_(False)))
+        real = db.scalar(select(func.count()).select_from(Observation).where(
+            Observation.area_id == a.id, Observation.is_simulated.is_(False)))
+        out.append({"id": a.id, "code": a.code, "name": a.name, "domain": a.domain, "is_simulated": a.is_simulated,
+                    "fotos_campo": photos, "registros_reales": real, "updated_at": a.updated_at})
+    return out
+
+
 @router.get("/{area_id}", response_model=AreaOut)
 def get_one(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return area_out(db, get_area(db, user, area_id), detail=True)
@@ -183,6 +201,17 @@ def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db:
     run_analysis(db, area, "edicion_area", user.id)
     db.commit()
     return area_out(db, area, detail=True)
+
+
+@router.post("/{area_id}/restaurar")
+def restore_area(area_id: str, user: User = Depends(admin_only), db: Session = Depends(get_db)):
+    area = db.get(Area, area_id)
+    if area is None or area.org_id != user.org_id or not area.archived:
+        raise HTTPException(404, "Área archivada no encontrada")
+    area.archived = False
+    audit(db, user, "area", area.id, "restaurada", area_id=area.id)
+    db.commit()
+    return {"id": area.id, "restaurada": True}
 
 
 @router.delete("/{area_id}", status_code=204)

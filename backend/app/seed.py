@@ -405,6 +405,21 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
         evaluate_rules(db, area, r, "sistema (ejemplo)")
 
 
+def archive_demo_areas(db: Session) -> tuple[int, int]:
+    """En el servidor público las áreas de ejemplo se archivan (no se borran), salvo que tengan registros reales,
+    como fotos de campo tomadas por personas. Las que se archivaron así antes de esta regla y tienen registros reales
+    se restauran; un archivado hecho a mano por la administración se respeta."""
+    from .models import Area, AuditLog, Observation
+
+    real = select(Observation.area_id).where(Observation.is_simulated.is_(False))
+    manual = select(AuditLog.entity_id).where(AuditLog.entity == "area", AuditLog.action == "archivada")
+    n = db.execute(update(Area).where(Area.is_simulated.is_(True), Area.archived.is_(False), Area.id.not_in(real))
+                   .values(archived=True)).rowcount
+    m = db.execute(update(Area).where(Area.is_simulated.is_(True), Area.archived.is_(True), Area.id.in_(real),
+                                      Area.id.not_in(manual)).values(archived=False)).rowcount
+    return n, m
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true", help="Cargar áreas y observaciones SIMULADAS")
@@ -430,11 +445,11 @@ def main() -> None:
                 evaluate_rules(db, a, run_analysis(db, a, "carga_demo", users["analista"].id), "sistema (ejemplo)")
                 print(f"Caso real agregado: {nombre}.")
         if os.environ.get("DEMO_ACCOUNTS") != "1":
-            # En el servidor público no se muestran las áreas de ejemplo: se archivan (no se borran).
-            n = db.execute(update(Area).where(Area.is_simulated.is_(True), Area.archived.is_(False))
-                           .values(archived=True)).rowcount
+            n, m = archive_demo_areas(db)
             if n:
                 print(f"Áreas de ejemplo archivadas: {n}.")
+            if m:
+                print(f"Áreas de ejemplo restauradas porque tienen registros reales: {m}.")
         from .services.ledger import backfill
 
         n = backfill(db)

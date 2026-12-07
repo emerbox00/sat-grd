@@ -461,3 +461,40 @@ def test_pasada_completa_del_programador(offline_ots, monkeypatch):
     out = scheduler.tick()
     assert "sellos" in out and "confirmaciones" in out and out["mensual"] == {"areas": 0}
     assert scheduler.STATE["ultima_pasada"] is not None
+
+
+# ------------------------------------------------------------------ áreas de ejemplo con fotos reales
+
+def test_area_de_ejemplo_con_fotos_reales_no_se_oculta(client, admin, analyst):
+    from app.models import AuditLog, Observation
+    from app.seed import archive_demo_areas
+    a = client.post("/api/areas", json={"name": "Ejemplo con fotos", "domain": "otro", "geometry": square(-74.6, 10.6, 0.002)},
+                    headers=analyst).json()
+    b = client.post("/api/areas", json={"name": "Ejemplo vacío", "domain": "otro", "geometry": square(-74.61, 10.61, 0.002)},
+                    headers=analyst).json()
+    with SessionLocal() as db:
+        for x in (a, b):
+            db.get(Area, x["id"]).is_simulated = True
+        db.commit()
+    assert capture(client, analyst, a["id"])[0].status_code == 201  # foto real en el área de ejemplo
+    with SessionLocal() as db:
+        # Como lo hacía la regla anterior: todas las de ejemplo archivadas
+        for x in (a, b):
+            db.get(Area, x["id"]).archived = True
+        db.commit()
+        n, m = archive_demo_areas(db)
+        db.commit()
+        assert db.get(Area, a["id"]).archived is False  # restaurada: tiene una foto real
+        assert db.get(Area, b["id"]).archived is True   # sin registros reales: sigue archivada
+    # La administración ve las archivadas y puede restaurarlas
+    lst = client.get("/api/areas/archivadas", headers=admin).json()
+    assert any(x["id"] == b["id"] for x in lst)
+    assert client.get("/api/areas/archivadas", headers=analyst).status_code == 403
+    assert client.post(f"/api/areas/{b['id']}/restaurar", headers=admin).status_code == 200
+    assert client.get(f"/api/areas/{b['id']}", headers=analyst).status_code == 200
+    # Un archivado hecho a mano no se deshace solo
+    assert client.delete(f"/api/areas/{a['id']}", headers=admin).status_code == 204
+    with SessionLocal() as db:
+        archive_demo_areas(db)
+        db.commit()
+        assert db.get(Area, a["id"]).archived is True
