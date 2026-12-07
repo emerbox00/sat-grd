@@ -88,10 +88,17 @@ async def receive_capture(
     device_info: str = Form(""),
     distance: str = Form(""),
     relation: str = Form(""),
+    inspection_id: str = Form(""),
     user: User = Depends(capturer),
     db: Session = Depends(get_db),
 ):
     area = get_area(db, user, area_id)
+    insp = None
+    if inspection_id:
+        from ..models import Inspection
+        insp = db.get(Inspection, inspection_id)
+        if insp is None or insp.area_id != area.id:
+            raise HTTPException(422, "La inspección no existe o es de otra área")
     if distance not in DISTANCES:
         raise HTTPException(422, "Distancia no válida")
     if relation not in RELATIONS:
@@ -139,7 +146,8 @@ async def receive_capture(
     body = ObservationIn(
         kind="captura_campo", variable="foto_campo", acquisition_date=captured,
         geometry={"type": "Point", "coordinates": [flon, flat]}, quality="aceptable", nature="observacion_original",
-        method=capture_method(distance, relation), notes=note, source_code="manual",
+        method=capture_method(distance, relation) + (f" · foto para la inspección {insp.code}" if insp else ""),
+        notes=note, source_code="manual",
     )
     try:
         obs = add_observation(db, area, user, body, origin="captura_campo", client_uuid=client_uuid,
@@ -153,6 +161,14 @@ async def receive_capture(
         db.flush()
         ledger.record_evidence(db, ev)
         audit(db, user, "captura", obs.id, "recibida", area_id=area.id, hash_coincide=ev.hash_match, marcas=flags)
+        inspection = None
+        if insp is not None:
+            from ..services import inspections as insp_svc
+            try:
+                inspection = {"codigo": insp.code, **insp_svc.attach(db, insp, obs, user)}
+            except insp_svc.InspectionError as exc:
+                # La foto se guarda igual: nunca se descarta evidencia de campo.
+                inspection = {"codigo": insp.code, "error": str(exc)}
         result = _reanalyse(db, area, user, "captura_campo")
         db.commit()
     except IntegrityError:
@@ -163,7 +179,7 @@ async def receive_capture(
         return {"duplicado": True, "observation": obs_out(existing)}
     db.refresh(obs)
     return {"duplicado": False, "observation": obs_out(obs), "hash_coincide": ev.hash_match, "marcas": flags,
-            **result}
+            "inspeccion": inspection, **result}
 
 
 # ---------------------------------------------------------------- capturas en «sitio nuevo» (sin área)

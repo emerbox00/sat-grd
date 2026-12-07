@@ -6,6 +6,26 @@
   "version": "0.1.0"
  },
  "paths": {
+  "/api/auth/registro-opciones": {
+   "get": {
+    "tags": [
+     "autenticación"
+    ],
+    "summary": "Register Options",
+    "description": "Qué roles se pueden pedir al registrarse.",
+    "operationId": "register_options_api_auth_registro_opciones_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/auth/login": {
    "post": {
     "tags": [
@@ -71,6 +91,91 @@
       "HTTPBearer": []
      }
     ]
+   },
+   "patch": {
+    "tags": [
+     "autenticación"
+    ],
+    "summary": "Update Me",
+    "operationId": "update_me_api_auth_me_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MeUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/auth/register": {
+   "post": {
+    "tags": [
+     "autenticación"
+    ],
+    "summary": "Register",
+    "operationId": "register_api_auth_register_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/api/areas": {
@@ -207,6 +312,51 @@
       }
      }
     }
+   }
+  },
+  "/api/areas/superpuestas": {
+   "post": {
+    "tags": [
+     "áreas"
+    ],
+    "summary": "Overlapping Areas",
+    "description": "Áreas ya creadas que cubren parte del mismo lugar. Se consulta antes de crear una nueva para que las fotos\ny los análisis de un sitio no queden repartidos entre varias áreas.",
+    "operationId": "overlapping_areas_api_areas_superpuestas_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OverlapIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
    }
   },
   "/api/areas/import": {
@@ -878,6 +1028,432 @@
     },
     "responses": {
      "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/field-captures": {
+   "post": {
+    "tags": [
+     "captura en campo"
+    ],
+    "summary": "Receive Loose Capture",
+    "description": "Foto de un sitio que todavía no es un área. Se verifica igual que una captura normal; el registro\ncanónico lleva el área vacía porque el teléfono no conocía ninguna.",
+    "operationId": "receive_loose_capture_api_field_captures_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_receive_loose_capture_api_field_captures_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/field-captures/loose": {
+   "get": {
+    "tags": [
+     "captura en campo"
+    ],
+    "summary": "List Loose",
+    "operationId": "list_loose_api_field_captures_loose_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/field-captures/loose/{cap_id}/file": {
+   "get": {
+    "tags": [
+     "captura en campo"
+    ],
+    "summary": "Loose File",
+    "operationId": "loose_file_api_field_captures_loose__cap_id__file_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "cap_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Cap Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/field-captures/loose/assign": {
+   "post": {
+    "tags": [
+     "captura en campo"
+    ],
+    "summary": "Assign Loose",
+    "description": "Convierte capturas de «sitio nuevo» en observaciones del área. Se conservan hora de captura, hora de\nrecepción, hashes del teléfono y marcas de integridad; la evidencia entra al registro encadenado del área.",
+    "operationId": "assign_loose_api_field_captures_loose_assign_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__api__capture__AssignIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/areas/{area_id}/clima": {
+   "get": {
+    "tags": [
+     "contexto ambiental"
+    ],
+    "summary": "Area Climate",
+    "operationId": "area_climate_api_areas__area_id__clima_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     },
+     {
+      "name": "desde",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Desde"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Hasta"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/relieve": {
+   "get": {
+    "tags": [
+     "contexto ambiental"
+    ],
+    "summary": "Area Relief",
+    "operationId": "area_relief_api_areas__area_id__relieve_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/linea-costa": {
+   "get": {
+    "tags": [
+     "contexto ambiental"
+    ],
+    "summary": "Area Shoreline",
+    "description": "Cambio con signo de la línea de costa por perfiles perpendiculares, para cada fecha observada.",
+    "operationId": "area_shoreline_api_areas__area_id__linea_costa_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/historico": {
+   "post": {
+    "tags": [
+     "contexto ambiental"
+    ],
+    "summary": "Start History",
+    "description": "Lanza el análisis del pasado con Sentinel-2. Corre en segundo plano; consulte su avance con GET.",
+    "operationId": "start_history_api_areas__area_id__historico_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HistoryIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "contexto ambiental"
+    ],
+    "summary": "List History",
+    "operationId": "list_history_api_areas__area_id__historico_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
       "description": "Successful Response",
       "content": {
        "application/json": {
@@ -1665,7 +2241,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/AssignIn"
+        "$ref": "#/components/schemas/app__schemas__AssignIn"
        }
       }
      }
@@ -1749,6 +2325,928 @@
       }
      }
     }
+   }
+  },
+  "/api/alerts/{alert_id}/inspections": {
+   "post": {
+    "tags": [
+     "inspecciones"
+    ],
+    "summary": "Request Inspection",
+    "operationId": "request_inspection_api_alerts__alert_id__inspections_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "alert_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Alert Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InspectionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/inspections": {
+   "get": {
+    "tags": [
+     "inspecciones"
+    ],
+    "summary": "List Inspections",
+    "description": "`mine`: las asignadas a quien consulta o sin asignar (lo que CAPTURAR le ofrece).",
+    "operationId": "list_inspections_api_inspections_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Area Id"
+      }
+     },
+     {
+      "name": "alert_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Alert Id"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "mine",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Mine"
+      }
+     },
+     {
+      "name": "open_only",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Open Only"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/inspections/{iid}": {
+   "get": {
+    "tags": [
+     "inspecciones"
+    ],
+    "summary": "Get One",
+    "operationId": "get_one_api_inspections__iid__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "iid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Iid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/inspections/{iid}/resolve": {
+   "post": {
+    "tags": [
+     "inspecciones"
+    ],
+    "summary": "Resolve",
+    "operationId": "resolve_api_inspections__iid__resolve_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "iid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Iid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResolveIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/inspections/{iid}/cancel": {
+   "post": {
+    "tags": [
+     "inspecciones"
+    ],
+    "summary": "Cancel",
+    "operationId": "cancel_api_inspections__iid__cancel_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "iid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Iid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancelIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/inspectors": {
+   "get": {
+    "tags": [
+     "inspecciones"
+    ],
+    "summary": "Inspectors",
+    "description": "Personas de la organización que pueden atender una inspección (rol de capturador).",
+    "operationId": "inspectors_api_inspectors_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/areas/{area_id}/anomalias": {
+   "get": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Anomalies",
+    "operationId": "anomalies_api_areas__area_id__anomalias_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/sellos": {
+   "get": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Seals",
+    "operationId": "seals_api_areas__area_id__sellos_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Seal Now",
+    "operationId": "seal_now_api_areas__area_id__sellos_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/timelapse/info": {
+   "get": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Timelapse Info",
+    "operationId": "timelapse_info_api_areas__area_id__timelapse_info_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     },
+     {
+      "name": "fuente",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "optico",
+       "title": "Fuente"
+      }
+     },
+     {
+      "name": "max_nubes",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 100,
+       "minimum": 0,
+       "default": 40,
+       "title": "Max Nubes"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/timelapse": {
+   "get": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Timelapse File",
+    "operationId": "timelapse_file_api_areas__area_id__timelapse_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     },
+     {
+      "name": "formato",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "gif",
+       "title": "Formato"
+      }
+     },
+     {
+      "name": "fuente",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "optico",
+       "title": "Fuente"
+      }
+     },
+     {
+      "name": "ms",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 3000,
+       "minimum": 150,
+       "default": 700,
+       "title": "Ms"
+      }
+     },
+     {
+      "name": "max_nubes",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 100,
+       "minimum": 0,
+       "default": 40,
+       "title": "Max Nubes"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/mensual": {
+   "get": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Monthly Status",
+    "operationId": "monthly_status_api_areas__area_id__mensual_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Monthly Toggle",
+    "operationId": "monthly_toggle_api_areas__area_id__mensual_put",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MonthlyIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/mensual/ejecutar": {
+   "post": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Monthly Run Now",
+    "description": "Corre ya el análisis del mes en curso (en segundo plano) y envía el aviso a los suscriptores.",
+    "operationId": "monthly_run_now_api_areas__area_id__mensual_ejecutar_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/notificaciones": {
+   "get": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Notifications",
+    "description": "Cada persona ve sus propios avisos; la administración ve los de toda la organización.",
+    "operationId": "notifications_api_notificaciones_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/notificaciones/prueba": {
+   "post": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Test Mail",
+    "operationId": "test_mail_api_notificaciones_prueba_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/tareas/ejecutar": {
+   "post": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Run Tasks",
+    "description": "Despierta el servidor y pide una pasada del programador. Requiere CRON_TOKEN configurado.",
+    "operationId": "run_tasks_api_tareas_ejecutar_post",
+    "parameters": [
+     {
+      "name": "x-cron-token",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Cron-Token"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/tareas/estado": {
+   "get": {
+    "tags": [
+     "monitoreo"
+    ],
+    "summary": "Tasks State",
+    "operationId": "tasks_state_api_tareas_estado_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
    }
   },
   "/api/plans": {
@@ -2366,51 +3864,6 @@
     }
    }
   },
-  "/api/areas/{area_id}/report.pdf": {
-   "get": {
-    "tags": [
-     "informes y exportación"
-    ],
-    "summary": "Report",
-    "operationId": "report_api_areas__area_id__report_pdf_get",
-    "security": [
-     {
-      "HTTPBearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "area_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "title": "Area Id"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/export/areas.geojson": {
    "get": {
     "tags": [
@@ -2827,6 +4280,646 @@
       "HTTPBearer": []
      }
     ]
+   }
+  },
+  "/api/areas/{area_id}/lugar": {
+   "get": {
+    "tags": [
+     "general"
+    ],
+    "summary": "Area Place",
+    "description": "Nombre del lugar donde está el área (municipio, región, país), para la barra superior.",
+    "operationId": "area_place_api_areas__area_id__lugar_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "es",
+       "title": "Lang"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/publicaciones": {
+   "post": {
+    "tags": [
+     "expedientes publicados"
+    ],
+    "summary": "Publish",
+    "operationId": "publish_api_areas__area_id__publicaciones_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PublishIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "expedientes publicados"
+    ],
+    "summary": "Area Publications",
+    "operationId": "area_publications_api_areas__area_id__publicaciones_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/publicaciones/{slug}/retirar": {
+   "post": {
+    "tags": [
+     "expedientes publicados"
+    ],
+    "summary": "Withdraw",
+    "operationId": "withdraw_api_publicaciones__slug__retirar_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WithdrawIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/expedientes": {
+   "get": {
+    "tags": [
+     "expedientes publicados"
+    ],
+    "summary": "Public List",
+    "operationId": "public_list_api_public_expedientes_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 100,
+       "default": "",
+       "title": "Q"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/expedientes/{slug}": {
+   "get": {
+    "tags": [
+     "expedientes publicados"
+    ],
+    "summary": "Public Meta",
+    "operationId": "public_meta_api_public_expedientes__slug__get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/expedientes/{slug}/expediente.zip": {
+   "get": {
+    "tags": [
+     "expedientes publicados"
+    ],
+    "summary": "Public Zip",
+    "operationId": "public_zip_api_public_expedientes__slug__expediente_zip_get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/expedientes/{slug}/expediente.json.ots": {
+   "get": {
+    "tags": [
+     "expedientes publicados"
+    ],
+    "summary": "Public Ots",
+    "description": "Sello de tiempo del expediente publicado. Mientras esté pendiente, como máximo una vez por hora se pide a\nlos calendarios la confirmación en Bitcoin y se guarda la versión completa.",
+    "operationId": "public_ots_api_public_expedientes__slug__expediente_json_ots_get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/users": {
+   "get": {
+    "tags": [
+     "personas"
+    ],
+    "summary": "List Users",
+    "operationId": "list_users_api_users_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UserAdminOut"
+         },
+         "type": "array",
+         "title": "Response List Users Api Users Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "personas"
+    ],
+    "summary": "Create User",
+    "description": "Cuenta creada por administración, por ejemplo la del revisor de la convocatoria.",
+    "operationId": "create_user_api_users_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserCreateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserAdminOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/users/{uid}": {
+   "patch": {
+    "tags": [
+     "personas"
+    ],
+    "summary": "Update User",
+    "operationId": "update_user_api_users__uid__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "uid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Uid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserAdminUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserAdminOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "personas"
+    ],
+    "summary": "Erase User",
+    "description": "Borra los datos personales cuando la persona lo pide. Sus fotos siguen en los expedientes, que nunca\nllevan nombres; en OBSERVAR quedan como «persona retirada».",
+    "operationId": "erase_user_api_users__uid__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "uid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Uid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/users/{uid}/password": {
+   "post": {
+    "tags": [
+     "personas"
+    ],
+    "summary": "Reset Password",
+    "description": "Sin envío de correos, quien olvida la contraseña la pide a administración, que fija una temporal.",
+    "operationId": "reset_password_api_users__uid__password_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "uid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Uid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/participantes": {
+   "get": {
+    "tags": [
+     "personas"
+    ],
+    "summary": "Participants",
+    "description": "Personas que aportaron fotos de campo. Nombre y contacto solo para observador y administración; el\nresto ve únicamente si cada foto la tomó un habitante o un visitante.",
+    "operationId": "participants_api_areas__area_id__participantes_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
    }
   }
  },
@@ -3332,6 +5425,11 @@
       "type": "string",
       "title": "Purpose"
      },
+     "petition": {
+      "type": "string",
+      "title": "Petition",
+      "default": ""
+     },
      "periodicity_days": {
       "anyOf": [
        {
@@ -3567,6 +5665,18 @@
       ],
       "title": "Purpose"
      },
+     "petition": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Petition"
+     },
      "periodicity_days": {
       "anyOf": [
        {
@@ -3635,21 +5745,6 @@
     },
     "type": "object",
     "title": "AreaUpdate"
-   },
-   "AssignIn": {
-    "properties": {
-     "assignee": {
-      "type": "string",
-      "maxLength": 200,
-      "minLength": 1,
-      "title": "Assignee"
-     }
-    },
-    "type": "object",
-    "required": [
-     "assignee"
-    ],
-    "title": "AssignIn"
    },
    "BaselineIn": {
     "properties": {
@@ -3728,6 +5823,21 @@
       "type": "string",
       "title": "Device Info",
       "default": ""
+     },
+     "distance": {
+      "type": "string",
+      "title": "Distance",
+      "default": ""
+     },
+     "relation": {
+      "type": "string",
+      "title": "Relation",
+      "default": ""
+     },
+     "inspection_id": {
+      "type": "string",
+      "title": "Inspection Id",
+      "default": ""
      }
     },
     "type": "object",
@@ -3742,6 +5852,75 @@
     ],
     "title": "Body_receive_capture_api_areas__area_id__field_captures_post"
    },
+   "Body_receive_loose_capture_api_field_captures_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "client_uuid": {
+      "type": "string",
+      "title": "Client Uuid"
+     },
+     "captured_at": {
+      "type": "string",
+      "title": "Captured At"
+     },
+     "lat": {
+      "type": "string",
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "string",
+      "title": "Lon"
+     },
+     "accuracy": {
+      "type": "string",
+      "title": "Accuracy",
+      "default": ""
+     },
+     "note": {
+      "type": "string",
+      "title": "Note",
+      "default": ""
+     },
+     "device_sha256": {
+      "type": "string",
+      "title": "Device Sha256"
+     },
+     "device_record_hash": {
+      "type": "string",
+      "title": "Device Record Hash"
+     },
+     "device_info": {
+      "type": "string",
+      "title": "Device Info",
+      "default": ""
+     },
+     "distance": {
+      "type": "string",
+      "title": "Distance",
+      "default": ""
+     },
+     "relation": {
+      "type": "string",
+      "title": "Relation",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "client_uuid",
+     "captured_at",
+     "lat",
+     "lon",
+     "device_sha256",
+     "device_record_hash"
+    ],
+    "title": "Body_receive_loose_capture_api_field_captures_post"
+   },
    "Body_upload_evidence_api_observations__obs_id__evidence_post": {
     "properties": {
      "file": {
@@ -3755,6 +5934,18 @@
      "file"
     ],
     "title": "Body_upload_evidence_api_observations__obs_id__evidence_post"
+   },
+   "CancelIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Reason",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "CancelIn"
    },
    "CommentIn": {
     "properties": {
@@ -3838,6 +6029,30 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HistoryIn": {
+    "properties": {
+     "desde_anio": {
+      "type": "integer",
+      "maximum": 2100.0,
+      "minimum": 2017.0,
+      "title": "Desde Anio"
+     },
+     "analisis": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Analisis"
+     }
+    },
+    "type": "object",
+    "required": [
+     "desde_anio",
+     "analisis"
+    ],
+    "title": "HistoryIn"
    },
    "ImportIn": {
     "properties": {
@@ -3975,6 +6190,70 @@
     ],
     "title": "IndicatorResultOut"
    },
+   "InspectionIn": {
+    "properties": {
+     "instructions": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Instructions",
+      "default": ""
+     },
+     "radius_m": {
+      "type": "number",
+      "maximum": 5000.0,
+      "minimum": 10.0,
+      "title": "Radius M",
+      "default": 100
+     },
+     "assignee_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee Id"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "lat": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat"
+     },
+     "lon": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lon"
+     }
+    },
+    "type": "object",
+    "title": "InspectionIn"
+   },
    "LoginIn": {
     "properties": {
      "email": {
@@ -3992,6 +6271,96 @@
      "password"
     ],
     "title": "LoginIn"
+   },
+   "MeUpdate": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "default_relation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Relation"
+     },
+     "contact_consent": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Consent"
+     },
+     "current_password": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Password"
+     },
+     "new_password": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 8
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Password"
+     }
+    },
+    "type": "object",
+    "title": "MeUpdate"
+   },
+   "MonthlyIn": {
+    "properties": {
+     "activo": {
+      "type": "boolean",
+      "title": "Activo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "activo"
+    ],
+    "title": "MonthlyIn"
    },
    "ObservationIn": {
     "properties": {
@@ -4314,6 +6683,11 @@
       ],
       "title": "Gps Accuracy M"
      },
+     "author_relation": {
+      "type": "string",
+      "title": "Author Relation",
+      "default": ""
+     },
      "integrity_flags": {
       "items": {
        "type": "string"
@@ -4389,6 +6763,35 @@
      "is_simulated"
     ],
     "title": "ObservationOut"
+   },
+   "OverlapIn": {
+    "properties": {
+     "geometry": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Geometry"
+     }
+    },
+    "type": "object",
+    "required": [
+     "geometry"
+    ],
+    "title": "OverlapIn"
+   },
+   "PasswordIn": {
+    "properties": {
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "password"
+    ],
+    "title": "PasswordIn"
    },
    "PlanIn": {
     "properties": {
@@ -5141,6 +7544,106 @@
     "type": "object",
     "title": "PlanUpdate"
    },
+   "PublishIn": {
+    "properties": {
+     "nota": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Nota",
+      "default": ""
+     },
+     "confirmo_revision": {
+      "type": "boolean",
+      "title": "Confirmo Revision",
+      "default": false
+     }
+    },
+    "type": "object",
+    "title": "PublishIn"
+   },
+   "RegisterIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "maxLength": 254,
+      "minLength": 5,
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Password"
+     },
+     "phone": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Phone",
+      "default": ""
+     },
+     "roles": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Roles"
+     },
+     "default_relation": {
+      "type": "string",
+      "title": "Default Relation",
+      "default": ""
+     },
+     "accepts_privacy": {
+      "type": "boolean",
+      "title": "Accepts Privacy"
+     },
+     "privacy_version": {
+      "type": "string",
+      "title": "Privacy Version"
+     },
+     "contact_consent": {
+      "type": "boolean",
+      "title": "Contact Consent",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "email",
+     "password",
+     "roles",
+     "accepts_privacy",
+     "privacy_version"
+    ],
+    "title": "RegisterIn"
+   },
+   "ResolveIn": {
+    "properties": {
+     "outcome": {
+      "type": "string",
+      "title": "Outcome"
+     },
+     "comment": {
+      "type": "string",
+      "maxLength": 2000,
+      "title": "Comment",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "outcome"
+    ],
+    "title": "ResolveIn"
+   },
    "RuleIn": {
     "properties": {
      "name": {
@@ -5467,6 +7970,178 @@
     ],
     "title": "TokenOut"
    },
+   "UserAdminOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "roles": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Roles",
+      "default": []
+     },
+     "pending_roles": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Pending Roles",
+      "default": []
+     },
+     "org_id": {
+      "type": "string",
+      "title": "Org Id"
+     },
+     "phone": {
+      "type": "string",
+      "title": "Phone",
+      "default": ""
+     },
+     "default_relation": {
+      "type": "string",
+      "title": "Default Relation",
+      "default": ""
+     },
+     "contact_consent": {
+      "type": "boolean",
+      "title": "Contact Consent",
+      "default": false
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "self_registered": {
+      "type": "boolean",
+      "title": "Self Registered"
+     },
+     "consent_version": {
+      "type": "string",
+      "title": "Consent Version"
+     },
+     "consent_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "name",
+     "role",
+     "org_id",
+     "active",
+     "self_registered",
+     "consent_version",
+     "created_at"
+    ],
+    "title": "UserAdminOut"
+   },
+   "UserAdminUpdate": {
+    "properties": {
+     "roles": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Roles"
+     },
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     }
+    },
+    "type": "object",
+    "title": "UserAdminUpdate"
+   },
+   "UserCreateIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "maxLength": 254,
+      "minLength": 5,
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Password"
+     },
+     "roles": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Roles"
+     },
+     "phone": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Phone",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "email",
+     "password",
+     "roles"
+    ],
+    "title": "UserCreateIn"
+   },
    "UserOut": {
     "properties": {
      "id": {
@@ -5485,9 +8160,40 @@
       "type": "string",
       "title": "Role"
      },
+     "roles": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Roles",
+      "default": []
+     },
+     "pending_roles": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Pending Roles",
+      "default": []
+     },
      "org_id": {
       "type": "string",
       "title": "Org Id"
+     },
+     "phone": {
+      "type": "string",
+      "title": "Phone",
+      "default": ""
+     },
+     "default_relation": {
+      "type": "string",
+      "title": "Default Relation",
+      "default": ""
+     },
+     "contact_consent": {
+      "type": "boolean",
+      "title": "Contact Consent",
+      "default": false
      }
     },
     "type": "object",
@@ -5539,6 +8245,59 @@
      "type"
     ],
     "title": "ValidationError"
+   },
+   "WithdrawIn": {
+    "properties": {
+     "motivo": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Motivo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "motivo"
+    ],
+    "title": "WithdrawIn"
+   },
+   "app__api__capture__AssignIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Ids"
+     },
+     "area_id": {
+      "type": "string",
+      "title": "Area Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ids",
+     "area_id"
+    ],
+    "title": "AssignIn"
+   },
+   "app__schemas__AssignIn": {
+    "properties": {
+     "assignee": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Assignee"
+     }
+    },
+    "type": "object",
+    "required": [
+     "assignee"
+    ],
+    "title": "AssignIn"
    }
   },
   "securitySchemes": {

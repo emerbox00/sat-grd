@@ -444,6 +444,108 @@ class LooseCapture(Base):
     assigned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+INSPECTION_STATUS = ("pendiente", "con_fotos", "resuelta", "cancelada")
+INSPECTION_OUTCOMES = ("confirma", "descarta", "no_concluyente")
+
+
+class Inspection(Base):
+    """Visita de campo pedida a partir de una alerta. Se cierra con fotos tomadas en CAPTURAR, que confirman o
+    descartan lo que vio el satélite. La solicitud y el resultado quedan en el registro encadenado del área."""
+    __tablename__ = "inspections"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    alert_id: Mapped[str | None] = mapped_column(ForeignKey("alerts.id", ondelete="SET NULL"), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="pendiente", index=True)
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    radius_m: Mapped[float] = mapped_column(Float, default=100)
+    assignee_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    due_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    observation_ids: Mapped[list] = mapped_column(JSON, default=list)
+    photo_checks: Mapped[list] = mapped_column(JSON, default=list)  # [{observacion_id, distancia_m, dentro}]
+    outcome: Mapped[str] = mapped_column(String(20), default="")
+    outcome_comment: Mapped[str] = mapped_column(Text, default="")
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    closed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    area: Mapped[Area] = relationship()
+    alert: Mapped["Alert | None"] = relationship()
+
+
+class LedgerAnchor(Base):
+    """Sello OpenTimestamps de la cabeza de la cadena de un área en un momento dado. Prueba que los registros
+    1..seq ya existían, tal como están, en la fecha del bloque de Bitcoin que confirma el sello."""
+    __tablename__ = "ledger_anchors"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    chain_head: Mapped[str] = mapped_column(String(64))
+    anchor_text: Mapped[str] = mapped_column(Text)
+    ots: Mapped[bytes] = mapped_column(LargeBinary)
+    status: Mapped[str] = mapped_column(String(20), default="pendiente")  # pendiente | confirmado
+    calendars: Mapped[list] = mapped_column(JSON, default=list)
+    bitcoin_height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    bitcoin_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    requested_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_check_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (UniqueConstraint("area_id", "seq", name="uq_anchor_area_seq"),)
+
+
+class AreaSubscription(Base):
+    """Análisis mensual automático de un área, activado por una persona con rol de observador. Mientras esté
+    activo, cada mes se revisan las imágenes nuevas y se le envía un aviso a su correo."""
+    __tablename__ = "area_subscriptions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    __table_args__ = (UniqueConstraint("area_id", "user_id", name="uq_subscription_area_user"),)
+
+
+class MonthlyRun(Base):
+    """Una ejecución del análisis mensual automático de un área (una por área y mes)."""
+    __tablename__ = "monthly_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    period: Mapped[str] = mapped_column(String(7))  # AAAA-MM
+    status: Mapped[str] = mapped_column(String(20), default="en_curso")  # en_curso | terminado | fallido | omitido
+    history_job_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    message: Mapped[str] = mapped_column(Text, default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (UniqueConstraint("area_id", "period", name="uq_monthly_area_period"),)
+
+
+class Notification(Base):
+    """Bandeja de salida de correos. Se guarda siempre, se haya podido enviar o no."""
+    __tablename__ = "notifications"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    area_id: Mapped[str | None] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), nullable=True, index=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(30))  # informe_mensual | inspeccion | prueba
+    period: Mapped[str] = mapped_column(String(7), default="")
+    to_email: Mapped[str] = mapped_column(String(254))
+    subject: Mapped[str] = mapped_column(String(300))
+    body_text: Mapped[str] = mapped_column(Text)
+    body_html: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="pendiente")  # enviado | no_configurado | fallido
+    detail: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class PublishedCase(Base):
     """Expediente publicado: copia congelada y pública del expediente firmado de un área en un momento dado."""
     __tablename__ = "published_cases"

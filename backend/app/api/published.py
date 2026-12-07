@@ -65,9 +65,10 @@ def publish(area_id: str, body: PublishIn, user: User = Depends(writer), db: Ses
     base = f"{area.code}-{day}"
     n = db.query(PublishedCase).filter(PublishedCase.slug.like(f"{base}%")).count()
     slug = base if n == 0 else f"{base}-{n + 1}"
-    doc = exp.build(db, area, user.role)
+    tl = exp.timelapse_for(db, area)
+    doc = exp.build(db, area, user.role, tl)
     ots, info = dossier.timestamp(exp.json_bytes(doc))
-    data = exp.build_zip(db, area, user.role, xpdf.render(db, area, doc, info, slug=slug), doc, ots)
+    data = exp.build_zip(db, area, user.role, xpdf.render(db, area, doc, info, slug=slug), doc, ots, tl)
     if ots:
         _save_ots(db, slug, ots)
     n_ev = sum(1 for e in doc["cadena"]["entradas"] if e["tipo"] == "evidencia")

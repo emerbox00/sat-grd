@@ -95,3 +95,29 @@ export interface VariableSeries {
   variable: string; unit: string; n: number; numeric: boolean; geometric: boolean; images: number;
   points: { id: string; fecha: string; valor: number; incertidumbre: number | null; valida: boolean; motivo: string | null; simulada: boolean }[];
 }
+
+export interface InspectionPhoto {
+  observation_id: string; acquisition_date: string; received_at: string; note: string; geometry: Geometry | null;
+  gps_accuracy_m: number | null; integrity_flags: string[];
+  evidence: { id: string; filename: string; sha256: string; hash_match: boolean | null; content_type: string }[];
+}
+export interface Inspection {
+  id: string; code: string; area_id: string; area_name: string | null; area_code: string | null; alert_id: string | null;
+  alert_code: string | null; alert_title: string | null; alert_level: string | null;
+  status: "pendiente" | "con_fotos" | "resuelta" | "cancelada"; instructions: string; lat: number; lon: number; radius_m: number;
+  assignee_id: string | null; assignee_name: string | null; due_date: string | null; observation_ids: string[];
+  photo_checks: { observacion_id: string; distancia_m: number | null; dentro: boolean | null }[];
+  outcome: "confirma" | "descarta" | "no_concluyente" | null; outcome_comment: string | null; is_simulated: boolean;
+  created_at: string; created_by_name: string | null; closed_at: string | null; closed_by_name: string | null;
+  photos?: InspectionPhoto[];
+}
+export interface MonthlyStatus {
+  activo: boolean; correo: string; puede_activar: boolean; suscriptores: number; proxima: string; dia_del_mes: number;
+  correo_configurado: boolean; correo_detalle: string; analisis: string[];
+  ejecuciones: { id: string; periodo: string; estado: string; mensaje: string; inicio: string; fin: string | null; escenas_nuevas: number; alertas_nuevas: number }[];
+  ultimo_aviso: { asunto: string; estado: string; detalle: string; fecha: string; id: string } | null;
+}
+export interface SealStats {
+  registros: number; sellos: number; ultimo_sellado: number; ultimo_confirmado: number;
+  items: { secuencia: number; estado: string; solicitado_en: string; confirmado_en: string | null; bloque_bitcoin: number | null; fecha_bloque: string | null }[];
+}

@@ -1,0 +1,29 @@
+name: programador (despierta el servidor y corre las tareas)
+# Render gratuito duerme el servicio sin visitas, así que el hilo programador no corre solo.
+# Este flujo lo despierta una vez al día y pide una pasada: sellar las cadenas que cambiaron, confirmar sellos en
+# Bitcoin y correr el análisis mensual de las áreas que lo tienen activado.
+# Necesita dos secretos del repositorio: SATGRD_URL (p. ej. https://sat-grd.onrender.com) y CRON_TOKEN (el mismo
+# valor configurado en el servidor). Sin ellos, el flujo termina sin hacer nada.
+on:
+  schedule:
+    - cron: "17 11 * * *"   # 06:17 en Colombia
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  pasada:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Despertar el servidor y pedir una pasada
+        env:
+          URL: ${{ secrets.SATGRD_URL }}
+          TOKEN: ${{ secrets.CRON_TOKEN }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$TOKEN" ]; then echo "Faltan los secretos SATGRD_URL o CRON_TOKEN"; exit 0; fi
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 "$URL/api/health"; then break; fi
+            echo "El servidor todavía está despertando ($i)…"; sleep 20
+          done
+          curl -fsS --max-time 60 -X POST -H "X-Cron-Token: $TOKEN" "$URL/api/tareas/ejecutar"
+          # La pasada sigue en el servidor; se le da tiempo antes de que vuelva a dormirse.
+          sleep 240
+          curl -fsS --max-time 60 "$URL/api/health"

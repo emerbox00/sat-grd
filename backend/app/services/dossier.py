@@ -444,9 +444,16 @@ def upgrade_timestamp(ots: bytes) -> tuple[bytes, bool]:
     from opentimestamps.core.serialize import StreamDeserializationContext, StreamSerializationContext
     from opentimestamps.core.timestamp import DetachedTimestampFile
 
+    def walk(ts):
+        # all_attestations() da (mensaje, atestación); para fusionar la respuesta hace falta el sub-sello mismo.
+        for att in ts.attestations:
+            yield ts, att
+        for sub_ts in ts.ops.values():
+            yield from walk(sub_ts)
+
     dtf = DetachedTimestampFile.deserialize(StreamDeserializationContext(io.BytesIO(ots)))
     changed = False
-    for sub, att in list(dtf.timestamp.all_attestations()):
+    for sub, att in list(walk(dtf.timestamp)):
         if isinstance(att, PendingAttestation):
             try:
                 upg = RemoteCalendar(att.uri, user_agent=settings.nominatim_user_agent).get_timestamp(sub.msg, timeout=10)

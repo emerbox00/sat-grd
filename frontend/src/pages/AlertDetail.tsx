@@ -9,6 +9,14 @@ import { useAsync } from "../hooks";
 import { ALERT_NEXT, ALERT_STATUS, ALERT_TYPE, NATURE, QUALITY, fmtDate, fmtNum } from "../labels";
 import type { Alert, Area, Observation } from "../types";
 import { EvidenceLink } from "./AreaDetail";
+import InspectionsCard from "../components/Inspections";
+
+const ACTION: Record<string, string> = {
+  creada: L("creada", "created"), estado: L("estado", "status"), asignacion: L("asignación", "assignment"), comentario: L("comentario", "comment"),
+  repeticion: L("repetición", "repeated"), inspeccion_solicitada: L("inspección pedida", "inspection requested"),
+  foto_de_inspeccion: L("foto de la inspección", "inspection photo"), inspeccion_resuelta: L("inspección cerrada", "inspection closed"),
+  inspeccion_cancelada: L("inspección cancelada", "inspection cancelled"),
+};
 
 export default function AlertDetail() {
   const { id } = useParams();
@@ -69,6 +77,7 @@ export default function AlertDetail() {
         </Card>}
       </div>
       <div>
+        <InspectionsCard alert={a} onChange={() => { al.reload(); bump(); }} />
         <Card title={L("Evidencia que originó la alerta", "Evidence that triggered the alert")}>
           {area.data && <MapView areas={[area.data]} alerts={[a]} overlays={overlays} fitBbox={area.data.bbox} height={300} />}
           <table className="tbl compact"><thead><tr><th>{L("Fecha adquisición", "Acquisition date")}</th><th>{L("Variable", "Variable")}</th><th>{L("Valor", "Value")}</th><th>{L("Calidad", "Quality")}</th><th>{L("Naturaleza", "Nature")}</th><th>{L("Archivo", "File")}</th></tr></thead>
@@ -77,7 +86,7 @@ export default function AlertDetail() {
           <p className="small muted">{L("Observaciones de entrada del cálculo que activó la regla.", "Input observations of the calculation that triggered the rule.")} <Link to={`/areas/${a.area_id}`}>{L("Ver todas en la ficha del área", "See all in the area profile")}</Link>.</p>
         </Card>
         <Card title={L("Historial de la alerta", "Alert history")}>
-          <ol className="events">{a.events.map((e) => <li key={e.id}><span className="nowrap small">{fmtDate(e.at, true)}</span> <b>{e.action}</b>{e.to_status && ` → ${ALERT_STATUS[e.to_status]}`} · {e.user_name}{e.comment && <div className="small">{e.comment}</div>}</li>)}</ol>
+          <ol className="events">{a.events.map((e) => <li key={e.id}><span className="nowrap small">{fmtDate(e.at, true)}</span> <b>{ACTION[e.action] ?? e.action}</b>{e.to_status && ` → ${ALERT_STATUS[e.to_status]}`} · {e.user_name}{e.comment && <div className="small">{e.comment}</div>}</li>)}</ol>
         </Card>
       </div>
     </div>

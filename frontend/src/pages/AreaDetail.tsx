@@ -7,6 +7,7 @@ import EnvironmentTab from "../components/Environment";
 import Participants from "../components/Participants";
 import TimelineTab from "../components/Timeline";
 import ImageCompare from "../components/ImageCompare";
+import MonitorBar from "../components/Monitor";
 import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
 import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, ResultBadge, SimBadge, Tabs, useNotice } from "../components/ui";
 import { useAuth, useRefresh, useTime } from "../context";
@@ -39,7 +40,7 @@ export default function AreaDetail() {
       <p className="muted">{DOMAIN[a.domain]} · {a.geometry_type} · {a.observation_type || L("sin tipo", "no type")} · {a.stats?.observaciones ?? 0} {L("observaciones", "observations")} · {a.stats?.alertas_activas ?? 0} {L("alertas activas", "active alerts")}</p>
     </div>
     <Tabs initial={(a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
-      { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <TimelineTab a={a} footer={<ExpedienteBar a={a} />} /> },
+      { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <TimelineTab a={a} footer={<><ExpedienteBar a={a} /><MonitorBar a={a} /></>} /> },
       { id: "gente", label: L("Participantes", "Participants"), content: () => <Participants a={a} /> },
       { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
       { id: "obs", label: L("Observaciones y línea de tiempo", "Observations and records"), content: () => <Observations a={a} onChange={area.reload} /> },

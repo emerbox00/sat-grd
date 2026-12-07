@@ -18,11 +18,15 @@ Fingerprint of the key this demo signs dossiers with: `F6A9 5961 A5B3 2A2E 50AA 
 - **Verifiable history.** Each area has a hash-chained log: every record includes the hash of the previous one. Corrections create a new version and the original is kept. On PostgreSQL, the database rejects updates and deletes on that log.
 - **Case file per area.** A ZIP containing a signed `expediente.json` (Ed25519), the photos, and a readable PDF. For every observation it lists the hash, origin, capture time, reception time, and version history. The format is documented in [docs/FORMATO_EXPEDIENTE.md](docs/FORMATO_EXPEDIENTE.md) (in Spanish).
 - **Public verifier.** A page with no login where anyone loads the case file and the photos. It checks hashes, the chain, and the signature inside the browser without sending anything to a server, and explains in plain Spanish what was and was not verified.
+- **From satellite to field.** An alert can request a field inspection: someone from the community sees it in the capture app, goes to the site, and their photos confirm or dismiss the alert. All of it stays in the chain.
+- **Is this normal for the season?** Each month is compared with the same months of other years at the same site. Anomalies can trigger alerts.
+- **Automatic monthly analysis with an email notice**, which each observer turns on or off per area.
+- **Two-date slider and timelapse** (GIF or video) built from the images already recorded; the timelapse also goes into the case file with its fingerprint.
 - **Monitoring platform (Phase 1).** Map, areas, indicators with uncertainty, date comparison, rule-based alerts, action plans, and reports.
 
 ## What the system does not prove
 
-A photo whose hash matches proves that the file was not altered after that hash was computed. It does not prove that the phone's GPS location or clock were right, or that the photo shows what the note says. Whoever controls the server could, in principle, rebuild the whole chain before signing it. Closing that gap requires a timestamp from an independent third party, which is not implemented yet. The verifier and the case file state all of this explicitly.
+A photo whose hash matches proves that the file was not altered after that hash was computed. It does not prove that the phone's GPS location or clock were right, or that the photo shows what the note says. Each area's chain is sealed on Bitcoin once a day with OpenTimestamps: records before the last confirmed seal cannot be rebuilt without it showing. Later records are only protected by the signature and the case file timestamp, and whoever controls the server could drop the seals from a new case file (not from copies already in circulation). A seasonal anomaly says a value is unusual for the time of year, not why it changed. The verifier and the case file state all of this explicitly.
 
 ## What is simulated
 
@@ -64,7 +68,7 @@ cd ../frontend && npm ci && npm run dev    # http://localhost:5173
 ## Tests
 
 ```bash
-cd backend && pytest -q                                   # 36 tests (one is skipped on SQLite)
+cd backend && pytest -q                                   # 76 tests (one is skipped on SQLite)
 TEST_DATABASE_URL=postgresql+psycopg://... pytest -q       # the same tests against PostGIS
 cd frontend && npm test && npm run build                  # unit tests, cross-language Python/JS check, types
 python e2e/flujo_completo.py                              # full monitoring flow in Chrome

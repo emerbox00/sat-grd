@@ -19,3 +19,4 @@ scipy==1.18.1
 scikit-image==0.26.0
 imagecodecs>=2024.1.1
 opentimestamps==0.5.0
+imageio-ffmpeg==0.8.2

@@ -22,11 +22,12 @@ export const PLAN_NEXT: Record<string, string[]> = {
   borrador: ["propuesto", "cancelado"], propuesto: ["aprobado", "borrador", "cancelado"], aprobado: ["en_ejecucion", "cancelado"],
   en_ejecucion: ["completado", "cancelado"], completado: [], cancelado: ["borrador"],
 };
-export const ALERT_TYPE: Record<string, string> = lang === "en" ? { cambio_fisico: "Physical change detected", umbral_superado: "Threshold exceeded", tendencia_anormal: "Abnormal trend", aceleracion_desplazamiento: "Accelerating displacement", nueva_zona_afectada: "New affected zone", deterioro_persistente: "Persistent deterioration", falta_de_datos: "Missing data", fuente_desconectada: "Source disconnected", inspeccion_pendiente: "Inspection pending", riesgo_elevado: "Elevated risk", revision_profesional: "Needs professional review" } : {
+export const ALERT_TYPE: Record<string, string> = lang === "en" ? { cambio_fisico: "Physical change detected", umbral_superado: "Threshold exceeded", tendencia_anormal: "Abnormal trend", aceleracion_desplazamiento: "Accelerating displacement", nueva_zona_afectada: "New affected zone", deterioro_persistente: "Persistent deterioration", falta_de_datos: "Missing data", fuente_desconectada: "Source disconnected", inspeccion_pendiente: "Inspection pending", riesgo_elevado: "Elevated risk", revision_profesional: "Needs professional review", anomalia_estacional: "Unusual for the season" } : {
   cambio_fisico: "Cambio físico detectado", umbral_superado: "Umbral superado", tendencia_anormal: "Tendencia anormal",
   aceleracion_desplazamiento: "Aceleración de desplazamiento", nueva_zona_afectada: "Nueva zona afectada",
   deterioro_persistente: "Deterioro persistente", falta_de_datos: "Falta de datos", fuente_desconectada: "Fuente desconectada",
   inspeccion_pendiente: "Inspección pendiente", riesgo_elevado: "Riesgo elevado", revision_profesional: "Requiere revisión profesional",
+  anomalia_estacional: "Inusual para la temporada",
 };
 export const RESULT_STATUS: Record<string, string> = lang === "en" ? { ok: "Calculated", datos_insuficientes: "Insufficient data", requiere_validacion: "Needs validation" } : { ok: "Calculado", datos_insuficientes: "Datos insuficientes", requiere_validacion: "Requiere validación" };
 export const NATURE: Record<string, string> = lang === "en" ? { observacion_original: "Original observation", medicion_calculada: "Calculated measurement", estimacion: "Estimate", prediccion: "Prediction", validado: "Validated by specialist" } : {

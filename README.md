@@ -18,11 +18,15 @@ Huella de la clave con la que esta demo firma los expedientes: `F6A9 5961 A5B3 2
 - **Historial verificable.** Cada área tiene una cadena de registros: cada uno incluye el hash del anterior. Las correcciones crean una versión nueva y la original se conserva. En PostgreSQL la base de datos rechaza cambios y borrados en esa cadena.
 - **Expediente por área.** Un ZIP con `expediente.json` firmado (Ed25519), las fotos y un PDF legible. Incluye cada observación con su hash, origen, fecha de captura, fecha de recepción e historial de versiones. El formato está documentado en [docs/FORMATO_EXPEDIENTE.md](docs/FORMATO_EXPEDIENTE.md).
 - **Verificador público.** Una página sin inicio de sesión donde cualquiera carga el expediente y las fotos. El verificador comprueba hashes, cadena y firma dentro del navegador, sin enviar nada a ningún servidor, y explica en lenguaje sencillo qué quedó verificado y qué no.
+- **Del satélite al campo.** Desde una alerta se pide una inspección: alguien de la comunidad la ve en la aplicación de captura, va al sitio y sus fotos confirman o descartan la alerta. Todo queda en la cadena.
+- **¿Es normal para esta época del año?** Cada mes se compara con los mismos meses de otros años en el mismo sitio. Las anomalías pueden disparar alertas.
+- **Análisis mensual automático con aviso por correo**, que cada observador activa o desactiva por área.
+- **Deslizador de dos fechas y timelapse** (GIF o video) con las imágenes ya registradas; el timelapse también va en el expediente con su huella.
 - **Plataforma de monitoreo (Fase 1).** Mapa, áreas, indicadores con incertidumbre, comparación de fechas, alertas por reglas, planes de acción e informes.
 
 ## Lo que el sistema no prueba
 
-Una foto cuyo hash coincide demuestra que el archivo no se alteró después de que se calculó ese hash. No demuestra que la ubicación GPS ni la hora del teléfono sean verdaderas, ni que la foto muestre lo que dice la nota. Quien controla el servidor podría, en teoría, rehacer toda la cadena antes de firmar. Para cubrir eso hace falta un sellado de tiempo de un tercero independiente, que todavía no está implementado. El verificador y el expediente dicen todo esto de forma explícita.
+Una foto cuyo hash coincide demuestra que el archivo no se alteró después de que se calculó ese hash. No demuestra que la ubicación GPS ni la hora del teléfono sean verdaderas, ni que la foto muestre lo que dice la nota. La cadena de cada área se sella una vez al día en Bitcoin con OpenTimestamps: los registros anteriores al último sello confirmado no se pueden rehacer sin que se note. Los registros posteriores solo los protegen la firma y el sello del expediente, y quien controla el servidor podría quitar los sellos de un expediente nuevo (no de las copias que ya circulan). Una anomalía estacional dice que un valor es raro para la época, no por qué cambió. El verificador y el expediente dicen todo esto de forma explícita.
 
 ## Qué está simulado
 
@@ -60,7 +64,7 @@ cd ../frontend && npm ci && npm run dev    # http://localhost:5173
 ## Pruebas
 
 ```bash
-cd backend && pytest -q                                   # 36 pruebas (una se omite en SQLite)
+cd backend && pytest -q                                   # 76 pruebas (una se omite en SQLite)
 TEST_DATABASE_URL=postgresql+psycopg://... pytest -q       # las mismas contra PostGIS
 cd frontend && npm test && npm run build                  # unitarias, verificación cruzada Python/JS, tipos
 python e2e/flujo_completo.py                              # flujo de monitoreo completo en Chrome

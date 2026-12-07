@@ -10,9 +10,16 @@ import { Capture as Cap, queue, syncPending } from "../capture/queue";
 import { newUuid, recordHash } from "../capture/record";
 import { useAuth } from "../context";
 import { sha256Hex } from "../verify/core";
-import type { Area } from "../types";
+import type { Area, Inspection } from "../types";
 
 type AreaLite = { id: string; code: string; name: string; is_simulated: boolean };
+type InspLite = Pick<Inspection, "id" | "code" | "area_id" | "area_name" | "area_code" | "alert_title" | "instructions" | "lat" | "lon" | "radius_m" | "due_date" | "status" | "assignee_name">;
+const meters = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
+  const r = 6371008.8, p1 = (a.lat * Math.PI) / 180, p2 = (b.lat * Math.PI) / 180, dp = p2 - p1, dl = ((b.lon - a.lon) * Math.PI) / 180;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * r * Math.asin(Math.sqrt(h));
+};
+const far = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 type Pos = { lat: number; lon: number; acc: number; at: number };
 const MARCA: Record<string, string> = {
   hash_archivo_no_coincide: L("la foto que llegó no es la que se resumió en el teléfono", "the photo received is not the one hashed on the phone"),
@@ -29,6 +36,8 @@ export default function CapturePage() {
   const [online, setOnline] = useState(navigator.onLine);
   const [areas, setAreas] = useState<AreaLite[]>([]);
   const [areaId, setAreaId] = useState("");
+  const [insps, setInsps] = useState<InspLite[]>([]);
+  const [inspId, setInspId] = useState("");
   const [photo, setPhoto] = useState<{ file: File; sha: string; at: string; url: string } | null>(null);
   const [pos, setPos] = useState<Pos | null>(null);
   const [gpsErr, setGpsErr] = useState<string | null>(null);
@@ -55,6 +64,19 @@ export default function CapturePage() {
     const off = () => setOnline(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
+    reload();  // el envío lo hace la carga de abajo, cuando ya hay sesión
+    if ("geolocation" in navigator) {
+      watch.current = navigator.geolocation.watchPosition(
+        (p) => { setPos({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: p.timestamp }); setGpsErr(null); },
+        (e) => setGpsErr(e.code === 1 ? L("Permiso de ubicación denegado. Actívelo en el navegador para registrar la posición.", "Location permission denied. Turn it on in the browser to record the position.") : L("Buscando señal GPS…", "Looking for GPS signal…")),
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+    } else setGpsErr(L("Este navegador no ofrece GPS.", "This browser does not provide GPS."));
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); if (watch.current != null) navigator.geolocation.clearWatch(watch.current); };
+  }, []);
+
+  // Áreas e inspecciones: se cargan al entrar y otra vez cuando alguien inicia sesión en esta misma pantalla.
+  useEffect(() => {
+    if (!user) return;
     (async () => {
       const cached = (await queue.getKV<AreaLite[]>("areas")) ?? [];
       setAreas(cached);
@@ -66,17 +88,18 @@ export default function CapturePage() {
           setAreaId((cur) => (cur === NEW_SITE || fresh.some((a) => a.id === cur) ? cur : fresh[0]?.id ?? NEW_SITE));
         } catch { /* se usan las áreas guardadas */ }
       }
+      // Inspecciones pedidas a esta persona (o sin asignar): se guardan para verlas sin señal.
+      setInsps((await queue.getKV<InspLite[]>("inspections")) ?? []);
+      if (navigator.onLine) {
+        try {
+          const fresh = (await api.get<Inspection[]>("/inspections?mine=true&open_only=true")).map(({ id, code, area_id, area_name, area_code, alert_title, instructions, lat, lon, radius_m, due_date, status, assignee_name }) => ({ id, code, area_id, area_name, area_code, alert_title, instructions, lat, lon, radius_m, due_date, status, assignee_name }));
+          setInsps(fresh); await queue.setKV("inspections", fresh);
+        } catch { /* se usan las guardadas */ }
+      }
       await reload();
       sync();
     })();
-    if ("geolocation" in navigator) {
-      watch.current = navigator.geolocation.watchPosition(
-        (p) => { setPos({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: p.timestamp }); setGpsErr(null); },
-        (e) => setGpsErr(e.code === 1 ? L("Permiso de ubicación denegado. Actívelo en el navegador para registrar la posición.", "Location permission denied. Turn it on in the browser to record the position.") : L("Buscando señal GPS…", "Looking for GPS signal…")),
-        { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
-    } else setGpsErr(L("Este navegador no ofrece GPS.", "This browser does not provide GPS."));
-    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); if (watch.current != null) navigator.geolocation.clearWatch(watch.current); };
-  }, []);
+  }, [user?.id]);
 
   const onPhoto = async (f: File | undefined) => {
     if (!f) return;
@@ -94,9 +117,10 @@ export default function CapturePage() {
     try {
       const isNew = areaId === NEW_SITE;
       const area = isNew ? { name: L("Sitio nuevo", "New site") } : areas.find((a) => a.id === areaId)!;
+      const insp = !isNew ? insps.find((i) => i.id === inspId && i.area_id === areaId) : undefined;
       const base = { client_uuid: newUuid(), area_id: isNew ? "" : areaId, captured_at: photo.at, lat: pos.lat.toFixed(7), lon: pos.lon.toFixed(7),
         accuracy: pos.acc.toFixed(1), photo_sha256: photo.sha, note: note.trim().slice(0, 500), relation };
-      const c: Cap = { ...base, distance, area_name: area.name, record_hash: await recordHash(base), photo: photo.file,
+      const c: Cap = { ...base, distance, area_name: area.name, inspection_id: insp?.id, inspection_code: insp?.code, record_hash: await recordHash(base), photo: photo.file,
         photo_name: photo.file.name || "captura.jpg", photo_type: photo.file.type || "image/jpeg",
         device_info: `${navigator.userAgent.slice(0, 200)} · ${L("foto modificada", "photo modified")} ${new Date(photo.file.lastModified).toISOString()} · gps ${new Date(pos.at).toISOString()}`,
         status: "pendiente" };
@@ -128,8 +152,25 @@ export default function CapturePage() {
     </div>
     {msg && <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label={L("Cerrar", "Close")}>×</button></div>}
 
+    {insps.length > 0 && <section className="cap-insp" aria-label={L("Inspecciones pedidas", "Requested inspections")}>
+      <b>{L(`Inspecciones pedidas (${insps.length})`, `Requested inspections (${insps.length})`)}</b>
+      <ul>{insps.map((i) => {
+        const d = pos ? meters(pos, i) : null;
+        return <li key={i.id}>
+          <button className={`btn sm ${inspId === i.id ? "on primary" : ""}`} aria-pressed={inspId === i.id}
+            onClick={() => { if (inspId === i.id) { setInspId(""); return; } setInspId(i.id); setAreaId(i.area_id); queue.setKV("lastArea", i.area_id); }}>
+            {inspId === i.id ? L("✔ Atendiendo", "✔ Handling") : L("Atender", "Handle")}</button>{" "}
+          <b>{i.code}</b> · {i.area_name}{i.alert_title ? ` · ${i.alert_title}` : ""}
+          <div className="small">{i.instructions || L("Fotografiar lo que muestra la alerta.", "Photograph what the alert shows.")}
+            {" "}· {L("radio", "radius")} {i.radius_m} m{i.due_date ? ` · ${L("hasta el", "by")} ${new Date(i.due_date).toLocaleDateString(LOC)}` : ""}
+            {d != null && <> · <span className={d > i.radius_m ? "danger-text" : ""}>{d > i.radius_m ? L(`está a ${far(d)} del punto`, `you are ${far(d)} from the point`) : L("está dentro del radio", "you are inside the radius")}</span></>}
+            {" "}· <a href={`https://www.openstreetmap.org/?mlat=${i.lat}&mlon=${i.lon}#map=17/${i.lat}/${i.lon}`} target="_blank" rel="noopener">{L("ver el punto", "see the point")}</a></div>
+        </li>;
+      })}</ul>
+    </section>}
+
     <label className="field"><span>{L("Área", "Area")}</span>
-      <select value={areaId} onChange={(e) => { setAreaId(e.target.value); queue.setKV("lastArea", e.target.value); }} aria-label={L("Área", "Area")}>
+      <select value={areaId} onChange={(e) => { setAreaId(e.target.value); setInspId(""); queue.setKV("lastArea", e.target.value); }} aria-label={L("Área", "Area")}>
         <option value={NEW_SITE}>{L("＋ Sitio nuevo (todavía sin área)", "＋ New site (no area yet)")}</option>
         {areas.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
       </select>
@@ -171,7 +212,7 @@ export default function CapturePage() {
     </div>
     <ul className="cap-list">
       {items.map((c) => <li key={c.client_uuid} className={c.status}>
-        <div><b>{new Date(c.captured_at).toLocaleString(LOC)}</b> · {c.area_name}</div>
+        <div><b>{new Date(c.captured_at).toLocaleString(LOC)}</b> · {c.area_name}{c.inspection_code && <> · {L("inspección", "inspection")} {c.inspection_code}</>}</div>
         <div className="small mono">{c.photo_sha256.slice(0, 16)}… · {c.lat}, {c.lon} ±{Math.round(+c.accuracy)} m</div>
         {c.note && <div className="small">{c.note}</div>}
         <div className="small">
@@ -179,7 +220,9 @@ export default function CapturePage() {
           {c.status === "error" && <span className="danger-text">✘ {L("Error", "Error")}: {c.error}</span>}
           {c.status === "enviada" && <>✔ {L("Recibida por el servidor", "Received by the server")} {c.server?.received_at ? new Date(c.server.received_at + (c.server.received_at.endsWith("Z") ? "" : "Z")).toLocaleString(LOC) : ""}
             {c.server?.hash_coincide === false ? <b className="danger-text"> · {L("el hash NO coincide", "the hash does NOT match")}</b> : L(" · hash verificado por el servidor", " · hash verified by the server")}
-            {c.server?.marcas?.length ? <span className="danger-text"> · {c.server.marcas.map((m) => MARCA[m] ?? m).join("; ")}</span> : null}</>}
+            {c.server?.marcas?.length ? <span className="danger-text"> · {c.server.marcas.map((m) => MARCA[m] ?? m).join("; ")}</span> : null}
+            {c.server?.inspeccion && (c.server.inspeccion.error ? <span className="danger-text"> · {c.server.inspeccion.error}</span>
+              : <> · {L(`asociada a ${c.server.inspeccion.codigo}`, `linked to ${c.server.inspeccion.codigo}`)}{c.server.inspeccion.dentro === false && <span className="danger-text"> {L("(fuera del radio pedido)", "(outside the requested radius)")}</span>}</>)}</>}
         </div>
         {c.status === "enviada" && <button className="btn xs" onClick={async () => { await queue.remove(c.client_uuid); reload(); }}>{L("Quitar del teléfono", "Remove from phone")}</button>}
       </li>)}

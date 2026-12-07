@@ -91,9 +91,10 @@ def expediente_pdf(area_id: str, user: User = Depends(current_user), db: Session
 @router.get("/areas/{area_id}/expediente.zip")
 def expediente_zip(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     area = get_area(db, user, area_id)
-    doc = exp.build(db, area, user.role)
+    tl = exp.timelapse_for(db, area)
+    doc = exp.build(db, area, user.role, tl)
     ots, info = dossier.timestamp(exp.json_bytes(doc))
-    data = exp.build_zip(db, area, user.role, xpdf.render(db, area, doc, info), doc, ots)
+    data = exp.build_zip(db, area, user.role, xpdf.render(db, area, doc, info), doc, ots, tl)
     audit(db, user, "exportacion", area.id, "expediente_zip", area_id=area.id, sello=info["estado"])
     db.commit()
     return Response(data, media_type="application/zip",

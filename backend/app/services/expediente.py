@@ -14,7 +14,7 @@ from ..models import Area, Evidence, Observation
 from . import ledger, signing, storage
 
 FORMAT = "satgrd-expediente"
-FORMAT_VERSION = "1.2"
+FORMAT_VERSION = "1.3"
 
 LIMITS = [
     "Un hash SHA-256 que coincide demuestra que el archivo es idéntico, bit a bit, al que se registró. "
@@ -31,6 +31,11 @@ LIMITS = [
     "fecha del bloque de Bitcoin que lo confirma. Mientras está pendiente (unas horas después de emitido) solo prueba que "
     "se envió a los calendarios públicos. No prueba que los hechos registrados sean ciertos, solo que el expediente no "
     "se rehízo después de esa fecha.",
+    "Los sellos de la cadena (sellos_cadena) prueban que los registros 1 a n ya existían, tal como están, en la fecha del "
+    "bloque de Bitcoin que confirma cada sello. Los registros posteriores al último sello confirmado solo quedan "
+    "protegidos por la firma y por el sello del expediente. Quien controla el servidor podría quitar los sellos de un "
+    "expediente nuevo; por eso conviene guardar o publicar copias de expedientes anteriores, que los conservan.",
+    "El timelapse está hecho solo con imágenes registradas en la cadena; no añade datos ni interpola entre fechas.",
     "Las cifras de exposición vienen de OpenStreetMap, que lo construyen voluntarios: son un mínimo, no un censo.",
     "Los registros marcados como simulados son datos de ejemplo y no describen hechos reales.",
 ]
@@ -47,7 +52,7 @@ def manifest(area_id: str, generated: str, n: int, head: str, presentation_sha: 
     return base if version == "1.0" else f"{base}\npresentacion:{presentation_sha}"
 
 
-def presentation(db: Session, area: Area) -> dict:
+def presentation(db: Session, area: Area, timelapse: dict | None = None) -> dict:
     """Lo que hace falta para mostrar el expediente como en OBSERVAR y que no está en la cadena: dónde va cada
     imagen sobre el mapa, el análisis de la orilla por perfiles y las alertas. Se firma junto con la cadena."""
     from ..models import Alert
@@ -98,18 +103,41 @@ def presentation(db: Session, area: Area) -> dict:
                      "umbral": a.threshold, "referencia": a.reference_value, "unidad": a.unit,
                      "confianza": a.confidence, "accion_recomendada": a.recommended_action,
                      "creada": ledger.iso(a.created_at)} for a in alerts],
+        "timelapse": timelapse,
+        "inspecciones": inspections_summary(db, area),
         "nota": "Generada por el servidor al emitir el expediente y cubierta por la firma. Las fotos, valores y "
                 "geometrías salen de la cadena de registros.",
     }
 
 
-def build(db: Session, area: Area, role: str) -> dict:
+def inspections_summary(db: Session, area: Area) -> list[dict]:
+    from ..models import Inspection
+    rows = db.scalars(select(Inspection).where(Inspection.area_id == area.id).order_by(Inspection.created_at)).all()
+    return [{"codigo": i.code, "alerta": i.alert.code if i.alert else None, "estado": i.status,
+             "resultado": i.outcome or None, "comentario": i.outcome_comment or None,
+             "punto": {"lat": i.lat, "lon": i.lon}, "radio_m": i.radius_m, "fotos": list(i.observation_ids or []),
+             "solicitada": ledger.iso(i.created_at), "cerrada": ledger.iso(i.closed_at)} for i in rows]
+
+
+def timelapse_for(db: Session, area: Area):
+    """GIF del área para el expediente, o None si no hay al menos dos imágenes de satélite."""
+    from . import timelapse
+    try:
+        return timelapse.build(db, area, "gif")
+    except timelapse.TimelapseError:
+        return None
+
+
+def build(db: Session, area: Area, role: str, tl=None) -> dict:
+    """`tl` es el resultado de timelapse.build (o None). Su hash y sus cuadros quedan en la presentación firmada."""
+    from . import anchors, timelapse
+
     items = ledger.entries(db, area.id)
     chain = [{"secuencia": e.seq, "tipo": e.entry_type, "contenido": e.payload, "hash_anterior": e.prev_hash,
               "hash": e.entry_hash} for e in items]
     head = items[-1].entry_hash if items else ledger.GENESIS
     generated = ledger.now_iso()
-    pres = ledger.canonical(presentation(db, area))
+    pres = ledger.canonical(presentation(db, area, timelapse.describe(tl, area) if tl else None))
     msg = manifest(area.id, generated, len(chain), head, _sha(pres.encode("utf-8")))
     obs = db.scalars(select(Observation).where(Observation.area_id == area.id)
                      .order_by(Observation.acquisition_date, Observation.version)).all()
@@ -138,6 +166,11 @@ def build(db: Session, area: Area, role: str) -> dict:
                    "cabeza": head, "entradas": chain},
         "firma": {"algoritmo": "Ed25519", "clave_publica": signing.public_key_b64(), "huella": signing.fingerprint(),
                   "mensaje": msg, "firma": signing.sign(msg)},
+        "sellos_cadena": [anchors.to_doc(a) for a in anchors.anchors_for(db, area.id)],
+        "nota_sellos_cadena": "Cada sello prueba con OpenTimestamps que la cabeza de la cadena (registro «secuencia», hash "
+                              "«cabeza») ya existía en la fecha del bloque de Bitcoin que lo confirma. El archivo que se "
+                              "sella es «texto»; compruébelo en https://opentimestamps.org con los archivos de la carpeta "
+                              "sellos/ del ZIP.",
         "presentacion": pres,
         "nota_presentacion": "Texto JSON canónico. Su SHA-256 va en el mensaje firmado (línea «presentacion:»).",
         "observaciones": summary,
@@ -167,8 +200,16 @@ def verify_dict(doc: dict, files: dict[str, bytes] | None = None) -> dict:
     for name, data in (files or {}).items():
         h = _sha(data)
         file_results[name] = {"sha256": h, "registrado": h in registered}
+    from . import anchors
+    seals = [anchors.check(ch, doc["area"]["id"], s) for s in doc.get("sellos_cadena") or []]
+    tl_ok = None
+    tl = (json.loads(pres).get("timelapse") if isinstance(pres, str) else None) or None
+    if tl and files:
+        name = tl["archivo"].split("/")[-1]
+        if name in files:
+            tl_ok = _sha(files[name]) == tl["sha256"] and all(c["evidencia_sha256"] in registered for c in tl["cuadros"])
     return {"cadena_ok": not problems, "problemas": problems, "firma_ok": sig_ok, "archivos": file_results,
-            "evidencias_registradas": len(registered)}
+            "evidencias_registradas": len(registered), "sellos_cadena": seals, "timelapse_ok": tl_ok}
 
 
 def json_bytes(doc: dict) -> bytes:
@@ -176,11 +217,14 @@ def json_bytes(doc: dict) -> bytes:
 
 
 def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None = None,
-              ots: bytes | None = None) -> bytes:
-    """ZIP con expediente.json, su sello de tiempo, el PDF, los datos en CSV y GeoJSON, y las evidencias."""
+              ots: bytes | None = None, tl=None) -> bytes:
+    """ZIP con expediente.json, su sello de tiempo, el PDF, los datos en CSV y GeoJSON, las evidencias, los sellos
+    de la cadena y el timelapse (si `tl` se pasó también a `build`)."""
+    import base64
+
     from . import datasets as ds
 
-    doc = doc or build(db, area, role)
+    doc = doc or build(db, area, role, tl)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("expediente.json", json_bytes(doc))
@@ -196,6 +240,11 @@ def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None =
             content = storage.read(ev.storage_path)
             if content is not None:
                 z.writestr(f"evidencias/{ev.sha256[:12]}_{storage.safe_name(ev.filename)}", content)
+        for s_ in doc.get("sellos_cadena") or []:
+            z.writestr(f"sellos/cadena-{s_['secuencia']:06d}.txt", s_["texto"])
+            z.writestr(f"sellos/cadena-{s_['secuencia']:06d}.txt.ots", base64.b64decode(s_["ots_b64"]))
+        if tl is not None:
+            z.writestr(f"timelapse/timelapse_{area.code}.{tl.fmt}", tl.data)
         z.writestr("LEEME.txt", (
             f"Expediente SAT-GRD del área {area.code} ({area.name}).\n\n"
             "Para comprobarlo, abra el verificador público y cargue este ZIP completo (o expediente.json y los "
@@ -203,6 +252,11 @@ def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None =
             "El verificador trabaja en su navegador: los archivos no se envían a ningún servidor.\n\n"
             "Sello de tiempo: cargue expediente.json y expediente.json.ots en https://opentimestamps.org para comprobar "
             "la fecha en Bitcoin sin depender de SAT-GRD.\n\n"
+            "Sellos de la cadena: cada par sellos/cadena-NNNNNN.txt y .txt.ots prueba que los registros 1 a NNNNNN ya "
+            "existían en la fecha del bloque de Bitcoin que lo confirma. También se comprueban en "
+            "https://opentimestamps.org.\n\n"
+            "Timelapse: carpeta timelapse/. Su SHA-256 y el de cada imagen que lo forma están en la presentación "
+            "firmada; el verificador los comprueba si carga el ZIP completo.\n\n"
             "Datos para volver a calcular: carpeta datos/ (CSV y GeoJSON).\n\n"
             "Límites:\n- " + "\n- ".join(LIMITS) + "\n"))
     return buf.getvalue()

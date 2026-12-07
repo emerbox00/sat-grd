@@ -3,12 +3,15 @@ import { L, LOC, lang } from "../i18n";
 const fields = (ha: number) => { const n = Math.max(1, Math.round(ha / 0.714 /* cancha de 105 × 68 m */)); return L(`como ${n} ${n === 1 ? "cancha" : "canchas"} de fútbol`, `about ${n} football ${n === 1 ? "pitch" : "pitches"}`); };
 import { ChevronLeft, ChevronRight, Pause, Play, Satellite, Camera, Ruler, TriangleAlert } from "lucide-react";
 import { KeyboardEvent, PointerEvent, ReactNode, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { api, evidenceUrl } from "../api";
+import { api } from "../api";
 import { useAsync } from "../hooks";
 import { fmtNum, toTs } from "../labels";
 import type { Alert, Area, Geometry, Observation } from "../types";
 import HistoryCard from "./History";
 import { Empty, ErrorBox, Loading } from "./ui";
+import { TimelineEnvCtx, useImage } from "./timelineEnv";
+import DateCompare from "./DateCompare";
+import SeasonalPanel, { SEASONAL_VAR } from "./Seasonal";
 import { ZoomControls, ZoomCtx, ZoomView, clampView, frameTransform, homeView, niceUnit, unitLabel, useZoomGestures, widthM } from "./zoom";
 
 /* ------------------------------------------------------------------ tipos y utilidades */
@@ -64,8 +67,7 @@ const otime = (o: Observation) => toTs(o.acquisition_date);
 
 /** De dónde salen las imágenes. En OBSERVAR, del servidor; en VERIFICAR, de los archivos del expediente que el
  *  navegador comprobó (si una foto no se cargó o no coincide, no hay imagen). */
-export interface TimelineEnv { image: (evidenceId: string) => Promise<string | null>; standalone: boolean }
-export const TimelineEnvCtx = createContext<TimelineEnv>({ image: (id) => evidenceUrl(id), standalone: false });
+export { TimelineEnvCtx, type TimelineEnv } from "./timelineEnv";
 
 /** Quién tomó cada foto. Solo llega a observador y administración; el resto ve habitante o visitante. */
 export interface Author { id: string; nombre: string; correo: string | null; telefono: string | null; acepta_contacto: boolean | null; fotos: number; relaciones: string[] }
@@ -148,18 +150,33 @@ export function TimelineView({ a, all, alerts, coast, empty, after }: {
       alerts={alerts} playing={playing} onPlay={() => { if (cur === keys[keys.length - 1]) setCur(keys[0]); setPlaying(!playing); }} onStep={step} />
     <ZoomCtx.Provider value={zoom}>
     <div className="tl-grid">
-      <SatellitePanel obs={satObs(all, obs)} cur={cur} focus={kind === "costa" ? focusAt(coast, cur) : null} />
-      <VectorPanel kind={kind} obs={obs} cur={cur} coast={coast} a={a} />
+      <SatellitePanel obs={satObs(all, obs)} all={all} cur={cur} focus={kind === "costa" ? focusAt(coast, cur) : null} />
+      <VectorPanel kind={kind} obs={obs} cur={cur} coast={coast} a={a} ext={satExtent(all, obs, cur) ?? a.bbox} />
       <FieldPanel obs={obs} cur={cur} />
       <NumbersPanel kind={kind} obs={obs} cur={cur} coast={coast} />
     </div>
     </ZoomCtx.Provider>
+    {SEASONAL_VAR[kind] && <SeasonalPanel kind={kind} obs={obs} cur={cur} />}
     {after}
     <footer className="tl-foot">
       {L("Fuentes", "Sources")}: {Array.from(new Set(obs.map((o) => o.is_simulated ? L("registros de ejemplo", "example records") : o.origin === "sentinel2" ? "Sentinel-2 (Copernicus)" : o.origin === "sentinel1" ? "Sentinel-1 (Copernicus)" : o.origin === "captura_campo" ? L("fotos de campo verificadas", "verified field photos") : L("registros técnicos", "technical records")))).join(" · ")} · {L("cada dato queda en el registro encadenado del área.", "every data point stays in the area’s chained record.")}
       {coast?.limitaciones && <span className="muted"> {coast.limitaciones}</span>}
     </footer>
   </div>;
+}
+
+/** Extensión de la imagen satelital que se muestra en la fecha elegida. La vista gráfica usa la misma, así que las dos
+ *  vistas tienen la misma escala y el mismo centro. */
+function satExtent(all: Observation[], obs: Observation[], cur: number): number[] | null {
+  const sat = satObs(all, obs).filter((o) => laneOf(o) === "satelite" && o.image_bounds && o.evidence.some((e) => e.content_type.startsWith("image/")));
+  const o = atOrBefore(sat, cur, otime) ?? sat[0];
+  return o?.image_bounds ?? null;
+}
+
+/** Alto de un dibujo de ancho W con las proporciones reales (en metros) de la extensión. */
+function heightFor(ext: number[], W: number) {
+  const kx = Math.cos(((ext[1] + ext[3]) / 2) * Math.PI / 180);
+  return Math.round(Math.max(180, Math.min(900, (W * (ext[3] - ext[1])) / ((ext[2] - ext[0]) * kx || 1))));
 }
 
 /** El recorte de satélite queda en una sola observación por escena; se ofrece en todas las capas de esa fecha. */
@@ -259,12 +276,7 @@ function Ph({ src }: { src: string | null }) {
   return <div className="tl-ph">{src === "" ? <span className="tl-noimg">{L("Imagen no disponible: no se cargó con el expediente o su huella no coincide.", "Image not available: it was not loaded with the case file or its fingerprint does not match.")}</span> : <span className="spinner" />}</div>;
 }
 
-function useImage(id: string | undefined) {
-  const [src, setSrc] = useState<string | null>(null);
-  const env = useContext(TimelineEnvCtx);
-  useEffect(() => { let ok = true; setSrc(null); if (id) env.image(id).then((u) => ok && setSrc(u ?? "")).catch(() => ok && setSrc("")); return () => { ok = false; }; }, [id, env]);
-  return src;
-}
+
 
 /** Zona más afectada que calcula el sistema (hoy solo para la orilla), en la fecha elegida. */
 function focusAt(coast: Coast | null, cur: number): { p: number[]; label: string } | null {
@@ -283,14 +295,17 @@ function MapMarks({ extent, ks }: { extent: number[]; ks: number }) {
   </>;
 }
 
-function SatellitePanel({ obs, cur, focus }: { obs: Observation[]; cur: number; focus: { p: number[]; label: string } | null }) {
+function SatellitePanel({ obs, all, cur, focus }: { obs: Observation[]; all: Observation[]; cur: number; focus: { p: number[]; label: string } | null }) {
   const sat = obs.filter((o) => laneOf(o) === "satelite" && o.evidence.some((e) => e.content_type.startsWith("image/")));
   const o = atOrBefore(sat, cur, otime) ?? sat[0] ?? null;
   const src = useImage(o?.evidence.find((e) => e.content_type.startsWith("image/"))?.id);
   const z = useContext(ZoomCtx);
   const b = o?.image_bounds ?? null;
   const frame = useZoomGestures(b);
+  const [cmp, setCmp] = useState(false);
   if (!o) return <Panel title={L("Vista satelital", "Satellite view")}><Empty>{L("Esta área todavía no tiene imágenes de satélite guardadas.", "This area has no saved satellite images yet.")}</Empty></Panel>;
+  const allSat = all.filter((x) => laneOf(x) === "satelite" && x.image_bounds && x.evidence.some((e) => e.content_type.startsWith("image/")));
+  if (cmp) return <Panel title={L("Comparar dos fechas", "Compare two dates")}><DateCompare sat={allSat} all={all} cur={cur} onClose={() => setCmp(false)} /></Panel>;
   const base = sat[0];
   const t = b && z ? frameTransform(b, z.v, z.bbox) : null;
   const proj = (g: Geometry | null) => (g && g.type === "LineString" && b ? (g.coordinates as number[][]).map(([lon, lat]) => `${((lon - b[0]) / (b[2] - b[0])) * 100},${((b[3] - lat) / (b[3] - b[1])) * 100}`).join(" ") : null);
@@ -312,6 +327,7 @@ function SatellitePanel({ obs, cur, focus }: { obs: Observation[]; cur: number; 
       {src && <ZoomControls />}
       {src && isLine && <div className="tl-legend"><span><i className="sw-cur" />{L("orilla en", "shoreline in")} {new Date(otime(o)).getUTCFullYear()}</span>{base && base !== o && <span><i className="sw-base" />{L("orilla en", "shoreline in")} {new Date(otime(base)).getUTCFullYear()}</span>}</div>}
     </div></div>
+    {allSat.length > 1 && <div className="tl-sat-tools"><button className="btn xs" onClick={() => setCmp(true)}>⇆ {L("Comparar dos fechas con deslizador", "Compare two dates with a slider")}</button></div>}
   </Panel>;
 }
 
@@ -364,10 +380,10 @@ function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
 
 /* ------------------------------------------------------------------ vista gráfica en vectores */
 
-function VectorPanel({ kind, obs, cur, coast, a }: { kind: Kind; obs: Observation[]; cur: number; coast: Coast | null; a: Area }) {
+function VectorPanel({ kind, obs, cur, coast, a, ext }: { kind: Kind; obs: Observation[]; cur: number; coast: Coast | null; a: Area; ext: number[] }) {
   const title = L("Vista gráfica", "Graphic view");
-  if (kind === "costa") return <Panel title={title} meta={L("esquema a escala", "to-scale diagram")}><CoastVector obs={obs} cur={cur} coast={coast} a={a} /></Panel>;
-  if (kind === "agro") return <Panel title={title} meta={a.domain === "agricultura" ? L("verdor del cultivo", "crop greenness") : L("verdor del área", "area greenness")}><AgroVector obs={obs} cur={cur} a={a} /></Panel>;
+  if (kind === "costa") return <Panel title={title} meta={L("esquema a escala", "to-scale diagram")}><CoastVector obs={obs} cur={cur} coast={coast} a={a} ext={ext} /></Panel>;
+  if (kind === "agro") return <Panel title={title} meta={a.domain === "agricultura" ? L("verdor del cultivo", "crop greenness") : L("verdor del área", "area greenness")}><AgroVector obs={obs} cur={cur} a={a} ext={ext} /></Panel>;
   if (kind === "agua") return <Panel title={title} meta={L("1 cuadro = 1 % del área", "1 square = 1 % of the area")}><FractionVector obs={obs} cur={cur} a={a} variable="agua_ha" /></Panel>;
   if (kind === "radar") return <Panel title={title} meta={L("1 cuadro = 1 % del área", "1 square = 1 % of the area")}><FractionVector obs={obs} cur={cur} a={a} variable="agua_radar_ha" /></Panel>;
   if (kind === "quemado") return <Panel title={title} meta={L("1 cuadro = 1 % del área", "1 square = 1 % of the area")}><FractionVector obs={obs} cur={cur} a={a} variable="area_quemada_ha" /></Panel>;
@@ -397,12 +413,12 @@ function useSvgZoom(bbox: number[], box: number[]) {
   return { ks, transform: `translate(${tx} ${ty}) scale(${ks})`, at: (q: number[]) => [tx + ks * q[0], ty + ks * q[1]] as [number, number] };
 }
 
-function CoastVector({ obs, cur, coast, a }: { obs: Observation[]; cur: number; coast: Coast | null; a: Area }) {
+function CoastVector({ obs, cur, coast, a, ext }: { obs: Observation[]; cur: number; coast: Coast | null; a: Area; ext: number[] }) {
   const lines = obs.filter((o) => o.variable === "linea_costa" && o.geometry?.type === "LineString" && o.valid);
-  const W = 600, H = 400;
-  const pr = localProj(a.bbox, W, H);
-  const zm = useSvgZoom(a.bbox, pr.box);
-  const frame = useZoomGestures(a.bbox);
+  const W = 600, H = heightFor(ext, W);
+  const pr = localProj(ext, W, H);
+  const zm = useSvgZoom(ext, pr.box);
+  const frame = useZoomGestures(ext);
   if (lines.length === 0) return <Empty>{L("Sin líneas de costa registradas.", "No recorded shorelines.")}</Empty>;
   const base = lines[0], o = atOrBefore(lines, cur, otime) ?? base;
   const pb = (base.geometry!.coordinates as number[][]).map(pr.p);
@@ -432,8 +448,9 @@ function CoastVector({ obs, cur, coast, a }: { obs: Observation[]; cur: number; 
   const pmXY = pm ? zm.at(pr.p(pm)) : null;
   const pmIn = pmXY && pmXY[0] > bx0 + 4 && pmXY[0] < bx1 - 4 && pmXY[1] > by0 + 4 && pmXY[1] < by1 - 4;
   // Recuadro ampliado (unos 500 m) alrededor del punto más afectado, para que el cambio se vea.
-  const inset = pm ? (() => {
-    const d = 0.0024, ib = [pm[0] - d, pm[1] - d, pm[0] + d, pm[1] + d], IW = 210;
+  const roomy = H >= 260;  // en franjas muy delgadas el recuadro ampliado taparía el dibujo
+  const inset = pm && roomy ? (() => {
+    const d = 0.0024, ib = [pm[0] - d, pm[1] - d, pm[0] + d, pm[1] + d], IW = Math.min(210, Math.round(H * 0.62));
     const ip = localProj(ib, IW, IW);
     const cb = (base.geometry!.coordinates as number[][]).map(ip.p), cc = (o.geometry!.coordinates as number[][]).map(ip.p);
     const ccOriented = d2(cc[0], cb[0]) > d2(cc[cc.length - 1], cb[0]) ? [...cc].reverse() : cc;
@@ -471,9 +488,16 @@ function CoastVector({ obs, cur, coast, a }: { obs: Observation[]; cur: number; 
         <polyline points={pts(pb)} className="v-base" />
         <polyline points={pts(pc)} className="v-cur" />
       </g></g>
-      {pmXY && pmIn && <g className="v-focus"><circle cx={pmXY[0]} cy={pmXY[1]} r={14} /><line x1={pmXY[0] + 10} y1={pmXY[1] + 10} x2={W - 222} y2={H - 222} /></g>}
-      {seaCorners.length > 0 && <text x={seaCorners[0][0] + (seaCorners[0][0] < W / 2 ? 18 : -18)} y={seaCorners[0][1] + (seaCorners[0][1] < H / 2 ? 30 : -18)} className="v-label sea" textAnchor={seaCorners[0][0] < W / 2 ? "start" : "end"}>{/litoral|costa|playa/i.test(a.name) ? L("Mar Caribe", "Caribbean Sea") : L("Agua", "Water")}</text>}
-      <text x={bx1 - 16} y={by0 + 64} className="v-label land" textAnchor="end">{L("Tierra firme", "Mainland")}</text>
+      {pmXY && pmIn && <g className="v-focus"><circle cx={pmXY[0]} cy={pmXY[1]} r={14} />{roomy && <line x1={pmXY[0] + 10} y1={pmXY[1] + 10} x2={W - Math.min(210, Math.round(H * 0.62)) - 12} y2={H - Math.min(210, Math.round(H * 0.62)) - 12} />}</g>}
+      {seaCorners.length > 0 && <text x={seaCorners[0][0] + (seaCorners[0][0] < W / 2 ? 130 : -18)} y={seaCorners[0][1] + (seaCorners[0][1] < H / 2 ? 30 : -18)} className="v-label sea" textAnchor={seaCorners[0][0] < W / 2 ? "start" : "end"}>{/litoral|costa|playa/i.test(a.name) ? L("Mar Caribe", "Caribbean Sea") : L("Agua", "Water")}</text>}
+      {(() => {
+        // La etiqueta de tierra va en una esquina del lado de tierra (la contraria al mar), lejos de los botones.
+        const land = side ? corners.filter((c) => !isSea(c)) : [[bx1, by0]];
+        const c = land.find((q) => q[0] > W / 2) ?? land[0];
+        if (!c) return null;
+        const right = c[0] > W / 2, top = c[1] < H / 2;
+        return <text x={c[0] + (right ? -44 : 16)} y={c[1] + (top ? 30 : -34)} className="v-label land" textAnchor={right ? "end" : "start"}>{L("Tierra firme", "Mainland")}</text>;
+      })()}
       <g transform={`translate(${bx1 - 28} ${by0 + 22})`} className="v-north"><path d="M0 -12 L7 8 L0 3 L-7 8 Z" /><text y={24} textAnchor="middle">N</text></g>
       {inset}
       <g transform={`translate(${bx0 + 16} ${by1 - 18})`} className="v-scale"><line x1={0} x2={unit * sc} y1={0} y2={0} /><line x1={0} x2={0} y1={-5} y2={5} /><line x1={unit * sc} x2={unit * sc} y1={-5} y2={5} /><text x={(unit * sc) / 2} y={-8} textAnchor="middle">{unitLabel(unit)}</text></g>
@@ -498,12 +522,12 @@ function ndviColor(v: number) {
   return `rgb(${c.join(",")})`;
 }
 
-function AgroVector({ obs, cur, a }: { obs: Observation[]; cur: number; a: Area }) {
+function AgroVector({ obs, cur, a, ext }: { obs: Observation[]; cur: number; a: Area; ext: number[] }) {
   const s = obs.filter((o) => o.variable === "ndvi_medio" && o.valid && o.value != null);
   const o = atOrBefore(s, cur, otime);
-  const W = 600, H = 400, pr = localProj(a.bbox, W, H - 70);
-  const zm = useSvgZoom(a.bbox, pr.box);
-  const frame = useZoomGestures(a.bbox);
+  const W = 600, H = heightFor(ext, W) + 70, pr = localProj(ext, W, H - 70);
+  const zm = useSvgZoom(ext, pr.box);
+  const frame = useZoomGestures(ext);
   if (!o) return <Empty>{L("Sin mediciones de verdor antes de esta fecha.", "No greenness measurements before this date.")}</Empty>;
   const ring = (a.geometry.coordinates as number[][][])[0].map(pr.p);
   const v = o.value!;

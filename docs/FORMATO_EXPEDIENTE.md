@@ -1,4 +1,4 @@
-# Formato del expediente verificable (versión 1.1)
+# Formato del expediente verificable (versión 1.3)
 
 Este documento describe el formato con suficiente detalle para que cualquiera escriba su propio verificador sin usar el código de SAT-GRD. Se publica bajo CC BY 4.0 (ver `docs/LICENSE-CC-BY-4.0.txt`).
 
@@ -154,3 +154,34 @@ El ZIP trae `expediente.json.ots`: un sello de OpenTimestamps del archivo `exped
 `expediente.json`, `expediente.json.ots`, `expediente.pdf` (17 secciones: resumen, identificación con mapa, cronología, antes y ahora satelital, fotos de campo, mediciones e indicadores, alertas, exposición, lluvia y relieve, participación, fuentes, limitaciones, cadena de custodia, cómo verificarlo con QR, sello de tiempo, lo que se solicita y anexos), `datos/observaciones.csv`, `datos/indicadores.csv`, `datos/alertas.csv`, `datos/area.geojson`, `evidencias/` y `LEEME.txt`.
 
 El informe técnico suelto dejó de existir: el PDF del expediente lo reemplaza.
+
+## Versión 1.3 (diciembre de 2026): sellos de la cadena, timelapse e inspecciones
+
+El mensaje firmado sigue igual que en 1.1 y 1.2 (cadena y SHA-256 de `presentacion`). Los expedientes 1.0, 1.1 y 1.2 se siguen verificando.
+
+### Sellos de la cadena (`sellos_cadena`)
+
+El sello de `expediente.json` solo prueba cuándo se emitió el expediente. Para probar desde cuándo existe cada registro, el servidor sella con OpenTimestamps la cabeza de la cadena de cada área que cambió, como mucho una vez cada `ANCHOR_MIN_HOURS` (20 por defecto). El archivo que se sella es este texto exacto, con salto de línea final:
+
+```
+satgrd-ancla/1
+area:<id del área>
+secuencia:<número del último registro>
+cabeza:<hash de ese registro>
+```
+
+Cada elemento de `sellos_cadena` trae `secuencia`, `cabeza`, `texto`, `texto_sha256`, `ots_b64` (el archivo .ots en base64), `estado` (`pendiente` o `confirmado`), `solicitado_en`, `calendarios`, `bloque_bitcoin` y `fecha_bloque_segun_servidor`. La fecha del bloque es informativa: la consulta el servidor en un explorador público. La prueba es el .ots.
+
+Un sello es válido si `texto` es exactamente el texto de arriba con el hash que hoy tiene el registro `secuencia` en la cadena del expediente, y si el .ots sella el SHA-256 de ese texto. Si alguien rehace la cadena después de sellarla, aunque la vuelva a enlazar bien, el hash del registro sellado cambia y el sello deja de coincidir. Los registros posteriores al último sello confirmado solo quedan protegidos por la firma y por el sello del expediente.
+
+Los sellos no van dentro de lo firmado: se comprueban solos. Quien controla el servidor podría quitarlos de un expediente nuevo, pero no de las copias anteriores que ya circulan o están publicadas.
+
+El ZIP trae cada sello como `sellos/cadena-NNNNNN.txt` y `sellos/cadena-NNNNNN.txt.ots`, listos para cargarlos en https://opentimestamps.org.
+
+### Timelapse (`presentacion.timelapse`)
+
+Si el área tiene al menos dos imágenes de satélite guardadas, el ZIP trae `timelapse/timelapse_<código>.gif` y `presentacion.timelapse` (firmada) trae `archivo`, `formato`, `sha256`, `bytes`, `fuente` y `cuadros`: la fecha, la observación y el SHA-256 de la imagen de cada cuadro. VERIFICAR comprueba que el GIF coincide con el SHA-256 firmado y que cada cuadro es una evidencia registrada en la cadena. El GIF se arma de forma determinista: con las mismas imágenes da los mismos bytes.
+
+### Inspecciones de campo (`presentacion.inspecciones`)
+
+Cada inspección pedida desde una alerta, con `codigo`, `alerta`, `estado`, `resultado` (`confirma`, `descarta` o `no_concluyente`), `comentario`, `punto`, `radio_m`, `fotos` (ids de las observaciones), `solicitada` y `cerrada`. Además, la cadena registra entradas de tipo `inspeccion_solicitada`, `inspeccion_resuelta` e `inspeccion_cancelada`; las fotos son capturas normales cuyo `metodo` dice a qué inspección responden.

@@ -1,0 +1,155 @@
+{
+ "formato": "satgrd-expediente",
+ "version_formato": "1.3",
+ "generado_en": "2026-12-07T11:56:07.653Z",
+ "generado_por_rol": "observador",
+ "instancia": {
+  "nombre": "SAT-GRD (instancia de desarrollo)",
+  "url": "http://localhost:8080"
+ },
+ "verificador": "/verificador.html",
+ "area": {
+  "id": "4f15755a-2cc1-464e-ad2d-ef532b8062cb",
+  "codigo": "AR-0E4D8FBD",
+  "nombre": "Área sellada para JS",
+  "dominio": "hidrologia",
+  "geometria": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -74.80499999999999,
+      10.995
+     ],
+     [
+      -74.795,
+      10.995
+     ],
+     [
+      -74.795,
+      11.005
+     ],
+     [
+      -74.80499999999999,
+      11.005
+     ],
+     [
+      -74.80499999999999,
+      10.995
+     ]
+    ]
+   ]
+  },
+  "crs": "EPSG:4326",
+  "simulada": false
+ },
+ "cadena": {
+  "algoritmo": "SHA-256",
+  "regla": "hash = SHA-256(hash_anterior + '\\n' + contenido); la primera entrada enlaza con 64 ceros",
+  "genesis": "0000000000000000000000000000000000000000000000000000000000000000",
+  "total": 3,
+  "cabeza": "aaaa874a5a6ecd98158f6bf5e872840492d16f086f5c02c0a97df78dd21d865e",
+  "entradas": [
+   {
+    "secuencia": 1,
+    "tipo": "area_creada",
+    "contenido": "{\"area\":{\"area_id\":\"4f15755a-2cc1-464e-ad2d-ef532b8062cb\",\"codigo\":\"AR-0E4D8FBD\",\"crs\":\"EPSG:4326\",\"dominio\":\"hidrologia\",\"geometria\":{\"coordinates\":[[[-74.80499999999999,10.995],[-74.795,10.995],[-74.795,11.005],[-74.80499999999999,11.005],[-74.80499999999999,10.995]]],\"type\":\"Polygon\"},\"nombre\":\"Área sellada para JS\",\"simulada\":false},\"formato\":\"satgrd-registro/1\",\"secuencia\":1,\"tipo\":\"area_creada\"}",
+    "hash_anterior": "0000000000000000000000000000000000000000000000000000000000000000",
+    "hash": "e1a20d5a6ce45fc6c72a6ea7d262527d58cb7184537b0e376c5c672f3c5b2fca"
+   },
+   {
+    "secuencia": 2,
+    "tipo": "observacion",
+    "contenido": "{\"formato\":\"satgrd-registro/1\",\"observacion\":{\"calidad\":\"aceptable\",\"fecha_captura\":\"2026-12-07T09:56:07.633Z\",\"fecha_recepcion\":\"2026-12-07T11:56:07.637Z\",\"fuente\":\"manual\",\"geometria\":{\"coordinates\":[-74.7889456,10.9878123],\"type\":\"Point\"},\"gps_precision_m\":6.5,\"hash_registro_dispositivo\":\"2cad95f6f7f4fcdf930d665d5b207afd644b031cc1edf03fc5a0ca1b5908cad3\",\"incertidumbre\":null,\"marcas_integridad\":[],\"metodo\":\"Captura en campo con teléfono (PWA)\",\"naturaleza\":\"observacion_original\",\"notas\":\"Grieta en el muro de contención\",\"observacion_id\":\"1b660926-8c8f-4b98-ae08-283f0e595988\",\"origen\":\"captura_campo\",\"reemplaza_a\":null,\"simulada\":false,\"tipo_observacion\":\"captura_campo\",\"unidad\":\"\",\"valor\":null,\"variable\":\"foto_campo\",\"version\":1},\"secuencia\":2,\"tipo\":\"observacion\"}",
+    "hash_anterior": "e1a20d5a6ce45fc6c72a6ea7d262527d58cb7184537b0e376c5c672f3c5b2fca",
+    "hash": "e7094fc1b9d74cd5e79f5aa3ccffb019bff2234d73638a6d57b13d29d78eb8d8"
+   },
+   {
+    "secuencia": 3,
+    "tipo": "evidencia",
+    "contenido": "{\"evidencia\":{\"archivo\":\"foto.jpg\",\"bytes\":644,\"evidencia_id\":\"63de5337-4e76-4198-9c7b-44d0e6c7bcd1\",\"fecha_recepcion\":\"2026-12-07T11:56:07.640Z\",\"hash_coincide\":true,\"observacion_id\":\"1b660926-8c8f-4b98-ae08-283f0e595988\",\"sha256\":\"e90b9492adc6d26a8348d55af26d1315c3821bad6ebde3eafe9250f962607195\",\"sha256_dispositivo\":\"e90b9492adc6d26a8348d55af26d1315c3821bad6ebde3eafe9250f962607195\",\"tipo_mime\":\"image/jpeg\"},\"formato\":\"satgrd-registro/1\",\"secuencia\":3,\"tipo\":\"evidencia\"}",
+    "hash_anterior": "e7094fc1b9d74cd5e79f5aa3ccffb019bff2234d73638a6d57b13d29d78eb8d8",
+    "hash": "aaaa874a5a6ecd98158f6bf5e872840492d16f086f5c02c0a97df78dd21d865e"
+   }
+  ]
+ },
+ "firma": {
+  "algoritmo": "Ed25519",
+  "clave_publica": "JktJaRvlZ85fr4AXPPFfqUt8f4Uq4o4/B9qBo1DYjfY=",
+  "huella": "F6F9 19E2 FC16 E88C 5D7E 98B4 B744 CDA6",
+  "mensaje": "satgrd-expediente/1.3\narea:4f15755a-2cc1-464e-ad2d-ef532b8062cb\ngenerado:2026-12-07T11:56:07.653Z\nentradas:3\ncabeza:aaaa874a5a6ecd98158f6bf5e872840492d16f086f5c02c0a97df78dd21d865e\npresentacion:76ef441023f9fde606bcc0d2bc969b7f05e3b63c4a38703d02b3e31774d9effb",
+  "firma": "QTMLP7HpN+Abp9rGnSyZ0NTca5FIfUtuEouqC5idWmMpw1riLTTg3iYGw8dVOLN4O75vPypr/fWDh8zeOamjAw=="
+ },
+ "sellos_cadena": [
+  {
+   "secuencia": 3,
+   "cabeza": "aaaa874a5a6ecd98158f6bf5e872840492d16f086f5c02c0a97df78dd21d865e",
+   "texto": "satgrd-ancla/1\narea:4f15755a-2cc1-464e-ad2d-ef532b8062cb\nsecuencia:3\ncabeza:aaaa874a5a6ecd98158f6bf5e872840492d16f086f5c02c0a97df78dd21d865e\n",
+   "texto_sha256": "ece2aff79b9ec675b14f7b7c8927ad138b85e270b966d9c326e01ba65426e07e",
+   "ots_b64": "AE9wZW5UaW1lc3RhbXBzAABQcm9vZgC/ieLohOiSlAEI7OKv95uexnWxT3t8iSetE4uF4nC5ZtnDJuAbplQm4H7wEAEBAQEBAQEBAQEBAQEBAQEIAIPf4w0u+QyOGhlodHRwczovL2NhbGVuZGFyaW8ucHJ1ZWJh",
+   "estado": "pendiente",
+   "solicitado_en": "2026-12-07T11:56:07.650Z",
+   "calendarios": [
+    "https://calendario.prueba"
+   ],
+   "bloque_bitcoin": null,
+   "fecha_bloque_segun_servidor": null
+  }
+ ],
+ "nota_sellos_cadena": "Cada sello prueba con OpenTimestamps que la cabeza de la cadena (registro «secuencia», hash «cabeza») ya existía en la fecha del bloque de Bitcoin que lo confirma. El archivo que se sella es «texto»; compruébelo en https://opentimestamps.org con los archivos de la carpeta sellos/ del ZIP.",
+ "presentacion": "{\"alertas\":[],\"contexto\":{\"lluvia\":{\"detalle\":\"Consulta externa desactivada.\",\"estado\":\"no_disponible\"},\"relieve\":{\"detalle\":\"Consulta externa desactivada.\",\"estado\":\"no_disponible\"}},\"exposicion\":{\"detalle\":\"Consulta externa desactivada (EXPEDIENTE_EXTERNAL=0).\",\"estado\":\"no_disponible\"},\"fuentes\":[{\"atribucion\":\"Fotos tomadas en el sitio con la aplicación CAPTURAR de SAT-GRD.\",\"fuente\":null,\"licencia\":null,\"limitaciones\":null,\"origen\":\"captura_campo\",\"registros\":1,\"resolucion\":null}],\"identificacion\":{\"categoria\":\"hidrologia\",\"centro\":{\"lat\":11.0,\"lon\":-74.8},\"creada\":\"2026-12-07T11:56:07.625Z\",\"finalidad\":null,\"localizacion_administrativa\":null,\"longitud_m\":null,\"lugar\":null,\"pais\":null,\"superficie_ha\":120.89,\"tipo_geometria\":\"Polygon\",\"tipo_observacion\":null},\"imagenes\":{},\"inspecciones\":[],\"linea_costa\":null,\"nota\":\"Generada por el servidor al emitir el expediente y cubierta por la firma. Las fotos, valores y geometrías salen de la cadena de registros.\",\"nubosidad_pct\":{},\"participacion\":{\"fotos\":1,\"nota\":\"Sin nombres ni datos de contacto: solo si cada foto la tomó un habitante o un visitante del lugar.\",\"personas_distintas\":1,\"por_relacion\":{\"habitante\":0,\"no_declarada\":1,\"visitante\":0}},\"programa\":{\"codigo\":\"https://github.com/emerbox00/sat-grd\",\"commit\":null,\"licencia\":\"AGPL 3.0\",\"nombre\":\"SAT-GRD\",\"version\":\"0.4.0\"},\"resumen\":{\"alertas_abiertas\":0,\"comparaciones\":[],\"periodo_datos\":{\"desde\":\"2026-12-07\",\"hasta\":\"2026-12-07\"},\"principal\":null,\"texto\":\"Área sellada para JS: todavía no hay una serie de mediciones suficiente para comparar el antes y el ahora. La comunidad aportó 1 fotos de campo: 0 de habitantes del lugar y 0 de visitantes.\"},\"solicitud\":null,\"timelapse\":null,\"validas\":{\"1b660926-8c8f-4b98-ae08-283f0e595988\":true}}",
+ "nota_presentacion": "Texto JSON canónico. Su SHA-256 va en el mensaje firmado (línea «presentacion:»).",
+ "observaciones": [
+  {
+   "observacion_id": "1b660926-8c8f-4b98-ae08-283f0e595988",
+   "version": 1,
+   "reemplaza_a": null,
+   "reemplazada": false,
+   "tipo": "captura_campo",
+   "variable": "foto_campo",
+   "valor": null,
+   "unidad": "",
+   "origen": "captura_campo",
+   "fecha_captura": "2026-12-07T09:56:07.633Z",
+   "fecha_recepcion": "2026-12-07T11:56:07.637Z",
+   "ubicacion": {
+    "type": "Point",
+    "coordinates": [
+     -74.7889456,
+     10.9878123
+    ]
+   },
+   "gps_precision_m": 6.5,
+   "notas": "Grieta en el muro de contención",
+   "metodo": "Captura en campo con teléfono (PWA)",
+   "incertidumbre": null,
+   "nubosidad_pct": null,
+   "relacion_autor": null,
+   "marcas_integridad": [],
+   "simulada": false,
+   "evidencias": [
+    {
+     "archivo": "foto.jpg",
+     "sha256": "e90b9492adc6d26a8348d55af26d1315c3821bad6ebde3eafe9250f962607195",
+     "sha256_dispositivo": "e90b9492adc6d26a8348d55af26d1315c3821bad6ebde3eafe9250f962607195",
+     "hash_coincide": true,
+     "bytes": 644
+    }
+   ]
+  }
+ ],
+ "nota_observaciones": "Resumen legible. El verificador no lo usa: reconstruye todo desde la cadena firmada.",
+ "limites": [
+  "Un hash SHA-256 que coincide demuestra que el archivo es idéntico, bit a bit, al que se registró. No demuestra quién tomó la foto, ni que muestre lo que dice la nota.",
+  "La ubicación GPS y la hora de captura las declara el teléfono. Este expediente no prueba que sean verdaderas: un teléfono puede tener la hora mal configurada o recibir una ubicación falsa.",
+  "El hash calculado en el teléfono prueba que el archivo no cambió entre ese cálculo y su llegada al servidor. Quien controla el teléfono podía cambiar la foto antes de calcularlo.",
+  "La fecha de recepción la asigna el servidor. A partir de ese momento, la cadena de registros permite detectar cualquier cambio, borrado, inserción o reordenamiento posterior.",
+  "La firma digital demuestra que el expediente lo emitió la instancia dueña de la clave pública indicada y que no se editó después. Compare la huella de la clave con la publicada por la organización por un canal independiente.",
+  "El sello de tiempo de OpenTimestamps (expediente.json.ots) prueba que expediente.json existía, tal como está, en la fecha del bloque de Bitcoin que lo confirma. Mientras está pendiente (unas horas después de emitido) solo prueba que se envió a los calendarios públicos. No prueba que los hechos registrados sean ciertos, solo que el expediente no se rehízo después de esa fecha.",
+  "Los sellos de la cadena (sellos_cadena) prueban que los registros 1 a n ya existían, tal como están, en la fecha del bloque de Bitcoin que confirma cada sello. Los registros posteriores al último sello confirmado solo quedan protegidos por la firma y por el sello del expediente. Quien controla el servidor podría quitar los sellos de un expediente nuevo; por eso conviene guardar o publicar copias de expedientes anteriores, que los conservan.",
+  "El timelapse está hecho solo con imágenes registradas en la cadena; no añade datos ni interpola entre fechas.",
+  "Las cifras de exposición vienen de OpenStreetMap, que lo construyen voluntarios: son un mínimo, no un censo.",
+  "Los registros marcados como simulados son datos de ejemplo y no describen hechos reales."
+ ],
+ "licencia": "Datos y formato del expediente: CC BY 4.0"
+}

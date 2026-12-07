@@ -29,3 +29,13 @@ services:
         value: "72"
       - key: NOMINATIM_USER_AGENT
         value: SAT-GRD/0.3 (demo publica; https://github.com/emerbox00/sat-grd)
+      # Avisos por correo: Render gratuito bloquea SMTP, por eso se usa la API de Brevo por HTTPS.
+      - key: MAIL_PROVIDER
+        value: brevo
+      - key: MAIL_FROM
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      # Mismo valor que el secreto CRON_TOKEN del repositorio (flujo .github/workflows/programador.yml).
+      - key: CRON_TOKEN
+        sync: false

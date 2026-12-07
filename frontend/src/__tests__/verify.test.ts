@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkOts, entryHash, Expediente, GENESIS, presentation, verifyExpediente } from "../verify/core";
+import { anchorText, checkOts, checkSeals, entryHash, Expediente, GENESIS, presentation, verifyExpediente } from "../verify/core";
 
 const dir = join(__dirname, "../verify/__fixtures__");
 const load = (): Expediente => JSON.parse(readFileSync(join(dir, "expediente.json"), "utf-8"));
@@ -81,5 +81,38 @@ describe("sello de tiempo OpenTimestamps", () => {
     const { sha256 } = await import("@noble/hashes/sha256");
     const otro = sha256(new TextEncoder().encode("otro"));
     expect(checkOts(mk(otro, [0x00]), data).ok).toBe(false);
+  });
+});
+
+describe("sellos de la cadena (expediente 1.3 generado por backend/tests/test_monitoreo.py)", () => {
+  const loadS = (): Expediente => JSON.parse(readFileSync(join(__dirname, "../__fixtures__/expediente-sellos.json"), "utf-8"));
+  it("el sello corresponde a la cabeza de la cadena", async () => {
+    const d = loadS();
+    expect(d.version_formato).toBe("1.3");
+    const r = await verifyExpediente(d, []);
+    expect(r.chainProblems).toEqual([]);
+    expect(r.signature.ok).toBe(true);
+    const s = checkSeals(d);
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ ok: true, confirmado: false });
+    expect(s[0].texto).toBe(anchorText(d.area.id, s[0].secuencia, d.cadena.entradas[s[0].secuencia - 1].hash));
+  });
+  it("delata una cadena rehecha después de sellarse aunque sea coherente consigo misma", async () => {
+    const d = loadS();
+    const ch = d.cadena.entradas;
+    ch[0].contenido = ch[0].contenido.replace("Área sellada para JS", "Área cambiada");
+    let prev = GENESIS;
+    for (const e of ch) { e.hash_anterior = prev; e.hash = await entryHash(prev, e.contenido); prev = e.hash; }
+    expect((await verifyExpediente(d, [])).chainProblems).toEqual([]);
+    const s = checkSeals(d);
+    expect(s[0].ok).toBe(false);
+    expect(s[0].motivo).toMatch(/rehicieron/);
+  });
+  it("rechaza un .ots cambiado", () => {
+    const d = loadS();
+    const raw = Uint8Array.from(atob(d.sellos_cadena![0].ots_b64), (c) => c.charCodeAt(0));
+    raw[40] ^= 1;
+    d.sellos_cadena![0].ots_b64 = btoa(String.fromCharCode(...raw));
+    expect(checkSeals(d)[0].ok).toBe(false);
   });
 });

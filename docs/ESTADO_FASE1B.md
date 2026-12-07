@@ -64,7 +64,7 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 ## Limitaciones conocidas
 
 - La hora y la ubicación las declara el teléfono y no quedan demostradas. Así lo dicen la captura, el expediente y el verificador.
-- Sin sellado de tiempo de un tercero, el administrador del servidor podría rehacer la cadena completa antes de firmar. Está previsto para el año de la beca (OpenTimestamps o RFC 3161).
+- Resuelto en parte el 7 de diciembre: la cadena se sella a diario con OpenTimestamps (ver «Monitoreo continuo»). Los registros posteriores al último sello confirmado siguen protegidos solo por la firma y el sello del expediente.
 - La hora de captura es el momento en que la foto entra a la aplicación, no la de la cámara (no se leen datos EXIF). Si alguien elige una foto vieja de la galería, la hora registrada será la de la selección. La fecha de modificación del archivo queda anotada en `device_info`.
 - Corregir una captura crea una versión nueva sin foto adjunta; la foto queda en la versión original.
 - El token de sesión dura 12 horas (`TOKEN_TTL_HOURS`). Si expira en campo, las capturas siguen guardadas y se envían después de volver a iniciar sesión.
@@ -74,8 +74,7 @@ Prueba con emulación de un Pixel 7, GPS simulado y modo sin conexión de Playwr
 
 - Descarga y procesamiento automático de Sentinel-2.
 - Espacios por comunidad con control de quién publica qué.
-- Notificaciones.
-- Sellado de tiempo independiente.
+- Notificaciones dentro de la aplicación y por mensajería (el correo del análisis mensual y de las inspecciones ya existe).
 
 ## Pendiente antes del 17 de diciembre
 
@@ -154,3 +153,46 @@ La lectura del radar necesita `imagecodecs` (los COG de Sentinel-1 usan el predi
 - Resultados: la barra retrocedió en promedio 41,8 m entre enero de 2018 y noviembre de 2026; el 97 % de los perfiles retrocede más de 10 m y el salto mayor ocurre entre enero de 2025 y marzo de 2026, después de los oleajes de enero y febrero de 2026. El verdor de la vegetación densa de 2018 bajó de 0,79 a 0,28 y la vegetación densa de la zona del humedal pasó de 24,7 ha a entre 5 y 10 ha; el agua sin conexión con el mar pasó de unas 15 a unas 20 ha.
 - Las imágenes muestran qué cambió y cuándo, no por qué; la causa del deterioro está en discusión y no se infiere de estos datos.
 - Corrección: el lado del mar se decidía con la cota a 200 m de la orilla. Con una laguna detrás de la barra (cota ≈ 0 m) se elegía el lado equivocado y el retroceso salía como avance. Ahora se mira a 200, 500 y 900 m y se toma la cota más alta de cada lado. Palomino y Puerto Colombia dan los mismos resultados que antes.
+
+## Monitoreo continuo (7 de diciembre de 2026)
+
+Seis funciones nuevas, elegidas después de comparar SAT-GRD con Copernicus Browser, Global Forest Watch, EGMS, OPERA, Digital Earth Africa y CoMapeo. Expediente en formato 1.3 (ver `docs/FORMATO_EXPEDIENTE.md`). Migración 0010.
+
+| Función | Qué hace | Dónde se ve |
+|---|---|---|
+| Alerta → inspección | Desde una alerta se pide una visita de campo (punto, radio, quién va, fecha límite). Quien tiene el rol de capturador la ve en CAPTURAR, también sin señal, con la distancia al punto. Las fotos llegan asociadas a la inspección con su distancia medida. El observador cierra: las fotos confirman o descartan la alerta (exige al menos una foto y un comentario), o la visita no fue concluyente. Solicitud y cierre quedan en la cadena. Si la persona asignada tiene correo, le llega un aviso. | OBSERVAR (alerta), CAPTURAR, expediente, VERIFICAR |
+| Sellos de la cadena (OpenTimestamps) | El programador sella una vez al día la cabeza de la cadena de cada área que cambió y luego pide la confirmación en Bitcoin. El expediente trae los sellos y VERIFICAR comprueba que la cadena de hoy coincide con lo sellado. Cierra el límite «el administrador podría rehacer toda la cadena» para los registros anteriores al último sello confirmado. | OBSERVAR (línea de tiempo), PDF, VERIFICAR |
+| Anomalías por estacionalidad | Compara cada mes con el mismo mes y los vecinos de otros años en el mismo sitio (mediana y MAD; \|z\| ≥ 2 inusual, ≥ 3,5 muy inusual). Cuatro indicadores nuevos (`EST-ANOM-NDVI`, `EST-ANOM-AGUA`, `EST-ANOM-AGUA-RADAR`, `EST-ANOM-SUELO`) que se activan solos cuando hay 6 mediciones o más y admiten reglas de alerta. El mismo cálculo existe en Python y en el navegador, con una prueba cruzada. | OBSERVAR y VERIFICAR (panel «¿Es normal para esta época del año?»), alertas, correo |
+| Deslizador de dos fechas | En la vista satelital, «Comparar dos fechas con deslizador»: se eligen antes y después, las imágenes se alinean por coordenadas, se arrastra la cortina y se ven las orillas de ambas fechas. Avisa si las fechas son de distinta época del año. | OBSERVAR y VERIFICAR |
+| Timelapse | GIF o video MP4 (H.264) con las imágenes ya registradas, con contorno del área, orilla de cada fecha, fecha y fuente. El GIF va en el ZIP del expediente con su SHA-256 y el de cada cuadro dentro de lo firmado. | OBSERVAR, expediente, VERIFICAR |
+| Análisis mensual con aviso | Interruptor por persona y área («Análisis mensual automático»), solo para observador o administración. Desde el día `MONTHLY_DAY` de cada mes corre el análisis del pasado solo con lo nuevo, evalúa las anomalías y envía un correo al observador con lo nuevo, las anomalías, las alertas y las inspecciones pendientes. Botones «Revisar ahora» y «Enviarme un correo de prueba». Todo correo queda en la bandeja `notifications` aunque no se pueda enviar. | OBSERVAR (línea de tiempo), correo |
+
+### Programador y correo
+
+- Un hilo revisa cada `SCHEDULER_INTERVAL_MIN` minutos (30) mientras el servidor está despierto. Como Render gratuito duerme el servicio, `.github/workflows/programador.yml` lo despierta una vez al día y llama `POST /api/tareas/ejecutar` con la cabecera `X-Cron-Token`. Hace falta configurar `CRON_TOKEN` en Render y los secretos `SATGRD_URL` y `CRON_TOKEN` en GitHub.
+- Render gratuito bloquea los puertos SMTP desde septiembre de 2025. Por eso el correo admite Brevo por HTTPS (`MAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `MAIL_FROM`), además de SMTP para servidores propios. Sin proveedor, los avisos quedan en la bandeja de salida.
+
+### Corrección encontrada en el camino
+
+- `upgrade_timestamp` recorría `all_attestations()`, que devuelve pares (mensaje, atestación), y nunca lograba fusionar la confirmación de Bitcoin: los sellos de los expedientes publicados se quedaban «pendientes» para siempre. Ya recorre los sub-sellos y una prueba lo cubre.
+- CAPTURAR no cargaba las áreas si se iniciaba sesión en esa misma pantalla (había que recargar). Ya las carga al entrar.
+
+### Verificación
+
+| Prueba | Resultado |
+|---|---|
+| Backend en SQLite | 75 superadas, 1 omitida (la del trigger de PostgreSQL) |
+| Backend en PostgreSQL 16 + PostGIS | 76 de 76 |
+| Migración 0010 en SQLite y PostgreSQL | subida, bajada y nueva subida sin errores |
+| Frontend: tipos y `vite build` | sin errores |
+| Frontend: `vitest` | 20 de 20, incluida la prueba cruzada Python/JavaScript de anomalías y de sellos |
+| E2E existentes (`flujo_completo.py`, `captura_y_verificador.py`) | superados |
+| Recorrido nuevo en Chrome | alerta → inspección asignada → foto desde un Pixel 7 emulado con GPS → cierre que confirma la alerta → ZIP con timelapse e inspección → VERIFICAR aprueba todo; deslizador, panel estacional, interruptor mensual, timelapse y MP4. Sin errores de consola. |
+| Calendarios reales de OpenTimestamps | los tres aceptaron un sello de cadena y el .ots producido pasa la verificación |
+
+### Qué no se probó
+
+- La confirmación real en Bitcoin de un sello de cadena (tarda horas); se probó con una confirmación simulada con la librería de OpenTimestamps.
+- El envío real por Brevo o SMTP: se probó con el proveedor simulado y con la bandeja de salida. Falta configurar la cuenta de Brevo y probar un correo de verdad.
+- El flujo `programador.yml` en GitHub Actions y el análisis mensual en el servidor público.
+- Un teléfono real atendiendo una inspección.

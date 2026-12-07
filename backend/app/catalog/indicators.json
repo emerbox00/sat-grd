@@ -245,6 +245,66 @@
       "uncertainty": "Según calidad del inventario", "validation_status": "no implementado",
       "limitations": "Requiere capa de activos autorizada.", "visualization": "mapa", "requirements": "Inventario de activos",
       "implemented": false
+    },
+    {
+      "code": "EST-ANOM-NDVI", "name": "Anomalía estacional del verdor (NDVI)", "domain": "general", "category": "B",
+      "description": "Compara el verdor (NDVI medio) del último mes con lo medido en la misma época (mismo mes y meses vecinos) de otros años en el mismo sitio.",
+      "variable": "ndvi_medio", "algorithm": "seasonal_anomaly", "params": {}, "unit": "z",
+      "formula": "z = (valor_mes − mediana_ref) / max(1,4826·MAD_ref, mínimo); ref = otros años, mes ±1",
+      "method": "Puntuación z robusta (mediana y MAD) frente a la referencia estacional", "source": "Serie mensual registrada (Sentinel-2 o Sentinel-1)",
+      "spatial_resolution": "10 m", "frequency": "En cada análisis",
+      "interpretation": "contextual",
+      "uncertainty": "La escala robusta de la referencia; con pocos años la referencia es frágil.",
+      "validation_status": "método verificado con pruebas unitarias y prueba cruzada Python/JavaScript",
+      "limitations": "Necesita al menos 4 valores de 2 años distintos en la misma época. No explica la causa del cambio ni corrige marea, nubes residuales o cambios de sensor. |z| ≥ 2 es inusual y |z| ≥ 3,5 muy inusual.",
+      "visualization": "banda estacional", "requirements": "Serie mensual de al menos dos años",
+      "implemented": true,
+      "suggested_rule": {"operator": "abs_gt", "threshold": 3.5, "level": "preventiva", "alert_type": "anomalia_estacional"}
+    },
+    {
+      "code": "EST-ANOM-AGUA", "name": "Anomalía estacional de la superficie de agua", "domain": "general", "category": "B",
+      "description": "Compara la superficie de agua del último mes con lo medido en la misma época (mismo mes y meses vecinos) de otros años en el mismo sitio.",
+      "variable": "agua_ha", "algorithm": "seasonal_anomaly", "params": {}, "unit": "z",
+      "formula": "z = (valor_mes − mediana_ref) / max(1,4826·MAD_ref, mínimo); ref = otros años, mes ±1",
+      "method": "Puntuación z robusta (mediana y MAD) frente a la referencia estacional", "source": "Serie mensual registrada (Sentinel-2 o Sentinel-1)",
+      "spatial_resolution": "10 m", "frequency": "En cada análisis",
+      "interpretation": "contextual",
+      "uncertainty": "La escala robusta de la referencia; con pocos años la referencia es frágil.",
+      "validation_status": "método verificado con pruebas unitarias y prueba cruzada Python/JavaScript",
+      "limitations": "Necesita al menos 4 valores de 2 años distintos en la misma época. No explica la causa del cambio ni corrige marea, nubes residuales o cambios de sensor. |z| ≥ 2 es inusual y |z| ≥ 3,5 muy inusual.",
+      "visualization": "banda estacional", "requirements": "Serie mensual de al menos dos años",
+      "implemented": true,
+      "suggested_rule": {"operator": "abs_gt", "threshold": 3.5, "level": "preventiva", "alert_type": "anomalia_estacional"}
+    },
+    {
+      "code": "EST-ANOM-AGUA-RADAR", "name": "Anomalía estacional del agua según el radar", "domain": "general", "category": "B",
+      "description": "Compara el agua vista por el radar del último mes con lo medido en la misma época (mismo mes y meses vecinos) de otros años en el mismo sitio.",
+      "variable": "agua_radar_ha", "algorithm": "seasonal_anomaly", "params": {}, "unit": "z",
+      "formula": "z = (valor_mes − mediana_ref) / max(1,4826·MAD_ref, mínimo); ref = otros años, mes ±1",
+      "method": "Puntuación z robusta (mediana y MAD) frente a la referencia estacional", "source": "Serie mensual registrada (Sentinel-2 o Sentinel-1)",
+      "spatial_resolution": "10 m", "frequency": "En cada análisis",
+      "interpretation": "contextual",
+      "uncertainty": "La escala robusta de la referencia; con pocos años la referencia es frágil.",
+      "validation_status": "método verificado con pruebas unitarias y prueba cruzada Python/JavaScript",
+      "limitations": "Necesita al menos 4 valores de 2 años distintos en la misma época. No explica la causa del cambio ni corrige marea, nubes residuales o cambios de sensor. |z| ≥ 2 es inusual y |z| ≥ 3,5 muy inusual.",
+      "visualization": "banda estacional", "requirements": "Serie mensual de al menos dos años",
+      "implemented": true,
+      "suggested_rule": {"operator": "abs_gt", "threshold": 3.5, "level": "preventiva", "alert_type": "anomalia_estacional"}
+    },
+    {
+      "code": "EST-ANOM-SUELO", "name": "Anomalía estacional del suelo desnudo", "domain": "general", "category": "B",
+      "description": "Compara el porcentaje de suelo desnudo del último mes con lo medido en la misma época (mismo mes y meses vecinos) de otros años en el mismo sitio.",
+      "variable": "suelo_desnudo_pct", "algorithm": "seasonal_anomaly", "params": {}, "unit": "z",
+      "formula": "z = (valor_mes − mediana_ref) / max(1,4826·MAD_ref, mínimo); ref = otros años, mes ±1",
+      "method": "Puntuación z robusta (mediana y MAD) frente a la referencia estacional", "source": "Serie mensual registrada (Sentinel-2 o Sentinel-1)",
+      "spatial_resolution": "10 m", "frequency": "En cada análisis",
+      "interpretation": "contextual",
+      "uncertainty": "La escala robusta de la referencia; con pocos años la referencia es frágil.",
+      "validation_status": "método verificado con pruebas unitarias y prueba cruzada Python/JavaScript",
+      "limitations": "Necesita al menos 4 valores de 2 años distintos en la misma época. No explica la causa del cambio ni corrige marea, nubes residuales o cambios de sensor. |z| ≥ 2 es inusual y |z| ≥ 3,5 muy inusual.",
+      "visualization": "banda estacional", "requirements": "Serie mensual de al menos dos años",
+      "implemented": true,
+      "suggested_rule": {"operator": "abs_gt", "threshold": 3.5, "level": "preventiva", "alert_type": "anomalia_estacional"}
     }
   ]
 }

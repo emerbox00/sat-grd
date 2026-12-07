@@ -7,7 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from .api import alerts, analysis, areas, auth, capture, environment, exports, misc, observations, plans, published
+from .api import (alerts, analysis, areas, auth, capture, environment, exports, inspections, misc, monitoring,
+                  observations, plans, published)
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -34,7 +35,8 @@ async def unhandled(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Error interno; consulte el registro del servidor"})
 
 
-for r in (auth, areas, observations, capture, environment, analysis, alerts, plans, exports, misc, published):
+for r in (auth, areas, observations, capture, environment, analysis, alerts, inspections, monitoring, plans, exports,
+          misc, published):
     app.include_router(r.router, prefix="/api")
 app.include_router(auth.people, prefix="/api")
 
@@ -63,13 +65,16 @@ def _close_interrupted_jobs() -> None:
     from sqlalchemy import update
 
     from .db import SessionLocal
-    from .models import HistoryJob, utcnow
+    from .models import HistoryJob, MonthlyRun, utcnow
 
     try:
         with SessionLocal() as db:
             db.execute(update(HistoryJob).where(HistoryJob.status.in_(["en_cola", "en_curso"]))
                        .values(status="fallido", finished_at=utcnow(),
                                message="Interrumpido por un reinicio del servidor; puede pedirlo de nuevo"))
+            db.execute(update(MonthlyRun).where(MonthlyRun.status == "en_curso")
+                       .values(status="fallido", finished_at=utcnow(),
+                               message="Interrumpido por un reinicio del servidor; se reintentará"))
             db.commit()
     except Exception:  # noqa: BLE001
         log.exception("No se pudieron cerrar los análisis interrumpidos")
@@ -83,6 +88,8 @@ def startup_checks() -> None:
     _close_interrupted_jobs()
     if os.getenv("CHECK_SOURCES_ON_START", "1") == "1":
         threading.Thread(target=_check_sources, name="verificar-fuentes", daemon=True).start()
+    from .services import scheduler
+    scheduler.start()
 
 
 # Despliegue en un solo contenedor (p. ej., Render): el backend sirve también la aplicación web.

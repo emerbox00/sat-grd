@@ -340,6 +340,30 @@ def alg_polygon_area_delta(ctx: Ctx, ind: dict) -> Result:
     )
 
 
+def alg_seasonal_anomaly(ctx: Ctx, ind: dict) -> Result:
+    """z robusto del último mes frente a la misma época de otros años (ver services/seasonal.py)."""
+    from . import seasonal
+
+    s = ctx.series(ind["variable"])
+    rows = seasonal.evaluate(ind["variable"], [(o.acquisition_date, o.value, o.id) for o in s])
+    if not rows:
+        return insufficient("Sin mediciones de esta variable")
+    last = rows[-1]
+    if last["z"] is None:
+        return insufficient(
+            f"El último mes ({last['mes']}) no tiene referencia estacional: hacen falta al menos {seasonal.MIN_REF} "
+            f"valores de otros {seasonal.MIN_YEARS} años o más en la misma época; hay {last['n_ref']}",
+            mes=last["mes"], valor=last["valor"])
+    return Result(
+        "ok", last["z"], "z", None, reference_value=last["mediana"], measured_at=last["fecha"],
+        inputs=list(dict.fromkeys(last["ids"] + last["ref_ids"])),
+        details={"mes": last["mes"], "valor": last["valor"], "mediana_referencia": last["mediana"],
+                 "escala": last["escala"], "min_referencia": last["min_ref"], "max_referencia": last["max_ref"],
+                 "anios_referencia": last["anios_ref"], "n_referencia": last["n_ref"], "clase": last["clase"],
+                 "direccion": last["direccion"], "metodo": seasonal.METHOD},
+    )
+
+
 ALGORITHMS: dict[str, Callable[[Ctx, dict], Result]] = {
     "area_geometry": alg_area_geometry,
     "length_geometry": alg_length_geometry,
@@ -354,6 +378,7 @@ ALGORITHMS: dict[str, Callable[[Ctx, dict], Result]] = {
     "line_rate": alg_line_rate,
     "polygon_area": alg_polygon_area,
     "polygon_area_delta": alg_polygon_area_delta,
+    "seasonal_anomaly": alg_seasonal_anomaly,
 }
 
 
@@ -377,6 +402,7 @@ def run_analysis(db: Session, area: Area, trigger: str, user_id: str | None = No
     now = now or utcnow()
     ctx = Ctx(db, area, now)
     cat = catalog_index()
+    activate_seasonal(area, ctx)
     codes = [c for c in (area.indicators or []) if c in cat]
     run = AnalysisRun(area_id=area.id, trigger=trigger, engine_version=ENGINE_VERSION, created_by=user_id, started_at=now)
     db.add(run)
@@ -394,6 +420,25 @@ def run_analysis(db: Session, area: Area, trigger: str, user_id: str | None = No
         )
     db.flush()
     return run
+
+
+SEASONAL_MIN_OBS = 6
+
+
+def activate_seasonal(area: Area, ctx: Ctx) -> list[str]:
+    """Activa los indicadores de anomalía estacional de las variables que ya tienen serie mensual en el área.
+    Solo añade; nunca quita lo que el usuario configuró."""
+    from . import seasonal
+
+    added = []
+    current = list(area.indicators or [])
+    for var, code in seasonal.INDICATOR.items():
+        if code not in current and len(ctx.series(var)) >= SEASONAL_MIN_OBS:
+            current.append(code)
+            added.append(code)
+    if added:
+        area.indicators = current
+    return added
 
 
 def latest_results(db: Session, area_id: str) -> list[IndicatorResult]:

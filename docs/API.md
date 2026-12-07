@@ -34,10 +34,14 @@ curl -s -X POST localhost:8000/api/areas/$AREA/observations -H "$H" -H 'Content-
 
 | Método | Ruta | Operación | Grupo |
 |---|---|---|---|
+| GET | `/api/auth/registro-opciones` | Register Options | autenticación |
 | POST | `/api/auth/login` | Login | autenticación |
 | GET | `/api/auth/me` | Me | autenticación |
+| PATCH | `/api/auth/me` | Update Me | autenticación |
+| POST | `/api/auth/register` | Register | autenticación |
 | GET | `/api/areas` | List Areas | áreas |
 | POST | `/api/areas` | Post Area | áreas |
+| POST | `/api/areas/superpuestas` | Overlapping Areas | áreas |
 | POST | `/api/areas/import` | Import Geojson | áreas |
 | GET | `/api/areas/{area_id}` | Get One | áreas |
 | PATCH | `/api/areas/{area_id}` | Patch Area | áreas |
@@ -51,6 +55,15 @@ curl -s -X POST localhost:8000/api/areas/$AREA/observations -H "$H" -H 'Content-
 | GET | `/api/evidence/{ev_id}/file` | Download Evidence | observaciones |
 | POST | `/api/areas/{area_id}/observations/import-csv` | Import Csv | observaciones |
 | POST | `/api/areas/{area_id}/field-captures` | Receive Capture | captura en campo |
+| POST | `/api/field-captures` | Receive Loose Capture | captura en campo |
+| GET | `/api/field-captures/loose` | List Loose | captura en campo |
+| GET | `/api/field-captures/loose/{cap_id}/file` | Loose File | captura en campo |
+| POST | `/api/field-captures/loose/assign` | Assign Loose | captura en campo |
+| GET | `/api/areas/{area_id}/clima` | Area Climate | contexto ambiental |
+| GET | `/api/areas/{area_id}/relieve` | Area Relief | contexto ambiental |
+| GET | `/api/areas/{area_id}/linea-costa` | Area Shoreline | contexto ambiental |
+| POST | `/api/areas/{area_id}/historico` | Start History | contexto ambiental |
+| GET | `/api/areas/{area_id}/historico` | List History | contexto ambiental |
 | GET | `/api/catalog/indicators` | Catalog | análisis |
 | POST | `/api/areas/{area_id}/analysis` | Run | análisis |
 | GET | `/api/areas/{area_id}/indicators` | Latest | análisis |
@@ -67,6 +80,24 @@ curl -s -X POST localhost:8000/api/areas/$AREA/observations -H "$H" -H 'Content-
 | POST | `/api/alerts/{alert_id}/status` | Set Status | alertas |
 | POST | `/api/alerts/{alert_id}/assign` | Assign | alertas |
 | POST | `/api/alerts/{alert_id}/comments` | Comment | alertas |
+| POST | `/api/alerts/{alert_id}/inspections` | Request Inspection | inspecciones |
+| GET | `/api/inspections` | List Inspections | inspecciones |
+| GET | `/api/inspections/{iid}` | Get One | inspecciones |
+| POST | `/api/inspections/{iid}/resolve` | Resolve | inspecciones |
+| POST | `/api/inspections/{iid}/cancel` | Cancel | inspecciones |
+| GET | `/api/inspectors` | Inspectors | inspecciones |
+| GET | `/api/areas/{area_id}/anomalias` | Anomalies | monitoreo |
+| GET | `/api/areas/{area_id}/sellos` | Seals | monitoreo |
+| POST | `/api/areas/{area_id}/sellos` | Seal Now | monitoreo |
+| GET | `/api/areas/{area_id}/timelapse/info` | Timelapse Info | monitoreo |
+| GET | `/api/areas/{area_id}/timelapse` | Timelapse File | monitoreo |
+| GET | `/api/areas/{area_id}/mensual` | Monthly Status | monitoreo |
+| PUT | `/api/areas/{area_id}/mensual` | Monthly Toggle | monitoreo |
+| POST | `/api/areas/{area_id}/mensual/ejecutar` | Monthly Run Now | monitoreo |
+| GET | `/api/notificaciones` | Notifications | monitoreo |
+| POST | `/api/notificaciones/prueba` | Test Mail | monitoreo |
+| POST | `/api/tareas/ejecutar` | Run Tasks | monitoreo |
+| GET | `/api/tareas/estado` | Tasks State | monitoreo |
 | POST | `/api/plans` | Create Plan | planes de acción |
 | GET | `/api/plans` | List Plans | planes de acción |
 | GET | `/api/plans/{plan_id}` | Get One | planes de acción |
@@ -79,7 +110,6 @@ curl -s -X POST localhost:8000/api/areas/$AREA/observations -H "$H" -H 'Content-
 | GET | `/api/areas/{area_id}/export/indicators.csv` | Ind Csv | informes y exportación |
 | GET | `/api/areas/{area_id}/export/alerts.csv` | Alerts Csv | informes y exportación |
 | GET | `/api/areas/{area_id}/export/geojson` | Area Geojson | informes y exportación |
-| GET | `/api/areas/{area_id}/report.pdf` | Report | informes y exportación |
 | GET | `/api/export/areas.geojson` | All Areas | informes y exportación |
 | GET | `/api/areas/{area_id}/expediente.json` | Expediente Json | informes y exportación |
 | GET | `/api/areas/{area_id}/expediente.pdf` | Expediente Pdf | informes y exportación |
@@ -91,5 +121,19 @@ curl -s -X POST localhost:8000/api/areas/$AREA/observations -H "$H" -H 'Content-
 | GET | `/api/sources/copernicus/search` | Copernicus Search | general |
 | GET | `/api/geocode` | Geocode | general |
 | GET | `/api/dashboard/summary` | Summary | general |
+| GET | `/api/areas/{area_id}/lugar` | Area Place | general |
+| POST | `/api/areas/{area_id}/publicaciones` | Publish | expedientes publicados |
+| GET | `/api/areas/{area_id}/publicaciones` | Area Publications | expedientes publicados |
+| POST | `/api/publicaciones/{slug}/retirar` | Withdraw | expedientes publicados |
+| GET | `/api/public/expedientes` | Public List | expedientes publicados |
+| GET | `/api/public/expedientes/{slug}` | Public Meta | expedientes publicados |
+| GET | `/api/public/expedientes/{slug}/expediente.zip` | Public Zip | expedientes publicados |
+| GET | `/api/public/expedientes/{slug}/expediente.json.ots` | Public Ots | expedientes publicados |
+| GET | `/api/users` | List Users | personas |
+| POST | `/api/users` | Create User | personas |
+| PATCH | `/api/users/{uid}` | Update User | personas |
+| DELETE | `/api/users/{uid}` | Erase User | personas |
+| POST | `/api/users/{uid}/password` | Reset Password | personas |
+| GET | `/api/areas/{area_id}/participantes` | Participants | personas |
 
-Sin autenticación: `POST /api/auth/login`, `GET /api/health` y `GET /api/public/signing-key`.
+Sin autenticación: `POST /api/auth/login`, `GET /api/health`, `GET /api/public/signing-key`, las rutas `/api/public/...` de expedientes publicados y `POST /api/tareas/ejecutar` (esta última pide la cabecera `X-Cron-Token` con el valor de `CRON_TOKEN`).

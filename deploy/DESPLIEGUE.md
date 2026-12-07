@@ -15,6 +15,15 @@ Lo que hay que saber de este plan:
 
 Después del primer despliegue, abra `https://<su-servicio>.onrender.com/api/public/signing-key`, copie la huella y publíquela en el README.
 
+### Avisos por correo y tareas programadas en Render
+
+Render gratuito bloquea los puertos SMTP y duerme el servicio sin visitas. Para que el análisis mensual envíe correos y los sellos de la cadena se pidan a diario:
+
+1. Cree una cuenta gratuita en Brevo, verifique la dirección remitente y genere una clave de API.
+2. En Render, en las variables del servicio: `MAIL_FROM` (la dirección verificada), `BREVO_API_KEY` y `CRON_TOKEN` (una cadena aleatoria larga). `MAIL_PROVIDER=brevo` ya viene en `render.yaml`.
+3. En GitHub, en Settings → Secrets and variables → Actions: `SATGRD_URL` (por ejemplo `https://sat-grd.onrender.com`) y `CRON_TOKEN` con el mismo valor.
+4. Pruebe el correo desde un área: «Enviarme un correo de prueba». El flujo `programador` se puede lanzar a mano desde la pestaña Actions.
+
 ## Opción estable: servidor propio
 
 ### 1. Servidor

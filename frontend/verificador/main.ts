@@ -1,5 +1,5 @@
 import { unzipSync } from "fflate";
-import { Expediente, Report, checkOts, verifyExpediente } from "../src/verify/core";
+import { Expediente, Report, SealCheck, checkOts, checkSeals, checkTimelapse, presentation, verifyExpediente } from "../src/verify/core";
 import "../src/styles.css";
 import "./style.css";
 import { mountVista, unmountVista } from "./Vista";
@@ -23,13 +23,15 @@ const LIMITS = lang === "en" ? [
   "That the capture time is true. It is the phone's clock. The reception time is set by the server.",
   "That the photo shows what the note says, or who took it.",
   "That the file was not changed on the phone before its hash was computed.",
-  "That the server administrator did not rebuild the whole chain before signing it. Covering that needs a timestamp from an independent third party, which this version does not have yet.",
+  "That the server administrator did not rebuild the records added after the last confirmed chain seal. The seals prove that records 1 to n already existed on the date of the Bitcoin block; later records are only protected by the signature and the case file timestamp.",
+  "That the server did not drop the chain seals from a new case file. Earlier copies of the case file (downloaded or published) keep them.",
 ] : [
   "Que la ubicación GPS sea verdadera. La declara el teléfono y puede estar equivocada o falseada.",
   "Que la hora de captura sea verdadera. Es la hora del reloj del teléfono. La hora de recepción sí la fija el servidor.",
   "Que la foto muestre lo que dice la nota, ni quién la tomó.",
   "Que el archivo no se haya cambiado en el teléfono antes de calcular su hash.",
-  "Que el administrador del servidor no haya rehecho toda la cadena antes de firmarla. Para cubrir eso hace falta un sellado de tiempo de un tercero independiente, que esta versión todavía no tiene.",
+  "Que el administrador del servidor no haya rehecho los registros añadidos después del último sello de la cadena confirmado. Los sellos prueban que los registros 1 a n ya existían en la fecha del bloque de Bitcoin; los posteriores solo los protegen la firma y el sello del expediente.",
+  "Que el servidor no haya quitado los sellos de la cadena de un expediente nuevo. Las copias anteriores del expediente (descargadas o publicadas) los conservan.",
 ];
 
 // Textos fijos de la página: cada elemento con data-en trae su versión en inglés.
@@ -44,7 +46,7 @@ document.querySelectorAll<HTMLButtonElement>(".lang-switch button").forEach((b) 
   b.addEventListener("click", () => { if (b.lang !== lang) setLang(b.lang as "es" | "en"); });
 });
 
-let pending: { doc: Expediente | null; files: { name: string; data: Uint8Array }[]; json?: Uint8Array; ots?: Uint8Array } = { doc: null, files: [] };
+let pending: { doc: Expediente | null; files: { name: string; data: Uint8Array }[]; json?: Uint8Array; ots?: Uint8Array; timelapse?: { name: string; data: Uint8Array } } = { doc: null, files: [] };
 
 async function readFiles(list: FileList | File[]) {
   for (const f of Array.from(list)) {
@@ -56,6 +58,7 @@ async function readFiles(list: FileList | File[]) {
         if (name.endsWith("expediente.json")) { pending.doc = JSON.parse(new TextDecoder().decode(bytes)); pending.json = bytes; }
         else if (name.endsWith("expediente.json.ots")) pending.ots = bytes;
         else if (name.startsWith("evidencias/")) pending.files.push({ name: name.slice(11), data: bytes });
+        else if (name.startsWith("timelapse/")) pending.timelapse = { name: name.slice(10), data: bytes };
       }
     } else if (f.name.toLowerCase().endsWith(".json")) {
       try {
@@ -64,7 +67,9 @@ async function readFiles(list: FileList | File[]) {
       } catch { /* no es JSON: se trata como evidencia */ }
       pending.files.push({ name: f.name, data });
     } else if (f.name.toLowerCase().endsWith(".ots")) {
-      pending.ots = data;
+      if (!/^cadena-\d+\.txt\.ots$/i.test(f.name)) pending.ots = data;  // los sellos de la cadena ya van dentro del JSON
+    } else if (/^timelapse_.*\.(gif|mp4)$/i.test(f.name)) {
+      pending.timelapse = { name: f.name, data };
     } else {
       pending.files.push({ name: f.name, data });
     }
@@ -78,7 +83,8 @@ function renderPending() {
   if (!pending.doc && !pending.files.length && !$("#panel-pub").hidden) { $("#pending").innerHTML = ""; ($("#run") as HTMLButtonElement).disabled = true; return; }
   $("#pending").innerHTML = `
     <p>${pending.doc ? `✔ ${L("Expediente cargado", "Case file loaded")}: <b>${esc(pending.doc.area?.nombre)}</b> (${esc(pending.doc.area?.codigo)})` : L("○ Falta el expediente (archivo <code>expediente.json</code> o el ZIP completo).", "○ The case file is missing (<code>expediente.json</code> or the full ZIP).")}</p>
-    <p>${pending.files.length ? `✔ ${pending.files.length} ${L("archivo(s) de evidencia", "evidence file(s)")}: ${pending.files.map((f) => esc(f.name)).join(", ")}` : L("○ Sin archivos de evidencia (opcional, pero sin ellos no se comprueban las fotos).", "○ No evidence files (optional, but without them the photos are not checked).")}</p>`;
+    <p>${pending.files.length ? `✔ ${pending.files.length} ${L("archivo(s) de evidencia", "evidence file(s)")}: ${pending.files.map((f) => esc(f.name)).join(", ")}` : L("○ Sin archivos de evidencia (opcional, pero sin ellos no se comprueban las fotos).", "○ No evidence files (optional, but without them the photos are not checked).")}</p>
+    ${pending.timelapse ? `<p>✔ ${L("Timelapse", "Timelapse")}: ${esc(pending.timelapse.name)}</p>` : ""}`;
   ($("#run") as HTMLButtonElement).disabled = !pending.doc;
 }
 
@@ -88,12 +94,40 @@ function item(state: "ok" | "bad" | "na", title: string, body = "") {
   return `<li class="it ${state}"><span class="ic" aria-hidden="true">${icon}</span><div><b>${label}:</b> ${title}${body ? `<div class="sub">${body}</div>` : ""}</div></li>`;
 }
 
-function render(doc: Expediente, r: Report) {
+const bytesUrl = (d: Uint8Array, type = "application/octet-stream") => URL.createObjectURL(new Blob([d as BlobPart], { type }));
+
+function sealItems(doc: Expediente, seals: SealCheck[]): { html: string[]; bad: boolean } {
+  const n = doc.cadena.entradas.length;
+  const link = `<a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>`;
+  if (!seals.length) return { html: doc.version_formato >= "1.3" ? [item("na", L("La cadena de esta área todavía no tiene sellos propios en Bitcoin.", "This area's chain has no Bitcoin seals of its own yet."), L("Solo la protegen la firma y el sello del expediente. Los sellos de la cadena se piden solos una vez al día cuando hay registros nuevos.", "Only the signature and the case file timestamp protect it. Chain seals are requested automatically once a day when there are new records."))] : [], bad: false };
+  const bad = seals.filter((s) => !s.ok);
+  const out: string[] = bad.map((s) => item("bad", L(`El sello de la cadena hasta el registro ${s.secuencia} no coincide.`, `The chain seal up to record ${s.secuencia} does not match.`), esc(s.motivo ?? "")));
+  const conf = seals.filter((s) => s.ok && s.confirmado);
+  const dl = (s: SealCheck) => `<a href="${bytesUrl(new TextEncoder().encode(s.texto), "text/plain")}" download="cadena-${String(s.secuencia).padStart(6, "0")}.txt">${L("texto", "text")}</a> · <a href="${bytesUrl(s.ots)}" download="cadena-${String(s.secuencia).padStart(6, "0")}.txt.ots">${L("sello", "seal")}</a>`;
+  if (conf.length) {
+    const last = conf[conf.length - 1];
+    const when = last.bloque ? L(` (bloque ${last.bloque}${last.fecha_bloque ? `, ${fecha(last.fecha_bloque)} según el servidor` : ""})`, ` (block ${last.bloque}${last.fecha_bloque ? `, ${fecha(last.fecha_bloque)} according to the server` : ""})`) : "";
+    out.push(item("ok", L(`Los registros 1 a ${last.secuencia} de ${n} están sellados en Bitcoin${when} y la cadena de hoy coincide con lo sellado.`, `Records 1 to ${last.secuencia} of ${n} are sealed on Bitcoin${when} and today's chain matches what was sealed.`),
+      L(`Nadie, tampoco quien administra el servidor, pudo rehacerlos después de esa fecha sin que se note aquí. Para comprobar la fecha sin depender de SAT-GRD, cargue el texto y el sello en ${link} (${dl(last)}).`, `Nobody, including whoever runs the server, could rebuild them after that date without it showing here. To check the date without relying on SAT-GRD, load the text and the seal at ${link} (${dl(last)}).`)));
+  }
+  const pend = seals.filter((s) => s.ok && !s.confirmado);
+  if (pend.length) {
+    const last = pend[pend.length - 1];
+    out.push(item("na", L(`El sello de la cadena hasta el registro ${last.secuencia} corresponde a esta cadena; su confirmación en Bitcoin estaba pendiente al emitir el expediente.`, `The chain seal up to record ${last.secuencia} matches this chain; its Bitcoin confirmation was pending when the case file was issued.`), L(`Pedido el ${fecha(last.solicitado_en)}. ${dl(last)}`, `Requested on ${fecha(last.solicitado_en)}. ${dl(last)}`)));
+  }
+  const top = Math.max(0, ...seals.filter((s) => s.ok).map((s) => s.secuencia));
+  if (top && top < n) out.push(item("na", L(`Los registros ${top + 1} a ${n} son posteriores al último sello de la cadena.`, `Records ${top + 1} to ${n} come after the last chain seal.`), L("Los protegen la firma y el sello del expediente.", "The signature and the case file timestamp protect them.")));
+  return { html: out, bad: bad.length > 0 };
+}
+
+function render(doc: Expediente, r: Report, seals: SealCheck[], tlc: Awaited<ReturnType<typeof checkTimelapse>>) {
   const published = ($("#huella") as HTMLInputElement).value.replace(/\s+/g, "").toUpperCase();
   const fp = r.fingerprint.replace(/\s+/g, "");
   const chainOk = r.chainProblems.length === 0;
   const filesBad = r.files.filter((f) => !f.matches.length);
-  const allOk = chainOk && r.signature.ok && filesBad.length === 0 && (!published || published === fp);
+  const sealsR = sealItems(doc, seals);
+  const tlBad = !!tlc && tlc.cargado && (!tlc.ok || !tlc.framesOk);
+  const allOk = chainOk && r.signature.ok && filesBad.length === 0 && (!published || published === fp) && !sealsR.bad && !tlBad;
   const n = doc.cadena.entradas.length;
   const obs = [...r.parsed.observations.values()];
   const items: string[] = [];
@@ -127,6 +161,23 @@ function render(doc: Expediente, r: Report) {
       : item("bad", L("El sello de tiempo no corresponde a este expediente.", "The timestamp does not belong to this case file."), esc(t.motivo ?? "")));
   } else if (doc.version_formato >= "1.2") {
     items.push(item("na", L("Este expediente no trae sello de tiempo, o no se cargó el archivo expediente.json.ots.", "This case file has no timestamp, or expediente.json.ots was not loaded.")));
+  }
+  items.push(...sealsR.html);
+  if (tlc && r.signature.ok) {
+    const n = tlc.tl.cuadros.length;
+    const range = n ? `${fecha(tlc.tl.cuadros[0].fecha).split(",")[0]} – ${fecha(tlc.tl.cuadros[n - 1].fecha).split(",")[0]}` : "";
+    if (!tlc.cargado) items.push(item("na", L(`El expediente incluye un timelapse de ${n} imágenes (${range}), pero no se cargó.`, `The case file includes a timelapse of ${n} images (${range}), but it was not loaded.`), L("Cargue el ZIP completo para comprobarlo.", "Load the full ZIP to check it.")));
+    else if (tlc.ok && tlc.framesOk) {
+      const mime = tlc.tl.formato === "mp4" ? "video/mp4" : "image/gif";
+      const media = tlc.tl.formato === "mp4" ? `<video controls loop muted playsinline src="${bytesUrl(pending.timelapse!.data, mime)}" style="max-width:100%"></video>` : `<img src="${bytesUrl(pending.timelapse!.data, mime)}" alt="${L("Timelapse del área", "Area timelapse")}" style="max-width:100%;border-radius:6px">`;
+      items.push(item("ok", L(`El timelapse (${n} imágenes, ${range}) es idéntico al firmado y cada cuadro es una imagen registrada en la cadena.`, `The timelapse (${n} images, ${range}) is identical to the signed one and every frame is an image recorded in the chain.`), media));
+    } else items.push(item("bad", L("El timelapse no corresponde al firmado.", "The timelapse does not match the signed one."), !tlc.ok ? L("El archivo cambió después de emitirse el expediente.", "The file changed after the case file was issued.") : L("Algún cuadro no es una imagen registrada en la cadena.", "Some frame is not an image recorded in the chain.")));
+  }
+  const insp = r.signature.ok ? presentation(doc)?.inspecciones ?? [] : [];
+  if (insp.length) {
+    const RES: Record<string, string> = { confirma: L("confirmó la alerta", "confirmed the alert"), descarta: L("descartó la alerta", "dismissed the alert"), no_concluyente: L("no fue concluyente", "was inconclusive") };
+    items.push(item("ok", L(`${insp.length} inspección(es) de campo pedidas desde alertas, registradas en la cadena firmada.`, `${insp.length} field inspection(s) requested from alerts, recorded in the signed chain.`),
+      insp.map((i) => `${esc(i.codigo)}${i.alerta ? ` (${esc(i.alerta)})` : ""}: ${i.resultado ? esc(RES[i.resultado] ?? i.resultado) : esc(i.estado)} · ${i.fotos.length} ${L("foto(s)", "photo(s)")}${i.comentario ? ` · ${esc(i.comentario)}` : ""}`).join("<br>")));
   }
   const flagged = obs.filter((o) => o.marcas_integridad?.length);
   for (const o of flagged) items.push(item("bad", L(`La observación del ${fecha(o.fecha_captura)} tiene marcas de integridad.`, `The observation from ${fecha(o.fecha_captura)} has integrity flags.`), o.marcas_integridad.map((m) => esc(MARCA[m] ?? m)).join("; ")));
@@ -163,13 +214,17 @@ async function run() {
   if (!pending.doc) return;
   $("#veredicto").innerHTML = ""; unmountVista(); $("#vista").innerHTML = "";
   $("#result").innerHTML = `<p>${L("Calculando hashes…", "Computing hashes…")}</p>`;
-  try { render(pending.doc, await verifyExpediente(pending.doc, pending.files)); }
+  try {
+    const r = await verifyExpediente(pending.doc, pending.files);
+    const tlc = await checkTimelapse(r.signature.ok ? presentation(pending.doc) : null, pending.timelapse?.data, r.parsed);
+    render(pending.doc, r, checkSeals(pending.doc), tlc);
+  }
   catch (e) { $("#result").innerHTML = `<section class="verdict bad"><h2>✘ ${L("No se pudo verificar", "Could not verify")}</h2><p>${esc((e as Error).message)}</p></section>`; }
 }
 
 $("#file").addEventListener("change", (e) => { const t = e.target as HTMLInputElement; if (t.files) readFiles(t.files); t.value = ""; });
 $("#run").addEventListener("click", run);
-$("#reset").addEventListener("click", () => { pending = { doc: null, files: [] }; renderPending(); $("#result").innerHTML = ""; $("#veredicto").innerHTML = ""; unmountVista(); $("#vista").innerHTML = ""; });
+$("#reset").addEventListener("click", () => { pending = { doc: null, files: [], timelapse: undefined }; renderPending(); $("#result").innerHTML = ""; $("#veredicto").innerHTML = ""; unmountVista(); $("#vista").innerHTML = ""; });
 const drop = $("#drop");
 drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));

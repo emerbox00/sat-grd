@@ -4,9 +4,9 @@ import { api, ApiError, token } from "../api";
 
 export interface Capture {
   client_uuid: string; area_id: string; area_name: string; captured_at: string; lat: string; lon: string;
-  accuracy: string; note: string; distance?: string; relation?: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
+  accuracy: string; note: string; distance?: string; relation?: string; inspection_id?: string; inspection_code?: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
   record_hash: string; device_info: string; status: "pendiente" | "enviada" | "error";
-  error?: string; server?: { received_at?: string; hash_coincide?: boolean; marcas?: string[]; duplicado?: boolean; observation_id?: string };
+  error?: string; server?: { received_at?: string; hash_coincide?: boolean; marcas?: string[]; duplicado?: boolean; observation_id?: string; inspeccion?: { codigo: string; distancia_m?: number | null; dentro?: boolean | null; error?: string } | null };
 }
 
 const DB = "satgrd-captura";
@@ -63,6 +63,7 @@ export async function syncPending(onProgress?: () => void): Promise<SyncResult> 
       f.append("device_record_hash", c.record_hash);
       f.append("distance", c.distance ?? "");
       f.append("relation", c.relation ?? "");
+      if (c.inspection_id && c.area_id) f.append("inspection_id", c.inspection_id);
       try {
         if (!c.area_id) {
           // Sitio nuevo: llega sin área y espera en OBSERVAR a que se cree o elija el área.
@@ -70,9 +71,9 @@ export async function syncPending(onProgress?: () => void): Promise<SyncResult> 
           c.server = { received_at: r.captura.received_at, hash_coincide: r.hash_coincide ?? r.captura.hash_match,
             marcas: r.marcas ?? r.captura.integrity_flags, duplicado: r.duplicado };
         } else {
-          const r = await api.post<{ duplicado: boolean; hash_coincide?: boolean; marcas?: string[]; observation: { id: string; received_at: string; evidence: { hash_match: boolean | null }[]; integrity_flags: string[] } }>(`/areas/${c.area_id}/field-captures`, f);
+          const r = await api.post<{ duplicado: boolean; hash_coincide?: boolean; marcas?: string[]; inspeccion?: { codigo: string; distancia_m?: number | null; dentro?: boolean | null; error?: string } | null; observation: { id: string; received_at: string; evidence: { hash_match: boolean | null }[]; integrity_flags: string[] } }>(`/areas/${c.area_id}/field-captures`, f);
           c.server = { received_at: r.observation.received_at, hash_coincide: r.hash_coincide ?? r.observation.evidence[0]?.hash_match ?? undefined,
-            marcas: r.marcas ?? r.observation.integrity_flags, duplicado: r.duplicado, observation_id: r.observation.id };
+            marcas: r.marcas ?? r.observation.integrity_flags, duplicado: r.duplicado, observation_id: r.observation.id, inspeccion: r.inspeccion ?? null };
         }
         c.status = "enviada";
         c.error = undefined;

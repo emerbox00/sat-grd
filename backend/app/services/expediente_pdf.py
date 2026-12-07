@@ -624,6 +624,31 @@ def render(db: Session, area: Area, doc: dict, ots_info: dict | None = None, slu
         st.append(P("El sello de tiempo va en el ZIP del expediente (expediente.json.ots), porque sella el archivo "
                     "expediente.json exacto que lo acompaña. Este PDF suelto no lo incluye.", S.body))
 
+    seals = doc.get("sellos_cadena") or []
+    st.append(Paragraph("Sellos de la cadena de registros", S.h2))
+    if seals:
+        conf = [x for x in seals if x["estado"] == "confirmado"]
+        total = len(doc["cadena"]["entradas"])
+        if conf:
+            last = conf[-1]
+            when = f" (bloque {last['bloque_bitcoin']}" + (f", {_day(last['fecha_bloque_segun_servidor'])}" if last.get("fecha_bloque_segun_servidor") else "") + ")" if last.get("bloque_bitcoin") else ""
+            st.append(P(f"Los registros 1 a {last['secuencia']} de {total} están sellados y confirmados en Bitcoin{when}. "
+                        "Desde esa fecha nadie, tampoco quien administra SAT-GRD, puede rehacerlos sin que se note."))
+        else:
+            st.append(P(f"Hay {len(seals)} sello(s) de la cadena enviados a OpenTimestamps; la confirmación en Bitcoin "
+                        "estaba pendiente al emitir este expediente."))
+        if seals[-1]["secuencia"] < total:
+            st.append(P(f"Los registros {seals[-1]['secuencia'] + 1} a {total} son posteriores al último sello: quedan "
+                        "protegidos por la firma y el sello del expediente.", S.small))
+        st.append(_table([["Hasta el registro", "Solicitado", "Estado", "Bloque"]] + [
+            [str(x["secuencia"]), _day(x["solicitado_en"]), "confirmado" if x["estado"] == "confirmado" else "pendiente",
+             str(x["bloque_bitcoin"] or "—")] for x in seals], [3.2 * cm, 4 * cm, 3.5 * cm, W - 10.7 * cm]))
+        st.append(P("Cada sello está en el ZIP como sellos/cadena-NNNNNN.txt y su .ots; se comprueban en "
+                    "https://opentimestamps.org.", S.small))
+    else:
+        st.append(P("La cadena de esta área todavía no tiene sellos propios. Se sellan solos una vez al día cuando "
+                    "hay registros nuevos.", S.body))
+
     # ------------------------------------------------------------------ 16. lo que se solicita
     H(16, "Lo que se solicita")
     if pres.get("solicitud"):
@@ -644,7 +669,13 @@ def render(db: Session, area: Area, doc: dict, ots_info: dict | None = None, slu
             ["datos/indicadores.csv", "Indicadores calculados con las observaciones de las que salen."],
             ["datos/alertas.csv", "Alertas con su valor, umbral y estado."],
             ["datos/area.geojson", "Contorno del área y geometrías de las observaciones (WGS 84)."],
-            ["evidencias/", f"Las {len(evs)} fotos e imágenes originales, con su SHA-256 al inicio del nombre."]]
+            ["evidencias/", f"Las {len(evs)} fotos e imágenes originales, con su SHA-256 al inicio del nombre."],
+            ["sellos/", "Sellos OpenTimestamps de la cabeza de la cadena (texto sellado y su .ots)."]]
+    if pres.get("timelapse"):
+        t = pres["timelapse"]
+        rows.append([t["archivo"], f"Timelapse de {len(t['cuadros'])} imágenes de satélite registradas "
+                                    f"({_day(t['cuadros'][0]['fecha'])} a {_day(t['cuadros'][-1]['fecha'])}). "
+                                    f"SHA-256 {t['sha256'][:16]}…"])
     st.append(_table([rows[0]] + [[P(x, S.cell), P(y, S.cell)] for x, y in rows[1:]], [5 * cm, W - 5 * cm]))
     st.append(Spacer(1, 8))
     st.append(P(f"Expediente emitido por {doc['instancia']['nombre']} ({doc['instancia']['url']}) el "

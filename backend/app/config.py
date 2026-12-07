@@ -70,6 +70,26 @@ class Settings:
     signing_key_b64: str | None = field(default_factory=lambda: os.getenv("SIGNING_KEY_B64") or None)
     clock_skew_tolerance_s: int = field(default_factory=lambda: int(os.getenv("CLOCK_SKEW_TOLERANCE_S", "300")))
     environment: str = field(default_factory=lambda: os.getenv("ENVIRONMENT", "development"))
+    # Correo. MAIL_PROVIDER: brevo (API por HTTPS, sirve en Render gratuito, que bloquea SMTP), smtp o registro
+    # (no envía; deja el correo en la bandeja de salida). Sin proveedor configurado se usa «registro».
+    mail_provider: str = field(default_factory=lambda: (os.getenv("MAIL_PROVIDER") or (
+        "brevo" if os.getenv("BREVO_API_KEY") else "smtp" if os.getenv("SMTP_HOST") else "registro")).strip().lower())
+    mail_from: str = field(default_factory=lambda: os.getenv("MAIL_FROM", ""))
+    mail_from_name: str = field(default_factory=lambda: os.getenv("MAIL_FROM_NAME", "SAT-GRD"))
+    brevo_api_key: str | None = field(default_factory=lambda: os.getenv("BREVO_API_KEY") or None)
+    smtp_host: str | None = field(default_factory=lambda: os.getenv("SMTP_HOST") or None)
+    smtp_port: int = field(default_factory=lambda: int(os.getenv("SMTP_PORT", "587")))
+    smtp_user: str | None = field(default_factory=lambda: os.getenv("SMTP_USER") or None)
+    smtp_password: str | None = field(default_factory=lambda: os.getenv("SMTP_PASSWORD") or None)
+    smtp_security: str = field(default_factory=lambda: os.getenv("SMTP_SECURITY", "starttls").lower())  # starttls | ssl | none
+    # Tareas programadas: sellado de la cadena, confirmación de sellos y análisis mensual. El servidor las revisa
+    # cada SCHEDULER_INTERVAL_MIN minutos mientras está despierto; un servicio externo puede despertarlo y
+    # pedirlas con POST /api/tareas/ejecutar y la cabecera X-Cron-Token.
+    scheduler_enabled: bool = field(default_factory=lambda: _bool("SCHEDULER", True))
+    scheduler_interval_min: int = field(default_factory=lambda: int(os.getenv("SCHEDULER_INTERVAL_MIN", "30")))
+    cron_token: str | None = field(default_factory=lambda: os.getenv("CRON_TOKEN") or None)
+    monthly_day: int = field(default_factory=lambda: int(os.getenv("MONTHLY_DAY", "3")))
+    anchor_min_hours: float = field(default_factory=lambda: float(os.getenv("ANCHOR_MIN_HOURS", "20")))
 
     def __post_init__(self) -> None:
         if self.secret_key == _DEV_SECRET:
