@@ -108,7 +108,7 @@ with sync_playwright() as p:
         expect(page.get_by_text("Regla guardada")).to_be_visible()
 
         step(5, "Asociar observaciones (dos fechas distintas) y generar alerta reproducible")
-        page.get_by_role("tab", name="Observaciones y línea de tiempo").click()
+        page.get_by_role("tab", name="Registros", exact=True).click()
         for days, val in ((120, "0"), (15, "-14.5")):
             page.get_by_role("button", name="+ Registrar observación").click()
             page.get_by_label("Variable *").fill("desplazamiento_vertical_mm")
@@ -144,7 +144,7 @@ with sync_playwright() as p:
 
         step(12, "Confirmar la alerta")
         page.get_by_label(re.compile("Comentario")).fill("Verificado en campo")
-        page.get_by_role("button", name="→ Confirmada").click()
+        page.get_by_role("button", name="Confirmar", exact=True).click()
         expect(page.locator(".notice.ok")).to_contain_text("Confirmada")
 
         step(14, "Consultar el historial")
@@ -166,7 +166,7 @@ with sync_playwright() as p:
         step(16, "Recargar sin perder información")
         page.reload()
         expect(page.get_by_role("heading", name=re.compile("E2E Talud kilómetro 4"))).to_be_visible()
-        page.get_by_role("tab", name="Observaciones y línea de tiempo").click()
+        page.get_by_role("tab", name="Registros", exact=True).click()
         expect(page.locator(".timeline li")).to_have_count(2)
 
         step(17, "Comparador de imágenes con datos SIMULADOS de litoral")

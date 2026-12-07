@@ -38,3 +38,10 @@ Subtle only: 120–200ms transitions on hover/focus, spinner for loading, pulse 
 - Accessible contrast (WCAG AA), focus outlines visible.
 - Numbers tabular. Hashes in monospace, wrapped or truncated with middle ellipsis.
 - Mobile capture screen: thumb-reachable primary button, works one-handed, large touch targets (≥ 48px).
+
+## Patterns (added December 2026)
+- **Tool card** (`ToolCard` in `frontend/src/components/Monitor.tsx`): 32px icon tile in `--brand-soft`, title 0.98rem/600 in `--ink`, status pill on the right (mono, uppercase, tones ok/off/wait/warn from status tokens), one explanatory paragraph, details as a two-column definition list, actions in a footer row separated by `--line`. Primary action filled, the rest outlined, link-like actions as ghost. Used for every area tool: signed case file, monthly analysis, timelapse, Bitcoin seals.
+- **Area tools section**: titled section ("Herramientas del área") after the timeline panels, 2×2 grid on desktop, one column under 900px. A row of status chips above the timeline links to it, so tools are discoverable without scrolling.
+- **Decision buttons are verbs** ("Confirmar", "Descartar", "Poner en revisión"), never the target state with an arrow.
+- **Page flow on detail pages**: left column explains (what happened, evidence, why it matters), right column acts (field check, decide, history).
+- **Severity and seasonal verdicts use the status tokens** (`--ok`, `--info`, `--prev`, `--high`), so the light theme gets the darkened tones; never hard-coded dark-theme hexes.

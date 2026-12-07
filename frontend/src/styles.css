@@ -494,7 +494,7 @@ g[transform] > .v-label { fill: var(--ink2); }
 
 /* Datos del área: lo normal del sitio frente a la fecha elegida */
 .dz { --sev: var(--muted); margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
-.dz.sev-normal { --sev: #34d399; } .dz.sev-mejor { --sev: #60a5fa; } .dz.sev-atencion { --sev: #fbbf24; } .dz.sev-grave { --sev: #f87171; }
+.dz.sev-normal { --sev: var(--ok); } .dz.sev-mejor { --sev: var(--info); } .dz.sev-atencion { --sev: var(--prev); } .dz.sev-grave { --sev: var(--high); }
 .dz-hero { position: relative; padding: 14px 16px 14px 18px; border-radius: 10px; background: color-mix(in srgb, var(--sev) 11%, transparent); border: 1px solid color-mix(in srgb, var(--sev) 35%, transparent); }
 .dz-hero::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 3px 3px 0; background: var(--sev); }
 .dz-pill { display: inline-block; font: 600 .68rem var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--sev); }
@@ -669,28 +669,29 @@ g[transform] > .v-label { fill: var(--ink2); }
 
 /* ¿Es normal para esta época del año? */
 .tl-season { margin-top: 12px; }
-.season-body { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.4fr); gap: 14px; align-items: start; padding: 4px 2px; }
+.season-body { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.4fr); gap: 24px; align-items: center; padding: 18px 20px 14px; }
+.season-legend { padding: 0 20px 16px; }
 @media (max-width: 760px) { .season-body { grid-template-columns: 1fr; } }
 .season-verdict p { margin: 8px 0 0; }
-.season-normal .dz-pill { background: rgba(52, 211, 153, .15); color: var(--ok); }
-.season-inusual .dz-pill { background: rgba(245, 158, 11, .15); color: var(--prev); }
-.season-muy_inusual .dz-pill { background: rgba(248, 113, 113, .18); color: var(--high); }
+.tl-season .dz-pill { padding: 3px 9px; border-radius: 99px; font-size: .7rem; }
+.season-verdict p:first-of-type { font-size: .95rem; line-height: 1.5; color: var(--ink); }
+.season-normal .dz-pill { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.season-inusual .dz-pill { background: color-mix(in srgb, var(--prev) 14%, transparent); color: var(--prev); }
+.season-muy_inusual .dz-pill { background: color-mix(in srgb, var(--high) 14%, transparent); color: var(--high); }
 .season-sin_referencia .dz-pill { background: rgba(148, 163, 184, .15); color: var(--muted); }
 .season-chart { width: 100%; height: auto; }
-.season-chart .s-band { fill: rgba(56, 189, 248, .3); stroke: rgba(56, 189, 248, .45); stroke-width: 1; }
-.season-chart .s-med { stroke: rgba(56, 189, 248, .7); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.season-chart .s-year { stroke: var(--text, #e5e7eb); stroke-width: 2; }
-.season-chart .s-pt { fill: var(--text, #e5e7eb); }
+.season-chart .s-band { fill: color-mix(in srgb, var(--brand) 22%, transparent); stroke: color-mix(in srgb, var(--brand) 45%, transparent); stroke-width: 1; }
+.season-chart .s-med { stroke: var(--brand); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.season-chart .s-year { stroke: var(--ink); stroke-width: 2; }
+.season-chart .s-pt { fill: var(--ink); }
 .season-chart .s-pt.c-inusual { fill: var(--prev, #f59e0b); } .season-chart .s-pt.c-muy_inusual { fill: var(--high, #f87171); }
 .season-chart .s-pt.on { stroke: #fff; stroke-width: 2; }
 .season-chart .s-ax { fill: var(--muted, #94a3b8); font-size: 11px; }
 .season-legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0 0; }
 .season-legend i { display: inline-block; width: 16px; height: 8px; margin-right: 5px; vertical-align: middle; }
-.sw-band { background: rgba(56, 189, 248, .35); } .sw-med { border-top: 2px dashed rgba(56, 189, 248, .7); height: 0 !important; } .sw-year { background: var(--text, #e5e7eb); height: 2px !important; }
+.sw-band { background: color-mix(in srgb, var(--brand) 30%, transparent); } .sw-med { border-top: 2px dashed var(--brand); height: 0 !important; } .sw-year { background: var(--ink); height: 2px !important; }
 
 /* Análisis mensual, timelapse y sellos de la cadena (OBSERVAR) */
-.mon-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 12px; }
-.mon-block p { margin: 4px 0 8px; }
 .mon-tl { display: block; max-width: 100%; margin-top: 10px; border-radius: 8px; }
 .warn-text { color: var(--prev, #f59e0b); }
 .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; white-space: nowrap; }
@@ -703,3 +704,48 @@ g[transform] > .v-label { fill: var(--ink2); }
 /* Vista satelital y vista gráfica: misma escala, centradas en su recuadro */
 .tl-panel-b:has(> .tl-sat), .tl-panel-b:has(> .vec) { display: flex; flex-direction: column; justify-content: center; }
 .vec svg { display: block; width: 100%; height: auto; }
+
+/* Herramientas del área: una sección con tarjetas del mismo formato */
+.tools { margin: 28px 0 18px; scroll-margin-top: 110px; }
+.tools-h h2 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.tools-h p { margin: 4px 0 14px; color: var(--muted); font-size: .88rem; }
+.tools-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+@media (max-width: 900px) { .tools-grid { grid-template-columns: 1fr; } }
+.tools-grid > .card { margin: 0; }
+.tool { display: flex; flex-direction: column; }
+.tool-h { display: flex; align-items: center; gap: 10px; padding: 14px 18px 0; }
+.tool-h h3 { margin: 0; font-size: .98rem; font-weight: 600; color: var(--ink); text-transform: none; letter-spacing: 0; flex: 1; }
+.tool-ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--brand-soft); color: var(--brand-strong); flex: none; }
+.tool-st { font: 600 .7rem var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 3px 9px; border-radius: 99px; white-space: nowrap; border: 1px solid transparent; }
+.tool-st.t-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.tool-st.t-off { color: var(--muted); background: var(--panel2); border-color: var(--line); }
+.tool-st.t-wait { color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); border-color: color-mix(in srgb, var(--info) 30%, transparent); }
+.tool-st.t-warn { color: var(--prev); background: color-mix(in srgb, var(--prev) 12%, transparent); }
+.tool-b { padding: 10px 18px 4px; flex: 1; font-size: .88rem; color: var(--ink2); }
+.tool-b > p { margin: 0 0 10px; line-height: 1.5; }
+.tool-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--line); margin-top: 8px; }
+.tool-a2 { display: inline-flex; gap: 8px; margin-left: auto; }
+.tool-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; font-size: .84rem; }
+.tool-dl dt { color: var(--muted); }
+.tool-dl dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.tool-warn { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; font-size: .82rem; color: var(--ink2); background: color-mix(in srgb, var(--prev) 10%, transparent); border-left: 3px solid var(--prev); }
+.tool-opts { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.tool-opts label { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--muted); }
+.tool-opts select { padding: 4px 8px; }
+.tool .exp-pub { margin: 4px 0 10px; }
+.tool .exp-list h4 { margin: 8px 0 4px; font-size: .84rem; }
+.switch span { font-weight: 500; font-size: .9rem; }
+
+/* Franja de estado de las herramientas, arriba de la línea de tiempo */
+.tools-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.tools-sum .chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .8rem; color: var(--ink2); background: var(--panel); border: 1px solid var(--line2); border-radius: 99px; padding: 5px 12px; cursor: pointer; transition: border-color .12s, background .12s; }
+.tools-sum .chip:hover { border-color: var(--brand); }
+.tools-sum .chip b { font-weight: 600; color: var(--muted); }
+.tools-sum .chip.on b { color: var(--ok); }
+.tools-sum .chip svg { color: var(--brand-strong); }
+
+/* Detalles: fecha de la pista sin cortes, tablas anchas con desplazamiento */
+.tl-date { white-space: nowrap; }
+.tl-cursor.end span { transform: translateX(-100%); } .tl-cursor.start span { transform: none; }
+.tbl-scroll { overflow-x: auto; }
+.tl-story h2 { text-wrap: balance; }

@@ -7,7 +7,8 @@ import EnvironmentTab from "../components/Environment";
 import Participants from "../components/Participants";
 import TimelineTab from "../components/Timeline";
 import ImageCompare from "../components/ImageCompare";
-import MonitorBar from "../components/Monitor";
+import AreaTools, { ToolCard, ToolsSummary } from "../components/Monitor";
+import { FileCheck2 } from "lucide-react";
 import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
 import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, ResultBadge, SimBadge, Tabs, useNotice } from "../components/ui";
 import { useAuth, useRefresh, useTime } from "../context";
@@ -25,6 +26,8 @@ const VARIABLES: [string, string, string][] = [
   ["superficie_agua", "", L("Superficie de agua (polígono)", "Water surface (polygon)")],
 ];
 
+const GEOM: Record<string, string> = { Polygon: L("Polígono", "Polygon"), MultiPolygon: L("Varios polígonos", "Multipolygon"), LineString: L("Línea", "Line"), MultiLineString: L("Varias líneas", "Multiline"), Point: L("Punto", "Point") };
+
 export default function AreaDetail() {
   const { id } = useParams();
   const area = useAsync(() => api.get<Area>(`/areas/${id}`), [id]);
@@ -37,13 +40,13 @@ export default function AreaDetail() {
     <div className="page-h">
       <p className="crumbs"><Link to="/areas">{L("Áreas", "Areas")}</Link> / {a.code}</p>
       <h1>{a.name} <SimBadge show={a.is_simulated} /></h1>
-      <p className="muted">{DOMAIN[a.domain]} · {a.geometry_type} · {a.observation_type || L("sin tipo", "no type")} · {a.stats?.observaciones ?? 0} {L("observaciones", "observations")} · {a.stats?.alertas_activas ?? 0} {L("alertas activas", "active alerts")}</p>
+      <p className="muted">{DOMAIN[a.domain]} · {GEOM[a.geometry_type] ?? a.geometry_type} · {a.observation_type || L("sin tipo", "no type")} · {a.stats?.observaciones ?? 0} {L("observaciones", "observations")} · {a.stats?.alertas_activas ?? 0} {L("alertas activas", "active alerts")}</p>
     </div>
     <Tabs initial={(a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
-      { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <TimelineTab a={a} footer={<><ExpedienteBar a={a} /><MonitorBar a={a} /></>} /> },
+      { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <><ToolsSummary a={a} /><TimelineTab a={a} footer={<AreaTools a={a} expediente={<ExpedienteBar a={a} />} />} /></> },
       { id: "gente", label: L("Participantes", "Participants"), content: () => <Participants a={a} /> },
       { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
-      { id: "obs", label: L("Observaciones y línea de tiempo", "Observations and records"), content: () => <Observations a={a} onChange={area.reload} /> },
+      { id: "obs", label: L("Registros", "Records"), content: () => <Observations a={a} onChange={area.reload} /> },
       { id: "env", label: L("Clima y relieve", "Climate and relief"), content: () => <EnvironmentTab a={a} /> },
       { id: "cmp", label: L("Comparar fechas", "Compare dates"), content: () => <Compare a={a} /> },
       { id: "ind", label: L("Indicadores", "Indicators"), content: () => <Indicators a={a} cat={catIdx} /> },
@@ -499,18 +502,14 @@ function ExpedienteBar({ a }: { a: Area }) {
     catch (e) { notice.err((e as Error).message); }
   };
   const active = (pubs.data ?? []).filter((p) => !p.retirado_en);
-  return <section className="card exp-bar">
-    <div className="exp-main">
-      <div>
-        <b>{L("Expediente firmado de esta área", "Signed case file for this area")}</b>
-        <p className="small muted">{L("Lleva la línea de tiempo, las imágenes de satélite, las fotos de campo, la vista gráfica y las cifras, con la cadena de registros y la firma. Se comprueba en VERIFICAR, sin cuenta.", "It carries the timeline, satellite images, field photos, graphic view and figures, with the chain of records and the signature. It is checked in VERIFY, without an account.")}</p>
-      </div>
-      <div className="row gap wrap">
-        <button className="btn" disabled={busy} onClick={dl}>{L("Exportar (ZIP)", "Export (ZIP)")}</button>
-        {canWrite && <button className="btn primary" disabled={busy} onClick={() => setOpen(!open)}>{L("Publicar en VERIFICAR", "Publish to VERIFY")}</button>}
-        <a className="btn" href="/verificador.html">{L("Abrir VERIFICAR", "Open VERIFY")}</a>
-      </div>
-    </div>
+  return <ToolCard icon={<FileCheck2 size={18} />} title={L("Expediente firmado", "Signed case file")}
+    status={active.length ? L(`${active.length} publicado${active.length > 1 ? "s" : ""}`, `${active.length} published`) : L("Sin publicar", "Not published")} tone={active.length ? "ok" : "off"}
+    actions={<>
+      {canWrite && <button className="btn sm primary" disabled={busy} onClick={() => setOpen(!open)} aria-expanded={open}>{L("Publicar en VERIFICAR", "Publish to VERIFY")}</button>}
+      <button className="btn sm" disabled={busy} onClick={dl}>{busy ? L("Preparando…", "Preparing…") : L("Descargar ZIP", "Download ZIP")}</button>
+      <a className="btn sm ghost" href="/verificador.html">{L("Abrir VERIFICAR", "Open VERIFY")}</a>
+    </>}>
+    <p>{L("Reúne la línea de tiempo, las imágenes, las fotos de campo, las cifras, el timelapse y las inspecciones, con la cadena de registros y la firma. Cualquiera lo comprueba en VERIFICAR, sin cuenta.", "It gathers the timeline, images, field photos, figures, timelapse and inspections, with the chain of records and the signature. Anyone checks it in VERIFY, without an account.")}</p>
     {notice.node}
     {open && <div className="exp-pub">
       <p className="small">{L("Publicar guarda una copia congelada del expediente tal como está ahora y la deja pública: aparece en el listado de VERIFICAR y cualquiera puede descargarla y comprobarla, sin cuenta. Los datos que lleguen después no cambian esta copia.", "Publishing stores a frozen copy of the case file as it is now and makes it public: it appears in the VERIFY list and anyone can download and check it, without an account. Data that arrives later does not change this copy.")}</p>
@@ -531,7 +530,7 @@ function ExpedienteBar({ a }: { a: Area }) {
         </>}
       </li>)}</ul>
     </div>}
-  </section>;
+  </ToolCard>;
 }
 
 /** Lo que la comunidad solicita: va firmado dentro del expediente (sección 16). */

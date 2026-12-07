@@ -11,6 +11,12 @@ import type { Alert, Area, Observation } from "../types";
 import { EvidenceLink } from "./AreaDetail";
 import InspectionsCard from "../components/Inspections";
 
+/** Botones de decisión como verbos: lo que la persona hace, no el estado al que pasa la alerta. */
+const ACT: Record<string, string> = {
+  en_revision: L("Poner en revisión", "Put under review"), confirmada: L("Confirmar", "Confirm"), descartada: L("Descartar", "Dismiss"),
+  asignada: L("Marcar asignada", "Mark assigned"), en_intervencion: L("Iniciar intervención", "Start intervention"), resuelta: L("Marcar resuelta", "Mark resolved"),
+};
+
 const ACTION: Record<string, string> = {
   creada: L("creada", "created"), estado: L("estado", "status"), asignacion: L("asignación", "assignment"), comentario: L("comentario", "comment"),
   repeticion: L("repetición", "repeated"), inspeccion_solicitada: L("inspección pedida", "inspection requested"),
@@ -43,7 +49,7 @@ export default function AlertDetail() {
       <div className="row gap"><LevelBadge level={a.level} /><AlertStatusBadge s={a.status} /><span className="muted">{ALERT_TYPE[a.alert_type] ?? a.alert_type} · {L("creada", "created")} {fmtDate(a.created_at, true)} · {L("área", "area")} <Link to={`/areas/${a.area_id}`}>{a.area_name}</Link></span></div>
     </div>
     {notice.node}
-    <div className="grid-2">
+    <div className="grid-2 alert-cols">
       <div>
         <Card title={L("Descripción y valores", "Description and values")}>
           <p>{a.description}</p>
@@ -58,16 +64,26 @@ export default function AlertDetail() {
           </dl>
           <div className="reco"><b>{L("Acción recomendada (automática, no aprobada):", "Recommended action (automatic, not approved):")}</b> {a.recommended_action}</div>
         </Card>
+        <Card title={L("Evidencia que originó la alerta", "Evidence that triggered the alert")}>
+          {area.data && <MapView areas={[area.data]} alerts={[a]} overlays={overlays} fitBbox={area.data.bbox} height={300} />}
+          <div className="tbl-scroll"><table className="tbl compact"><thead><tr><th>{L("Fecha adquisición", "Acquisition date")}</th><th>{L("Variable", "Variable")}</th><th>{L("Valor", "Value")}</th><th>{L("Calidad", "Quality")}</th><th>{L("Naturaleza", "Nature")}</th><th>{L("Archivo", "File")}</th></tr></thead>
+            <tbody>{evidence.map((o) => <tr key={o.id}><td>{fmtDate(o.acquisition_date, true)}</td><td>{o.variable}</td><td>{o.value !== null ? `${fmtNum(o.value)} ${o.unit}` : o.geometry?.type}</td><td>{QUALITY[o.quality]}</td><td className="small">{NATURE[o.nature]}</td>
+              <td>{o.evidence.map((e) => <EvidenceLink key={e.id} id={e.id} name={e.filename} />)}</td></tr>)}</tbody></table></div>
+          <p className="small muted">{L("Observaciones de entrada del cálculo que activó la regla.", "Input observations of the calculation that triggered the rule.")} <Link to={`/areas/${a.area_id}`}>{L("Ver todas en la ficha del área", "See all in the area profile")}</Link>.</p>
+        </Card>
         <Card title={L("Por qué tiene esta prioridad", "Why it has this priority")}>
           <p><b>{a.priority.puntuacion} {L("puntos", "points")}</b>{a.priority.regla_de_seguridad && <> · <b className="danger-text">{a.priority.regla_de_seguridad}</b></>}</p>
           <table className="tbl compact"><tbody>{a.priority.componentes.map((c, i) => <tr key={i}><td>{c.componente}</td><td>{String(c.valor)}</td><td>{c.aporte > 0 ? "+" : ""}{c.aporte}</td></tr>)}</tbody></table>
           {a.priority.informacion_faltante.length > 0 && <p className="small"><b>{L("Información necesaria:", "Information needed:")}</b> {a.priority.informacion_faltante.join("; ")}</p>}
           <p className="small muted">{a.priority.nota}</p>
         </Card>
-        {canWrite && <Card title={L("Seguimiento", "Follow-up")}>
+      </div>
+      <div>
+        <InspectionsCard alert={a} onChange={() => { al.reload(); bump(); }} />
+        {canWrite && <Card title={L("Decidir", "Decide")}>
           <Field label={L("Comentario (obligatorio para confirmar o descartar)", "Comment (required to confirm or dismiss)")}><textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
           <div className="row gap wrap">
-            {(ALERT_NEXT[a.status] ?? []).map((s) => <button key={s} className={`btn sm ${s === "confirmada" ? "primary" : s === "descartada" ? "danger" : ""}`} onClick={() => setStatus(s)}>→ {ALERT_STATUS[s]}</button>)}
+            {(ALERT_NEXT[a.status] ?? []).map((s) => <button key={s} className={`btn sm ${s === "confirmada" ? "primary" : s === "descartada" ? "danger" : ""}`} onClick={() => setStatus(s)}>{ACT[s] ?? `→ ${ALERT_STATUS[s]}`}</button>)}
             <button className="btn sm" disabled={!comment.trim()} onClick={() => act(() => api.post(`/alerts/${a.id}/comments`, { comment }), L("Comentario añadido", "Comment added"))}>{L("Solo comentar", "Comment only")}</button>
           </div>
           <div className="row gap">
@@ -75,16 +91,6 @@ export default function AlertDetail() {
             <button className="btn sm" disabled={!assignee.trim()} onClick={() => act(() => api.post(`/alerts/${a.id}/assign`, { assignee }), L("Responsable asignado", "Owner assigned"))}>{L("Asignar", "Assign")}</button>
           </div>
         </Card>}
-      </div>
-      <div>
-        <InspectionsCard alert={a} onChange={() => { al.reload(); bump(); }} />
-        <Card title={L("Evidencia que originó la alerta", "Evidence that triggered the alert")}>
-          {area.data && <MapView areas={[area.data]} alerts={[a]} overlays={overlays} fitBbox={area.data.bbox} height={300} />}
-          <table className="tbl compact"><thead><tr><th>{L("Fecha adquisición", "Acquisition date")}</th><th>{L("Variable", "Variable")}</th><th>{L("Valor", "Value")}</th><th>{L("Calidad", "Quality")}</th><th>{L("Naturaleza", "Nature")}</th><th>{L("Archivo", "File")}</th></tr></thead>
-            <tbody>{evidence.map((o) => <tr key={o.id}><td>{fmtDate(o.acquisition_date, true)}</td><td>{o.variable}</td><td>{o.value !== null ? `${fmtNum(o.value)} ${o.unit}` : o.geometry?.type}</td><td>{QUALITY[o.quality]}</td><td className="small">{NATURE[o.nature]}</td>
-              <td>{o.evidence.map((e) => <EvidenceLink key={e.id} id={e.id} name={e.filename} />)}</td></tr>)}</tbody></table>
-          <p className="small muted">{L("Observaciones de entrada del cálculo que activó la regla.", "Input observations of the calculation that triggered the rule.")} <Link to={`/areas/${a.area_id}`}>{L("Ver todas en la ficha del área", "See all in the area profile")}</Link>.</p>
-        </Card>
         <Card title={L("Historial de la alerta", "Alert history")}>
           <ol className="events">{a.events.map((e) => <li key={e.id}><span className="nowrap small">{fmtDate(e.at, true)}</span> <b>{ACTION[e.action] ?? e.action}</b>{e.to_status && ` → ${ALERT_STATUS[e.to_status]}`} · {e.user_name}{e.comment && <div className="small">{e.comment}</div>}</li>)}</ol>
         </Card>

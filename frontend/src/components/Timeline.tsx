@@ -249,7 +249,7 @@ function Track({ keys, events, cur, setCur, series, alerts, playing, onPlay, onS
         {alerts.map((al) => <line key={al.id} className="tl-alertline" x1={x(toTs(al.created_at)) * 10} x2={x(toTs(al.created_at)) * 10} y1={0} y2={60} vectorEffect="non-scaling-stroke" />)}
       </svg>}
       {series.length > 1 && <div className="tl-dots">{series.map((p) => <i key={p.t} style={{ left: `${x(p.t)}%`, top: `${(y(p.v) / 60) * 100}%` }} className={curPt === p ? "on" : ""} />)}</div>}
-      <div className="tl-cursor" style={{ left: `${x(cur)}%` }}><span className="mono">{dia(cur)}</span></div>
+      <div className={`tl-cursor${x(cur) > 90 ? " end" : x(cur) < 10 ? " start" : ""}`} style={{ left: `${x(cur)}%` }}><span className="mono">{dia(cur)}</span></div>
     </div>
   </section>;
 }

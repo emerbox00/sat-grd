@@ -139,7 +139,7 @@ with sync_playwright() as p:
         dp.get_by_role("button", name="Entrar").click()
         expect(dp.get_by_role("heading", name="Resumen general")).to_be_visible()
         dp.goto(args.url + f"/areas/{aid}")
-        dp.get_by_role("tab", name="Observaciones y línea de tiempo").click()
+        dp.get_by_role("tab", name="Registros", exact=True).click()
         expect(dp.locator(".timeline li", has_text="Captura en campo")).to_have_count(2)
         expect(dp.get_by_text("✔ hash del teléfono").first).to_be_visible()
         dp.screenshot(path=SHOTS / "c3_ficha_capturas.png", full_page=True)
