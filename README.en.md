@@ -12,6 +12,9 @@ It runs on Render's free plan: it sleeps after 15 minutes without visits, takes 
 
 Fingerprint of the key this demo signs dossiers with: `F6A9 5961 A5B3 2A2E 50AA F6C0 2710 603F`. Compare it with the one the verifier shows.
 
+
+User guide, in Spanish and English with screenshots: https://sat-grd.onrender.com/guia
+
 ## What it does today
 
 - **Offline field capture from a phone.** Photo, GPS position, date and time, and a short note, linked to a monitored area. The phone computes the SHA-256 of the photo at the moment of capture. Everything is stored on the phone and synced when a connection is available. It is an installable web app (PWA), with no app store involved.

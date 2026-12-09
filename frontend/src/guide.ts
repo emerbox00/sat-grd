@@ -1,0 +1,270 @@
+import { L } from "./i18n";
+
+/** Guía de uso de SAT-GRD, en español e inglés. Se muestra en /guia.
+ *  Cada sección es un módulo o un tema; cada paso tiene su propio ancla (#id) para enlazarlo desde la pantalla
+ *  donde se usa. Las capturas están en public/guia/<idioma>/<img>.webp y se regeneran con
+ *  e2e/capturas_guia.py cuando cambia la interfaz. */
+
+export type GuideStep = { id: string; h: string; p: string[]; img?: string; alt?: string; tip?: string; mobile?: boolean };
+export type GuideSection = { id: string; mod?: "observar" | "capturar" | "verificar"; h: string; intro: string; steps: GuideStep[] };
+
+export const GUIDE: GuideSection[] = [
+  {
+    id: "empezar",
+    h: L("Antes de empezar", "Before you start"),
+    intro: L("SAT-GRD funciona en el navegador, en computador o en celular, y no hay que instalar nada para usarlo. Esto es lo que conviene saber antes del primer paso.",
+      "SAT-GRD runs in the browser, on a computer or a phone, and there is nothing to install to use it. This is what is worth knowing before the first step."),
+    steps: [
+      {
+        id: "modulos", h: L("Tres módulos para tres tareas", "Three modules for three tasks"),
+        p: [
+          L("OBSERVAR es la mesa de trabajo: allí se crean las áreas, se revisa la línea de tiempo y se atienden las alertas. Se usa mejor en un computador.",
+            "OBSERVE is the workbench: areas are created there, the timeline is reviewed and alerts are handled. It works best on a computer."),
+          L("CAPTURAR es para el terreno. Desde el celular se toman fotos que quedan con su ubicación, su hora y una huella digital que permite saber si alguien las cambió después.",
+            "CAPTURE is for the field. Photos are taken from the phone and keep their location, their time and a digital fingerprint that shows whether anyone changed them later."),
+          L("VERIFICAR lo puede usar cualquiera, sin cuenta. Sirve para comprobar que un expediente que alguien le entregó es el mismo que registró el sistema.",
+            "VERIFY can be used by anyone, without an account. It checks that a case file someone handed you is the same one the system recorded."),
+        ],
+      },
+      {
+        id: "cuenta", h: L("Crear una cuenta y elegir un rol", "Create an account and choose a role"),
+        p: [
+          L("Para OBSERVAR y CAPTURAR hace falta una cuenta. Al registrarse se indica qué quiere hacer: el rol de capturador permite tomar fotos y el de observador permite crear áreas y analizarlas. Una misma persona puede tener los dos.",
+            "OBSERVE and CAPTURE need an account. When you sign up you say what you want to do: the capturer role lets you take photos and the observer role lets you create and analyse areas. One person can have both."),
+          L("Algunos roles los aprueba la administración. Mientras tanto la cuenta queda en espera, y en Mi cuenta se ve qué está pendiente.",
+            "Some roles are approved by the administration. Until then the account waits, and My account shows what is pending."),
+        ],
+        tip: L("El idioma se cambia con los botones ES y EN, arriba a la derecha. Se guarda en el navegador para los tres módulos.",
+          "Change the language with the ES and EN buttons at the top right. It is saved in the browser for all three modules."),
+      },
+    ],
+  },
+  {
+    id: "recorrido",
+    h: L("El recorrido completo", "The whole journey"),
+    intro: L("Así se conecta todo, desde que alguien nota un cambio en su territorio hasta que una autoridad recibe un expediente que puede comprobar por su cuenta. Cada paso tiene su explicación detallada más abajo.",
+      "This is how it all connects, from the moment someone notices a change in their territory until an authority receives a case file it can check for itself. Each step is explained in detail further down."),
+    steps: [
+      { id: "r1", h: L("1. Se delimita el lugar", "1. The place is outlined"), img: "area-nueva",
+        alt: L("Mapa con el contorno de un área dibujado", "Map with the outline of an area drawn on it"),
+        p: [L("En OBSERVAR se busca el sitio en el mapa y se dibuja su contorno. Ese contorno es el área: todo lo que el sistema mida o reciba se refiere a ella.",
+          "In OBSERVE you find the site on the map and draw its outline. That outline is the area: everything the system measures or receives refers to it.")] },
+      { id: "r2", h: L("2. El satélite cuenta el pasado", "2. The satellite tells the past"), img: "linea-tiempo",
+        alt: L("Línea de tiempo con imagen de satélite y vista gráfica", "Timeline with a satellite image and a graphic view"),
+        p: [L("El sistema busca las imágenes de satélite del área desde 2018 y mide en cada una la orilla, el verdor, el agua o el suelo desnudo. Así se ve cómo estaba el lugar antes de que nadie tomara una foto.",
+          "The system looks up satellite images of the area since 2018 and measures the shoreline, greenness, water or bare soil in each one. That shows how the place was before anyone took a photo.")] },
+      { id: "r3", h: L("3. La gente aporta lo que ve", "3. People add what they see"), img: "captura", mobile: true,
+        alt: L("Pantalla de captura en un celular", "Capture screen on a phone"),
+        p: [L("Quienes viven o pasan por el lugar toman fotos con CAPTURAR. Cada foto entra a la línea de tiempo junto a la imagen de satélite de esa fecha.",
+          "People who live in or pass through the place take photos with CAPTURE. Each photo enters the timeline next to that date's satellite image.")] },
+      { id: "r4", h: L("4. Un cambio grande abre una alerta", "4. A large change opens an alert"), img: "alerta",
+        alt: L("Detalle de una alerta con la decisión y la inspección", "Alert detail with the decision and the inspection"),
+        p: [L("Cuando una cifra se sale de lo esperado, aparece una alerta. Alguien la revisa, puede pedir una foto de campo para confirmarla y deja escrita su decisión.",
+          "When a figure goes beyond what is expected, an alert appears. Someone reviews it, can ask for a field photo to confirm it and writes down the decision.")] },
+      { id: "r5", h: L("5. Todo queda en un expediente firmado", "5. Everything goes into a signed case file"), img: "herramientas",
+        alt: L("Herramientas del área con el expediente firmado", "Area tools with the signed case file"),
+        p: [L("Las fotos, las cifras y las decisiones se encadenan una tras otra y se firman. El expediente se descarga como ZIP o se publica con un enlace.",
+          "Photos, figures and decisions are chained one after another and signed. The case file is downloaded as a ZIP or published with a link.")] },
+      { id: "r6", h: L("6. Cualquiera lo comprueba", "6. Anyone can check it"), img: "verificar",
+        alt: L("Resultado de VERIFICAR con todas las comprobaciones en verde", "VERIFY result with every check in green"),
+        p: [L("Quien recibe el expediente lo abre en VERIFICAR. Las comprobaciones corren en su propio navegador, así que no necesita confiar en quien se lo entregó.",
+          "Whoever receives the case file opens it in VERIFY. The checks run in their own browser, so they do not need to trust whoever handed it over.")] },
+    ],
+  },
+  {
+    id: "observar", mod: "observar",
+    h: L("OBSERVAR, paso a paso", "OBSERVE, step by step"),
+    intro: L("OBSERVAR tiene un menú a la izquierda. En Áreas están los lugares que se siguen, en Alertas lo que necesita revisión y en el Mapa todo junto. Casi todo el trabajo pasa dentro de un área.",
+      "OBSERVE has a menu on the left. Areas holds the places being followed, Alerts what needs review and the Map everything together. Most of the work happens inside an area."),
+    steps: [
+      {
+        id: "crear-area", h: L("Crear un área", "Create an area"), img: "area-nueva",
+        alt: L("Formulario de área nueva con el mapa y el polígono dibujado", "New area form with the map and the drawn polygon"),
+        p: [
+          L("Entre a Áreas y pulse «+ Nueva área». Busque el lugar por nombre o escriba sus coordenadas, y elija cómo dibujarlo: un polígono para una zona, una línea para un tramo de costa o de río, un punto para una estructura.",
+            "Go to Areas and press “+ New area”. Search the place by name or type its coordinates, and choose how to draw it: a polygon for a zone, a line for a stretch of coast or river, a point for a structure."),
+          L("Después llene el nombre y la categoría. La categoría importa porque decide qué indicadores calcula el sistema: una costa mide la orilla, un cultivo mide el verdor.",
+            "Then fill in the name and the category. The category matters because it decides which indicators the system computes: a coast measures the shoreline, a crop measures greenness."),
+        ],
+        tip: L("Si alguien ya creó un área en el mismo sitio, el sistema le avisa antes de guardar. Es mejor sumar fotos a esa área que tener dos.",
+          "If someone already created an area at the same site, the system warns you before saving. It is better to add photos to that area than to have two."),
+      },
+      {
+        id: "pasado", h: L("Analizar el pasado", "Analyze the past"), img: "analizar-pasado",
+        alt: L("Ventana para pedir el análisis del pasado", "Window to request the analysis of the past"),
+        p: [
+          L("Un área nueva empieza vacía. En la línea de tiempo, dentro del recuadro «Analizar el pasado», pulse «Pedir análisis», elija desde qué año y qué buscar, y pulse «Analizar». El sistema revisa una imagen de satélite por mes. Tarda unos minutos; puede seguir trabajando mientras tanto.",
+            "A new area starts empty. On the timeline, inside the “Analyze the past” box, press “Request analysis”, choose from which year and what to look for, and press “Analyze”. The system reviews one satellite image per month. It takes a few minutes; you can keep working meanwhile."),
+          L("Las imágenes ópticas no ven a través de las nubes. Para zonas muy nubladas conviene marcar también «Agua con radar», que usa Sentinel-1 y sí atraviesa la nubosidad.",
+            "Optical images cannot see through clouds. For very cloudy places it helps to also tick “Water with radar”, which uses Sentinel-1 and does see through cloud cover."),
+        ],
+      },
+      {
+        id: "linea", h: L("Leer la línea de tiempo", "Read the timeline"), img: "linea-tiempo",
+        alt: L("Línea de tiempo de un área con la imagen de satélite, la vista gráfica y los datos", "An area's timeline with the satellite image, the graphic view and the data"),
+        p: [
+          L("Arriba hay una regla con todas las fechas. Al elegir una, se muestran la imagen de satélite de ese día, una vista gráfica a la misma escala que resalta lo medido, y las fotos de campo cercanas a esa fecha.",
+            "At the top there is a ruler with every date. Choosing one shows that day's satellite image, a graphic view at the same scale that highlights what was measured, and the field photos close to that date."),
+          L("Debajo, el relato explica en palabras qué cambió frente a los primeros años y en cuánto. Las cifras siempre traen su incertidumbre: un retroceso de 12 m ± 10 m no es lo mismo que uno de 12 m ± 2 m.",
+            "Below, the story explains in words what changed against the first years and by how much. Figures always carry their uncertainty: a retreat of 12 m ± 10 m is not the same as one of 12 m ± 2 m."),
+        ],
+      },
+      {
+        id: "comparar", h: L("Comparar dos fechas", "Compare two dates"), img: "comparar",
+        alt: L("Deslizador que compara dos imágenes de satélite", "Slider comparing two satellite images"),
+        p: [
+          L("Debajo de la imagen de satélite está el botón «Comparar dos fechas con deslizador». Elija las dos fechas y arrastre la línea del centro para ver el antes y el después sobre el mismo encuadre.",
+            "Below the satellite image there is the “Compare two dates with a slider” button. Pick the two dates and drag the centre line to see before and after on the same frame."),
+        ],
+        tip: L("Compare fechas de la misma época del año. Una ciénaga en marzo y en octubre puede verse muy distinta sin que nada grave haya pasado.",
+          "Compare dates from the same time of year. A wetland in March and in October can look very different without anything serious having happened."),
+      },
+      {
+        id: "estacional", h: L("¿Es normal para esta época del año?", "Is this normal for this time of year?"), img: "estacional",
+        alt: L("Panel que compara el mes elegido con los mismos meses de otros años", "Panel comparing the chosen month with the same months of other years"),
+        p: [
+          L("Este panel compara el mes elegido con lo que se midió en ese mismo mes en los otros años. Así se separa lo que es propio de la temporada, como la sequía de cada verano, de lo que de verdad se sale de la costumbre.",
+            "This panel compares the chosen month with what was measured in that same month in the other years. That separates what belongs to the season, such as every summer's drought, from what really breaks the pattern."),
+          L("El resultado dice «normal», «inusual» o «muy inusual». Necesita al menos dos años de datos de ese mes; si no los hay, lo dice en lugar de adivinar.",
+            "The result says “normal”, “unusual” or “very unusual”. It needs at least two years of data for that month; if there are not enough, it says so instead of guessing."),
+        ],
+      },
+      {
+        id: "alertas", h: L("Revisar una alerta y pedir una inspección", "Review an alert and request an inspection"), img: "alerta",
+        alt: L("Detalle de una alerta con evidencia, inspección y decisión", "Alert detail with evidence, inspection and decision"),
+        p: [
+          L("Una alerta muestra qué cifra se salió del umbral, con qué evidencia y qué tan urgente es. Antes de decidir, puede pedir una inspección: elige a una persona con rol de capturador, escribe qué debe fotografiar y le pone una fecha límite. Esa persona la verá en su celular.",
+            "An alert shows which figure went beyond the threshold, with what evidence and how urgent it is. Before deciding you can request an inspection: choose a person with the capturer role, write what to photograph and set a deadline. That person will see it on their phone."),
+          L("Con la foto de campo en la mano, en «Decidir» se confirma o se descarta la alerta y se escribe por qué. La decisión queda en el historial con el nombre de quien la tomó.",
+            "With the field photo in hand, under “Decide” you confirm or dismiss the alert and write why. The decision stays in the history with the name of whoever made it."),
+        ],
+      },
+      {
+        id: "herramientas", h: L("Herramientas del área", "Area tools"), img: "herramientas",
+        alt: L("Tarjetas de expediente, aviso mensual, timelapse y sellos", "Cards for case file, monthly notice, timelapse and seals"),
+        p: [
+          L("Al final de la línea de tiempo están las herramientas. El expediente firmado se descarga como ZIP o se publica en VERIFICAR con un enlace que se puede compartir.",
+            "At the end of the timeline are the tools. The signed case file is downloaded as a ZIP or published in VERIFY with a link that can be shared."),
+          L("El análisis mensual revisa el área una vez al mes sin que nadie lo pida. Si activa «Recibir el aviso en mi correo», le llega un resumen con lo que encontró.",
+            "The monthly analysis reviews the area once a month without anyone asking. If you turn on “Get the notice by email”, you receive a summary of what it found."),
+          L("El timelapse arma un GIF o un video con las imágenes de satélite en orden, útil para mostrar el cambio en una reunión. Los sellos en Bitcoin dejan constancia pública de la fecha en que existía la cadena de registros.",
+            "The timelapse builds a GIF or a video with the satellite images in order, useful to show the change in a meeting. The Bitcoin seals leave public proof of the date on which the chain of records existed."),
+        ],
+      },
+    ],
+  },
+  {
+    id: "capturar", mod: "capturar",
+    h: L("CAPTURAR, paso a paso", "CAPTURE, step by step"),
+    intro: L("CAPTURAR está hecho para el celular y para lugares con mala señal. Abra sat-grd.onrender.com/captura en el navegador del teléfono.",
+      "CAPTURE is made for the phone and for places with poor signal. Open sat-grd.onrender.com/captura in the phone's browser."),
+    steps: [
+      {
+        id: "instalar", h: L("Instalarla en el celular", "Install it on the phone"),
+        p: [
+          L("Pulse «Instalar» o, en el menú del navegador, «Agregar a la pantalla de inicio». Queda como una aplicación más y abre aunque no haya internet.",
+            "Press “Install” or, in the browser menu, “Add to home screen”. It stays like any other app and opens even without internet."),
+          L("La primera vez el teléfono pide permiso para usar la cámara y la ubicación. Sin la ubicación no se puede guardar la foto, porque una foto sin lugar no sirve como prueba.",
+            "The first time, the phone asks for permission to use the camera and the location. Without the location the photo cannot be saved, because a photo with no place is useless as evidence."),
+        ],
+      },
+      {
+        id: "foto", h: L("Tomar una foto", "Take a photo"), img: "captura", mobile: true,
+        alt: L("Pantalla de captura con el área, la foto y los datos del GPS", "Capture screen with the area, the photo and the GPS data"),
+        p: [
+          L("Elija el área, pulse «Tomar foto» y espere a que el GPS marque su posición. Luego responda si es habitante o visitante del lugar, a qué distancia está de lo que fotografía, y escriba una nota corta: qué se ve, dónde exactamente y desde cuándo.",
+            "Choose the area, press “Take photo” and wait for the GPS to mark your position. Then answer whether you live there or are visiting, how far you are from what you are photographing, and write a short note: what can be seen, where exactly and since when."),
+          L("Al guardar, el teléfono calcula la huella digital (SHA-256) de la foto. El servidor calcula la suya cuando la recibe, y si no coinciden, la foto queda marcada.",
+            "When you save, the phone computes the photo's digital fingerprint (SHA-256). The server computes its own when it arrives, and if they do not match, the photo is flagged."),
+        ],
+        tip: L("Una buena foto de campo tiene algo que dé escala, como una persona, un poste o una casa, y se toma desde un punto al que se pueda volver para repetirla meses después.",
+          "A good field photo includes something that gives scale, such as a person, a post or a house, and is taken from a spot you can return to and repeat it months later."),
+      },
+      {
+        id: "sin-senal", h: L("Sin señal", "Without signal"),
+        p: [
+          L("Si no hay conexión, la captura se guarda en el teléfono y aparece como pendiente. Se envía sola cuando vuelve la señal, o con «Enviar ahora». Las pendientes se conservan aunque cierre la aplicación.",
+            "Without a connection, the capture is stored on the phone and shows as pending. It is sent automatically when the signal returns, or with “Send now”. Pending captures are kept even if you close the app."),
+        ],
+      },
+      {
+        id: "sitio-nuevo", h: L("Un sitio que todavía no es un área", "A site that is not an area yet"),
+        p: [
+          L("Si lo que fotografía no está dentro de ningún área, elija «+ Sitio nuevo». La foto queda guardada igual, y en OBSERVAR alguien puede crear el área a partir de las fotos que se juntaron en ese lugar.",
+            "If what you are photographing is not inside any area, choose “+ New site”. The photo is stored anyway, and in OBSERVE someone can create the area from the photos gathered at that place."),
+        ],
+      },
+      {
+        id: "inspeccion", h: L("Atender una inspección", "Handle an inspection"),
+        p: [
+          L("Cuando alguien le pide una foto para revisar una alerta, aparece arriba en «Inspecciones pedidas», con lo que hay que fotografiar y hasta cuándo. Pulse «Atender», vaya al punto y tome la foto como cualquier otra: queda unida a esa alerta.",
+            "When someone asks you for a photo to review an alert, it appears at the top under “Requested inspections”, with what to photograph and by when. Press “Handle”, go to the spot and take the photo like any other: it is linked to that alert."),
+        ],
+      },
+    ],
+  },
+  {
+    id: "verificar", mod: "verificar",
+    h: L("VERIFICAR, paso a paso", "VERIFY, step by step"),
+    intro: L("VERIFICAR no necesita cuenta y no envía nada a ningún servidor: todas las comprobaciones se hacen en su navegador.",
+      "VERIFY needs no account and sends nothing to any server: every check runs in your browser."),
+    steps: [
+      {
+        id: "abrir", h: L("Abrir un expediente", "Open a case file"),
+        p: [
+          L("Si le compartieron un enlace, ábralo y el expediente se carga solo. Si busca uno que ya se publicó, en la pestaña «Expedientes publicados» puede encontrarlo por el nombre o el código del área.",
+            "If you were sent a link, open it and the case file loads by itself. If you are looking for one that was already published, the “Published case files” tab lets you find it by the area's name or code."),
+          L("Si le entregaron un archivo ZIP, elija «Cargar un archivo» y arrastre el ZIP completo, sin descomprimirlo. Luego pulse «Verificar».",
+            "If you were given a ZIP file, choose “Load a file” and drop the whole ZIP, without unzipping it. Then press “Verify”."),
+        ],
+      },
+      {
+        id: "resultado", h: L("Leer el resultado", "Read the result"), img: "verificar",
+        alt: L("Lista de comprobaciones de VERIFICAR", "VERIFY list of checks"),
+        p: [
+          L("Arriba aparece un resumen: o el expediente pasó todas las comprobaciones posibles, o tiene problemas. Debajo, cada comprobación dice qué se revisó: la firma digital, la cadena de registros, la huella de cada foto, el sello de tiempo y el timelapse.",
+            "At the top there is a summary: either the case file passed every possible check, or it has problems. Below, each check says what was reviewed: the digital signature, the chain of records, each photo's fingerprint, the timestamp and the timelapse."),
+          L("Si alguien cambió una sola foto o una cifra después de emitido el expediente, la comprobación correspondiente sale en rojo y dice cuál.",
+            "If anyone changed a single photo or figure after the case file was issued, the matching check turns red and says which one."),
+        ],
+        tip: L("Para estar seguro de que el expediente lo firmó SAT-GRD y no otra persona, escriba en «Huella de la clave» la que publicó la organización y VERIFICAR la compara.",
+          "To be sure the case file was signed by SAT-GRD and not by someone else, type the one the organisation published under “Key fingerprint” and VERIFY compares it."),
+      },
+      {
+        id: "limites", h: L("Lo que la verificación no demuestra", "What verification does not prove"),
+        p: [
+          L("VERIFICAR demuestra que nada cambió desde que se registró. No demuestra que la ubicación o la hora que declaró el teléfono sean exactas, ni que la interpretación de una imagen sea la correcta. Esos límites están explicados en «Qué es SAT-GRD».",
+            "VERIFY proves that nothing changed since it was recorded. It does not prove that the location or time declared by the phone are exact, nor that the reading of an image is the right one. Those limits are explained in “What is SAT-GRD”."),
+        ],
+      },
+    ],
+  },
+];
+
+/** Glosario: los términos técnicos que aparecen en la interfaz, en lenguaje llano. */
+export const GLOSSARY: { id: string; t: string; d: string }[] = [
+  { id: "g-area", t: L("Área", "Area"), d: L("El lugar que se sigue en el tiempo, dibujado como polígono, línea o punto.", "The place followed over time, drawn as a polygon, line or point.") },
+  { id: "g-ndvi", t: L("Verdor (NDVI)", "Greenness (NDVI)"), d: L("Un número entre −1 y 1 que dice cuánta vegetación viva hay. Sube cuando el pasto o el cultivo crecen y baja cuando se secan o se cortan.", "A number between −1 and 1 that says how much living vegetation there is. It rises when grass or crops grow and drops when they dry out or are cut.") },
+  { id: "g-sentinel", t: "Sentinel-2 / Sentinel-1", d: L("Satélites europeos gratuitos. Sentinel-2 toma fotos en color cada pocos días con píxeles de 10 m; Sentinel-1 es un radar que ve a través de las nubes.", "Free European satellites. Sentinel-2 takes colour images every few days with 10 m pixels; Sentinel-1 is a radar that sees through clouds.") },
+  { id: "g-incertidumbre", t: L("Incertidumbre (±)", "Uncertainty (±)"), d: L("Cuánto puede variar una cifra por la resolución de la imagen y la calidad del dato. Un cambio menor que su incertidumbre no se puede afirmar.", "How much a figure may vary because of image resolution and data quality. A change smaller than its uncertainty cannot be claimed.") },
+  { id: "g-umbral", t: L("Umbral", "Threshold"), d: L("El límite que se fija para un indicador en un área. Si la cifra lo pasa, se abre una alerta.", "The limit set for an indicator in an area. If the figure crosses it, an alert opens.") },
+  { id: "g-inusual", t: L("Inusual / muy inusual", "Unusual / very unusual"), d: L("Comparación con el mismo mes de otros años. «Inusual» se aleja de lo habitual; «muy inusual» se aleja mucho más y merece revisión.", "Comparison with the same month in other years. “Unusual” departs from the usual; “very unusual” departs much more and deserves review.") },
+  { id: "g-hash", t: L("Huella digital (SHA-256)", "Digital fingerprint (SHA-256)"), d: L("Un código calculado a partir de un archivo. Si se cambia un solo píxel de la foto, el código cambia por completo.", "A code computed from a file. If a single pixel of the photo changes, the code changes completely.") },
+  { id: "g-cadena", t: L("Cadena de registros", "Chain of records"), d: L("Cada registro del área incluye la huella del anterior. Cambiar o borrar uno rompe todos los que siguen, y VERIFICAR lo detecta.", "Each record of the area includes the previous one's fingerprint. Changing or deleting one breaks all the ones after it, and VERIFY detects it.") },
+  { id: "g-firma", t: L("Firma digital", "Digital signature"), d: L("Una marca que solo SAT-GRD puede producir con su clave privada y que cualquiera puede comprobar con la clave pública.", "A mark only SAT-GRD can produce with its private key and anyone can check with the public key.") },
+  { id: "g-sello", t: L("Sello de tiempo en Bitcoin", "Bitcoin timestamp"), d: L("Una constancia, registrada en la cadena de Bitcoin mediante OpenTimestamps, de que el expediente ya existía en una fecha. Nadie puede fecharlo hacia atrás.", "A proof, recorded on the Bitcoin chain through OpenTimestamps, that the case file already existed on a date. Nobody can backdate it.") },
+  { id: "g-expediente", t: L("Expediente", "Case file"), d: L("El paquete firmado con las fotos, las cifras, las alertas y las decisiones de un área, listo para presentar ante una autoridad.", "The signed package with an area's photos, figures, alerts and decisions, ready to present to an authority.") },
+  { id: "g-simulado", t: L("Datos de ejemplo", "Sample data"), d: L("Datos inventados para probar el sistema. Siempre llevan la etiqueta «ejemplo» y nunca se mezclan con datos reales en un expediente.", "Made-up data to try the system. They always carry the “sample” label and never mix with real data in a case file.") },
+];
+
+/** Preguntas frecuentes. */
+export const FAQ: { q: string; a: string }[] = [
+  { q: L("¿Cuánto cuesta?", "How much does it cost?"),
+    a: L("Nada. SAT-GRD es de acceso público y gratuito, y su código es abierto con licencia AGPL 3.0.", "Nothing. SAT-GRD is public and free, and its code is open source under the AGPL 3.0 licence.") },
+  { q: L("¿Funciona fuera de Colombia?", "Does it work outside Colombia?"),
+    a: L("Sí. Las imágenes de satélite cubren todo el planeta, y el sistema funciona en cualquier país.", "Yes. Satellite images cover the whole planet, and the system works in any country.") },
+  { q: L("¿Quién ve mis fotos?", "Who sees my photos?"),
+    a: L("Las personas con cuenta en la organización, y quien reciba un expediente publicado. El aviso de tratamiento de datos explica qué se guarda y cómo pedir que se borre.", "People with an account in the organisation, and whoever receives a published case file. The data notice explains what is stored and how to ask for it to be deleted.") },
+  { q: L("¿Por qué una zona no tiene imágenes en ciertos meses?", "Why does a place have no images in some months?"),
+    a: L("Porque estaba nublada. El sistema descarta las imágenes con demasiadas nubes sobre el área. El radar ayuda a llenar esos huecos cuando se mide agua.", "Because it was cloudy. The system discards images with too many clouds over the area. Radar helps fill those gaps when measuring water.") },
+];

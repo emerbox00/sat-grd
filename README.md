@@ -12,6 +12,8 @@ Corre en el plan gratuito de Render: se duerme tras 15 minutos sin visitas, tard
 
 Huella de la clave con la que esta demo firma los expedientes: `F6A9 5961 A5B3 2A2E 50AA F6C0 2710 603F`. Compárela con la que muestra el verificador.
 
+Guía de uso, en español e inglés y con capturas de pantalla: https://sat-grd.onrender.com/guia
+
 ## Qué hace hoy
 
 - **Captura en campo desde el celular, sin señal.** Foto, posición GPS, fecha, hora y una nota corta, asociadas a un área. El teléfono calcula el SHA-256 de la foto en el momento de la captura. Todo queda guardado en el teléfono y se envía cuando vuelve la conexión. Es una aplicación web instalable (PWA), sin tiendas de aplicaciones.

@@ -50,3 +50,9 @@ export function useNotice() {
   const node = msg ? <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label={L("Cerrar", "Close")}>×</button></div> : null;
   return { node, ok: (m: string) => setMsg({ t: "ok", m }), err: (m: string) => setMsg({ t: "err", m }), clear: () => setMsg(null) };
 }
+
+/** «?» que abre la guía de uso en la sección que explica la pantalla actual, en otra pestaña para no perder el trabajo. */
+export function HelpLink({ to, label }: { to: string; label: string }) {
+  return <a className="help-link" href={`/guia#${to}`} target="_blank" rel="noopener"
+    title={L(`Cómo se usa: ${label}`, `How to use: ${label}`)} aria-label={L(`Ayuda: ${label} (abre la guía)`, `Help: ${label} (opens the guide)`)}>?</a>;
+}

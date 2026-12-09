@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HelpLink } from "../components/ui";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import Logo from "../components/Logo";
@@ -153,7 +154,7 @@ export default function CapturePage() {
     {msg && <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label={L("Cerrar", "Close")}>×</button></div>}
 
     {insps.length > 0 && <section className="cap-insp" aria-label={L("Inspecciones pedidas", "Requested inspections")}>
-      <b>{L(`Inspecciones pedidas (${insps.length})`, `Requested inspections (${insps.length})`)}</b>
+      <b>{L(`Inspecciones pedidas (${insps.length})`, `Requested inspections (${insps.length})`)}<HelpLink to="inspeccion" label={L("inspecciones", "inspections")} /></b>
       <ul>{insps.map((i) => {
         const d = pos ? meters(pos, i) : null;
         return <li key={i.id}>
@@ -227,6 +228,6 @@ export default function CapturePage() {
         {c.status === "enviada" && <button className="btn xs" onClick={async () => { await queue.remove(c.client_uuid); reload(); }}>{L("Quitar del teléfono", "Remove from phone")}</button>}
       </li>)}
     </ul>
-    <p className="small muted">{L("Sesión", "Session")}: {user.name}. <button className="link" onClick={logout}>{L("Salir", "Sign out")}</button> · {L("Las capturas pendientes se conservan aunque cierre la aplicación.", "Pending captures are kept even if you close the app.")} · <a href="/acerca">{L("¿Qué es SAT-GRD?", "What is SAT-GRD?")}</a></p>
+    <p className="small muted">{L("Sesión", "Session")}: {user.name}. <button className="link" onClick={logout}>{L("Salir", "Sign out")}</button> · {L("Las capturas pendientes se conservan aunque cierre la aplicación.", "Pending captures are kept even if you close the app.")} · <a href="/guia#capturar">{L("Cómo se usa", "How to use it")}</a> · <a href="/acerca">{L("¿Qué es SAT-GRD?", "What is SAT-GRD?")}</a></p>
   </div>;
 }

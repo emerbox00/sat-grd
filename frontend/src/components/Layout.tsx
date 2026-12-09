@@ -4,7 +4,7 @@ import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
 import { LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
-import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, type LucideIcon } from "lucide-react";
+import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, BookOpen, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
 import { L, lang } from "../i18n";
 import Logo from "./Logo";
@@ -142,6 +142,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {Object.entries(summary.alertas_activas).reverse().map(([k, v]) => <div key={k}><span>{LEVEL[k]}</span><b>{v}</b></div>)}
       </div>}
       <a href="/verificador.html"><ShieldCheck size={16} className="ico" aria-hidden />{L("Verificar expedientes", "Verify case files")}</a>
+      <a href="/guia" target="_blank" rel="noopener"><BookOpen size={16} className="ico" aria-hidden />{L("Guía de uso", "User guide")}</a>
       <a href="/acerca"><Info size={16} className="ico" aria-hidden />{L("Qué es SAT-GRD", "What is SAT-GRD")}</a>
       <div className="side-foot">{L("Fase 1c", "Phase 1c")} · v0.3.0</div>
     </nav>

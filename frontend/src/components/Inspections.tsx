@@ -5,7 +5,7 @@ import { useAsync } from "../hooks";
 import { L } from "../i18n";
 import { fmtDate } from "../labels";
 import type { Alert, Inspection } from "../types";
-import { Badge, Card, Field, useNotice } from "./ui";
+import { Badge, Card, Field, useNotice, HelpLink } from "./ui";
 
 export const INSP_STATUS: Record<string, string> = {
   pendiente: L("Pendiente de visita", "Waiting for a visit"), con_fotos: L("Con fotos, por revisar", "Photos in, to review"),
@@ -51,7 +51,7 @@ export default function InspectionsCard({ alert, onChange }: { alert: Alert; onC
     L(`Inspección ${i.code} cerrada: ${INSP_OUTCOME[outcome].toLowerCase()}`, `Inspection ${i.code} closed: ${INSP_OUTCOME[outcome].toLowerCase()}`));
   const cancel = (i: Inspection) => run(() => api.post(`/inspections/${i.id}/cancel`, { reason: comment[i.id] ?? "" }), L("Inspección cancelada", "Inspection cancelled"));
 
-  return <Card title={L("Verificación en campo", "Field check")}>
+  return <Card title={<>{L("Verificación en campo", "Field check")}<HelpLink to="alertas" label={L("pedir una inspección", "request an inspection")} /></>}>
     {notice.node}
     <p className="small muted">{L("El satélite muestra qué cambió, no por qué. Pida a alguien de la comunidad que vaya al sitio y tome fotos con CAPTURAR: las fotos confirman o descartan la alerta y quedan en el registro encadenado.", "The satellite shows what changed, not why. Ask someone from the community to go to the site and take photos with CAPTURE: the photos confirm or dismiss the alert and stay in the chained record.")}</p>
     {(list.data ?? []).map((i) => <div key={i.id} className={`insp insp-${i.status}`}>

@@ -196,3 +196,11 @@ Seis funciones nuevas, elegidas después de comparar SAT-GRD con Copernicus Brow
 - El envío real por Brevo o SMTP: se probó con el proveedor simulado y con la bandeja de salida. Falta configurar la cuenta de Brevo y probar un correo de verdad.
 - El flujo `programador.yml` en GitHub Actions y el análisis mensual en el servidor público.
 - Un teléfono real atendiendo una inspección.
+
+
+## Guía de uso (9 de diciembre de 2026)
+
+- Página pública `/guia`, en español e inglés, sin necesidad de cuenta. Tiene índice lateral que marca la sección que se está leyendo (en el celular se pliega), un recorrido completo en seis pasos, una sección por módulo con capturas reales, glosario y preguntas frecuentes. El texto está en `frontend/src/guide.ts`.
+- La página principal tiene ahora una sección «Cómo funciona» con cinco pasos ilustrados, antes de crear la cuenta, y enlaces a la guía.
+- Cada módulo enlaza la guía: el menú de OBSERVAR, la entrada de cada módulo, CAPTURAR y VERIFICAR. Las pantallas que más dudas generan tienen un «?» que abre la guía en la sección que las explica (crear un área, analizar el pasado, comparar fechas, comparación con otros años, inspección de campo, herramientas del área, inspecciones en CAPTURAR).
+- Las capturas salen de áreas con datos reales de satélite (Palomino, Manatíes, el bloque de banano) y se regeneran con `python -I e2e/capturas_guia.py <url> frontend/public/guia <zip del expediente>` cuando cambia la interfaz. No entran en la caché sin conexión de CAPTURAR.

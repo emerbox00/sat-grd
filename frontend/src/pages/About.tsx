@@ -42,6 +42,7 @@ export default function About() {
     </section>
     <footer className="home-foot">
       <a href="/">{L("Página principal", "Home page")}</a>
+      <a href="/guia">{L("Guía de uso", "User guide")}</a>
       <a href="/registro">{L("Crear una cuenta", "Create an account")}</a>
       <a href="/privacidad">{L("Tratamiento de datos", "Data notice")}</a>
       <a href="https://github.com/emerbox00/sat-grd" rel="noopener">{L("Código abierto (AGPL 3.0)", "Open source (AGPL 3.0)")}</a>

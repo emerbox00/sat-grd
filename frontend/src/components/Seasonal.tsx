@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { HelpLink } from "./ui";
 import { L, LOC, lang } from "../i18n";
 import { fmtNum, toTs } from "../labels";
 import { evaluate, monthBands, type SeasonRow } from "../seasonal";
@@ -49,7 +50,7 @@ export default function SeasonalPanel({ kind, obs, cur }: { kind: string; obs: O
   const med = bands.map((b, i) => `${i ? "L" : "M"}${x(b.m)},${y(b.med)}`).join(" ");
   const line = year.map((p, i) => `${i ? "L" : "M"}${x(p.m)},${y(p.valor)}`).join(" ");
   return <section className={`card tl-season season-${r.clase}`}>
-    <header className="card-h"><h3>{L("¿Es normal para esta época del año?", "Is this normal for this time of year?")}</h3><span className="tl-meta mono">{L(`${monthName(r.m)} de ${r.anio}`, `${monthName(r.m)} ${r.anio}`)}</span></header>
+    <header className="card-h"><h3>{L("¿Es normal para esta época del año?", "Is this normal for this time of year?")}<HelpLink to="estacional" label={L("comparación con otros años", "comparison with other years")} /></h3><span className="tl-meta mono">{L(`${monthName(r.m)} de ${r.anio}`, `${monthName(r.m)} ${r.anio}`)}</span></header>
     <div className="season-body">
       <div className="season-verdict">
         <span className="dz-pill">{L(...CLASS[r.clase])}{r.z != null && r.clase !== "normal" ? ` · z ${r.z > 0 ? "+" : "−"}${fmtNum(Math.abs(r.z), 2)}` : ""}</span>
