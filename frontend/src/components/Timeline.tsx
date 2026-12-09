@@ -12,6 +12,7 @@ import { Empty, ErrorBox, Loading, InfoTip } from "./ui";
 import { TimelineEnvCtx, useImage } from "./timelineEnv";
 import DateCompare from "./DateCompare";
 import SeasonalPanel, { SEASONAL_VAR } from "./Seasonal";
+import { profilesByYear, robustRange, yearColor, yearly, type CoastInput, type Profiles } from "../evolution";
 import { ZoomControls, ZoomCtx, ZoomView, clampView, frameTransform, homeView, niceUnit, unitLabel, useZoomGestures, widthM } from "./zoom";
 
 /* ------------------------------------------------------------------ tipos y utilidades */
@@ -152,6 +153,7 @@ export function TimelineView({ a, all, alerts, coast, empty, after }: {
     <div className="tl-grid">
       <SatellitePanel obs={satObs(all, obs)} all={all} cur={cur} focus={kind === "costa" ? focusAt(coast, cur) : null} />
       <VectorPanel kind={kind} obs={obs} cur={cur} coast={coast} a={a} ext={satExtent(all, obs, cur) ?? a.bbox} />
+      <EvolutionPanel kind={kind} obs={obs} coast={coast} cur={cur} />
       <FieldPanel obs={obs} cur={cur} />
       <NumbersPanel kind={kind} obs={obs} cur={cur} coast={coast} />
     </div>
@@ -256,8 +258,8 @@ function Track({ keys, events, cur, setCur, series, alerts, playing, onPlay, onS
 
 /* ------------------------------------------------------------------ paneles */
 
-function Panel({ title, meta, children, note }: { title: React.ReactNode; meta?: string; note?: string; children: React.ReactNode }) {
-  return <section className="card tl-panel">
+function Panel({ title, meta, children, note, wide }: { title: React.ReactNode; meta?: string; note?: string; children: React.ReactNode; wide?: boolean }) {
+  return <section className={`card tl-panel${wide ? " tl-wide" : ""}`}>
     <header className="card-h"><h3>{title}</h3>{meta && <span className="tl-meta mono">{meta}</span>}</header>
     {note && <p className="tl-note">{note}</p>}
     <div className="tl-panel-b">{children}</div>
@@ -914,4 +916,98 @@ function storyAt(kind: Kind, cur: number, obs: Observation[], coast: Coast | nul
 function infraDown(obs: Observation[], cur: number) {
   const o = atOrBefore(obs.filter((x) => x.variable === "desplazamiento_vertical_mm" && x.valid && x.value != null), cur, otime);
   return !!o && o.value! < 0;
+}
+
+/* ------------------------------------------------------------------ evolución del fenómeno, año por año */
+
+/** Debajo de las dos vistas y con el ancho de ambas. En la orilla: una curva por año a lo largo de la costa, como en
+ *  los estudios de erosión. En los demás indicadores: el valor de cada imagen y la mediana de cada año. */
+function EvolutionPanel({ kind, obs, coast, cur }: { kind: Kind; obs: Observation[]; coast: Coast | null; cur: number }) {
+  const prof = useMemo(() => (kind === "costa" ? profilesByYear(coast as CoastInput | null) : null), [kind, coast]);
+  const pts = useMemo(() => mainSeries(kind, obs, coast), [kind, obs, coast]);
+  const m = META[kind];
+  if (prof && prof.years.length >= 2) return <Panel wide title={L("Evolución de la orilla, año por año", "Shoreline evolution, year by year")}
+    meta={L(`${prof.years[0].year}–${prof.years[prof.years.length - 1].year} · ${prof.x.length} perfiles cada ${prof.spacing} m`, `${prof.years[0].year}–${prof.years[prof.years.length - 1].year} · ${prof.x.length} profiles every ${prof.spacing} m`)}>
+    <ProfileChart p={prof} curYear={new Date(cur).getUTCFullYear()} />
+    <p className="evo-note">{prof.signed
+      ? L(`Cada curva es la posición de la orilla en ese año respecto de la línea del ${dia(toTs(prof.base!))}, medida en cada perfil (mediana de las imágenes del año). Arriba es hacia el mar: si la curva de un año queda por debajo de la anterior, la orilla entró en tierra. Diferencias menores de 10 a 15 m pueden deberse a la marea o al oleaje.`,
+        `Each curve is the shoreline position in that year relative to the line of ${dia(toTs(prof.base!))}, measured at each profile (median of the year's images). Up is towards the sea: if a year's curve lies below the previous one, the shoreline moved inland. Differences under 10 to 15 m may be due to tide or waves.`)
+      : L("No se pudo saber de qué lado está el mar (el modelo de elevación no lo distingue), así que la gráfica muestra la distancia a la línea base sin decir si es avance o retroceso.", "It was not possible to tell which side the sea is on (the elevation model does not distinguish it), so the chart shows the distance to the baseline without saying whether it is advance or retreat.")}</p>
+  </Panel>;
+  if (!m || pts.length < 3) return null;
+  const label = L(m.label[0], m.label[1]);
+  return <Panel wide title={L(`Evolución: ${label}`, `Evolution: ${label}`)} meta={L(`${pts.length} mediciones`, `${pts.length} measurements`)}>
+    <TimeChart pts={pts} unit={m.unit.trim()} dec={m.dec} label={label} cur={cur} />
+    <p className="evo-note">{L("Cada punto es una imagen. La línea une la mediana de cada año y la barra vertical va del valor más bajo al más alto de ese año, así se ve la tendencia sin que una sola imagen la distorsione.", "Each dot is one image. The line joins each year's median and the vertical bar goes from the lowest to the highest value of that year, so the trend shows without a single image distorting it.")}</p>
+  </Panel>;
+}
+
+/** Número con a lo sumo `d` decimales (fmtNum cuenta cifras significativas, no decimales). */
+const fx = (v: number, d: number) => v.toLocaleString(LOC, { maximumFractionDigits: d });
+const CW = 1000, CH = 330, PAD = { l: 64, r: 16, t: 14, b: 44 };
+function niceTicks(lo: number, hi: number, n = 5) {
+  const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => span / s <= n + 1) ?? mag * 10;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6);
+  return out;
+}
+
+function ProfileChart({ p, curYear }: { p: Profiles; curYear: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const vals = p.years.flatMap((y) => y.y).filter((v): v is number => v != null);
+  const { lo, hi, clipped } = robustRange(vals);
+  const x1 = p.x[p.x.length - 1] + p.spacing / 2;
+  const X = (v: number) => PAD.l + (v / x1) * (CW - PAD.l - PAD.r);
+  const Y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * (CH - PAD.t - PAD.b);
+  const xt = niceTicks(0, x1, 8), yt = niceTicks(lo, hi, 5);
+  const last = p.years[p.years.length - 1].year;
+  // El último año siempre va resaltado; el año de la fecha elegida, solo si es otro.
+  const focus = hover ?? (curYear !== last && p.years.some((y) => y.year === curYear) ? curYear : null);
+  const path = (ys: (number | null)[]) => ys.map((v, i) => v == null ? "" : `${i && ys[i - 1] != null ? "L" : "M"}${X(p.x[i]).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+  const col = (i: number, year: number) => (year === last ? "var(--ink)" : yearColor(i, p.years.length));
+  return <div className="evo">
+    <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label={L(`Posición de la orilla por año, de ${p.years[0].year} a ${last}`, `Shoreline position by year, ${p.years[0].year} to ${last}`)}>
+      {yt.map((v) => <g key={v}><line x1={PAD.l} x2={CW - PAD.r} y1={Y(v)} y2={Y(v)} className="evo-grid" />
+        <text x={PAD.l - 8} y={Y(v) + 4} textAnchor="end" className="evo-tick">{fx(v, 0)}</text></g>)}
+      {xt.map((v) => <text key={v} x={X(v)} y={CH - PAD.b + 18} textAnchor="middle" className="evo-tick">{fx(v, 0)}</text>)}
+      <line x1={PAD.l} x2={CW - PAD.r} y1={Y(0)} y2={Y(0)} className="evo-zero" />
+      <text x={CW - PAD.r} y={Y(0) - 6} textAnchor="end" className="evo-tick">{L(`línea base (${p.base?.slice(0, 4)})`, `baseline (${p.base?.slice(0, 4)})`)}</text>
+      <text x={14} y={PAD.t + (CH - PAD.t - PAD.b) / 2} transform={`rotate(-90 14 ${PAD.t + (CH - PAD.t - PAD.b) / 2})`} textAnchor="middle" className="evo-axis">{p.signed ? L("m · arriba = hacia el mar", "m · up = seaward") : L("distancia (m)", "distance (m)")}</text>
+      <text x={PAD.l + (CW - PAD.l - PAD.r) / 2} y={CH - 6} textAnchor="middle" className="evo-axis">{L("Distancia a lo largo de la costa (m)", "Distance along the coast (m)")}</text>
+      <clipPath id="evo-clip"><rect x={PAD.l} y={PAD.t} width={CW - PAD.l - PAD.r} height={CH - PAD.t - PAD.b} /></clipPath>
+      <g clipPath="url(#evo-clip)">{p.years.map((y, i) => <path key={y.year} d={path(y.y)} fill="none" stroke={col(i, y.year)}
+        strokeWidth={y.year === last ? 3 : focus === y.year ? 2.8 : 1.6} strokeLinejoin="round"
+        opacity={focus != null && focus !== y.year && y.year !== last ? 0.3 : 1}><title>{`${y.year} · ${y.n} ${L("imágenes", "images")}`}</title></path>)}</g>
+    </svg>
+    <ul className="evo-legend">{p.years.map((y, i) => <li key={y.year} onMouseEnter={() => setHover(y.year)} onMouseLeave={() => setHover(null)}
+      className={focus === y.year ? "on" : ""} title={`${y.n} ${L("imágenes", "images")}`}>
+      <i style={{ background: col(i, y.year), height: y.year === last ? 4 : 3 }} />{y.year}</li>)}</ul>
+    {clipped && <p className="evo-note">{L("Algunos perfiles se salen de la escala: suele pasar junto a la boca de un río o una obra, donde la orilla cambia mucho de un año a otro. La escala se ajustó al resto de la costa para que se lea.", "Some profiles go off the scale: this usually happens next to a river mouth or a structure, where the shoreline changes a lot from year to year. The scale was fitted to the rest of the coast so it can be read.")}</p>}
+  </div>;
+}
+
+function TimeChart({ pts, unit, dec, label, cur }: { pts: { t: number; v: number }[]; unit: string; dec: number; label: string; cur: number }) {
+  const ys = yearly(pts);
+  const vs = pts.map((p) => p.v);
+  let lo = Math.min(...vs), hi = Math.max(...vs);
+  const pad = (hi - lo) * 0.1 || Math.abs(hi) * 0.1 || 1; lo -= pad; hi += pad;
+  const t0 = Date.UTC(ys[0].year, 0, 1), t1 = Date.UTC(ys[ys.length - 1].year + 1, 0, 1);
+  const X = (t: number) => PAD.l + ((t - t0) / (t1 - t0)) * (CW - PAD.l - PAD.r);
+  const Y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * (CH - PAD.t - PAD.b);
+  const mid = (y: number) => Date.UTC(y, 6, 1);
+  const f = (v: number) => fx(v, dec);
+  return <div className="evo">
+    <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label={L(`${label} por año`, `${label} by year`)}>
+      {niceTicks(lo, hi, 5).map((v) => <g key={v}><line x1={PAD.l} x2={CW - PAD.r} y1={Y(v)} y2={Y(v)} className="evo-grid" />
+        <text x={PAD.l - 8} y={Y(v) + 4} textAnchor="end" className="evo-tick">{f(v)}</text></g>)}
+      {ys.map((y) => <text key={y.year} x={X(mid(y.year))} y={CH - PAD.b + 18} textAnchor="middle" className="evo-tick">{y.year}</text>)}
+      <text x={14} y={PAD.t + (CH - PAD.t - PAD.b) / 2} transform={`rotate(-90 14 ${PAD.t + (CH - PAD.t - PAD.b) / 2})`} textAnchor="middle" className="evo-axis">{unit || label}</text>
+      {cur >= t0 && cur <= t1 && <line x1={X(cur)} x2={X(cur)} y1={PAD.t} y2={CH - PAD.b} className="evo-cur" />}
+      {pts.map((p, i) => <circle key={i} cx={X(p.t)} cy={Y(p.v)} r={2.6} className="evo-dot"><title>{`${dia(p.t)}: ${f(p.v)} ${unit}`}</title></circle>)}
+      {ys.map((y) => <line key={y.year} x1={X(mid(y.year))} x2={X(mid(y.year))} y1={Y(y.lo)} y2={Y(y.hi)} className="evo-range" />)}
+      <path d={ys.map((y, i) => `${i ? "L" : "M"}${X(mid(y.year)).toFixed(1)},${Y(y.med).toFixed(1)}`).join("")} className="evo-med" />
+      {ys.map((y) => <circle key={y.year} cx={X(mid(y.year))} cy={Y(y.med)} r={5} className="evo-medp"><title>{`${y.year}: ${L("mediana", "median")} ${f(y.med)} ${unit} · ${y.n} ${L("imágenes", "images")}`}</title></circle>)}
+    </svg>
+  </div>;
 }

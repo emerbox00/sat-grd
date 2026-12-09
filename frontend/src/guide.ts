@@ -116,6 +116,8 @@ export const GUIDE: GuideSection[] = [
             "At the top there is a ruler with every date. Choosing one shows that day's satellite image, a graphic view at the same scale that highlights what was measured, and the field photos close to that date."),
           L("Debajo, el relato explica en palabras qué cambió frente a los primeros años y en cuánto. Las cifras siempre traen su incertidumbre: un retroceso de 12 m ± 10 m no es lo mismo que uno de 12 m ± 2 m.",
             "Below, the story explains in words what changed against the first years and by how much. Figures always carry their uncertainty: a retreat of 12 m ± 10 m is not the same as one of 12 m ± 2 m."),
+          L("Debajo de las dos vistas está la evolución año por año. En una costa hay una curva por año a lo largo de la orilla, como en los estudios de erosión: arriba es hacia el mar, así que una curva que queda por debajo de la anterior muestra que la orilla entró en tierra. En los demás indicadores se ve el valor de cada imagen y la mediana de cada año. La misma gráfica va en el expediente, en VERIFICAR y en el PDF.",
+            "Below the two views is the evolution year by year. On a coast there is one curve per year along the shoreline, as in erosion studies: up is towards the sea, so a curve below the previous one shows the shoreline moved inland. For other indicators you see each image's value and each year's median. The same chart goes into the case file, VERIFY and the PDF."),
         ],
       },
       {

@@ -14,7 +14,7 @@ from ..models import Area, Evidence, Observation
 from . import ledger, signing, storage
 
 FORMAT = "satgrd-expediente"
-FORMAT_VERSION = "1.3"
+FORMAT_VERSION = "1.4"
 
 LIMITS = [
     "Un hash SHA-256 que coincide demuestra que el archivo es idéntico, bit a bit, al que se registró. "

@@ -870,3 +870,22 @@ g[transform] > .v-label { fill: var(--ink2); }
 .help-panel dd { margin: 2px 0 0; color: var(--ink2); line-height: 1.5; font-size: .9rem; }
 .help-panel footer { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
 @media (max-width: 700px) { .help-btn { padding: 6px 10px; } }
+
+/* Evolución del fenómeno, año por año: debajo de las dos vistas y con el ancho de ambas */
+.tl-wide { grid-column: 1 / -1; }
+.evo svg { display: block; width: 100%; height: auto; }
+.evo-grid { stroke: var(--line); stroke-width: 1; }
+.evo-zero { stroke: var(--ink2); stroke-width: 1.4; stroke-dasharray: 6 5; }
+.evo-tick { fill: var(--muted); font: 12px var(--mono); }
+.evo-axis { fill: var(--ink2); font: 600 12.5px var(--sans, inherit); }
+.evo-cur { stroke: var(--info); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.evo-dot { fill: var(--muted); opacity: .55; }
+.evo-range { stroke: var(--info); stroke-width: 6; stroke-linecap: round; opacity: .22; }
+.evo-med { fill: none; stroke: var(--info); stroke-width: 2.6; stroke-linejoin: round; }
+.evo-medp { fill: var(--bg2); stroke: var(--info); stroke-width: 2.4; }
+.evo-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0 0 0 64px; font: 12.5px var(--mono); color: var(--ink2); }
+.evo-legend li { display: inline-flex; align-items: center; gap: 6px; cursor: default; padding: 2px 4px; border-radius: 4px; }
+.evo-legend li.on { background: var(--panel2); color: var(--ink); }
+.evo-legend i { display: inline-block; width: 22px; border-radius: 2px; }
+.evo-note { margin: 10px 0 0; font-size: .82rem; color: var(--muted); line-height: 1.5; max-width: 900px; }
+@media (max-width: 700px) { .evo-legend { padding-left: 0; } }

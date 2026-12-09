@@ -1,4 +1,4 @@
-# Formato del expediente verificable (versión 1.3)
+# Formato del expediente verificable (versión 1.4)
 
 Este documento describe el formato con suficiente detalle para que cualquiera escriba su propio verificador sin usar el código de SAT-GRD. Se publica bajo CC BY 4.0 (ver `docs/LICENSE-CC-BY-4.0.txt`).
 
@@ -94,7 +94,7 @@ En la versión 1.0 el mensaje termina en la línea `cabeza:` y no existe `presen
 
 - `imagenes`: para cada observación con imagen georreferenciada, su extensión `[oeste, sur, este, norte]` en WGS 84.
 - `nubosidad_pct` y `validas`: nubosidad declarada y si la observación entra en los cálculos.
-- `linea_costa`: el análisis de la orilla por perfiles perpendiculares cada 50 m (cambio medio, área neta, punto más afectado, lado del mar según el modelo de elevación).
+- `linea_costa`: el análisis de la orilla por perfiles perpendiculares cada 50 m (cambio medio, área neta, punto más afectado, lado del mar según el modelo de elevación). Desde la versión 1.4, cada fecha trae también `perfil_m`: la distancia medida en cada perfil, en orden a lo largo de la costa (positivo = la orilla entró en tierra), con la que se dibuja la evolución de la orilla año por año.
 - `alertas`: código, título, nivel, estado y fecha de cada alerta del área.
 
 VERIFICAR arma la línea de tiempo, la vista satelital, las fotos de campo, la vista gráfica y las cifras solo con: las entradas de la cadena, esta presentación firmada y los archivos cuyo SHA-256 coincide con el registrado. Si la cadena o la firma fallan, no muestra esas vistas.
@@ -185,3 +185,8 @@ Si el área tiene al menos dos imágenes de satélite guardadas, el ZIP trae `ti
 ### Inspecciones de campo (`presentacion.inspecciones`)
 
 Cada inspección pedida desde una alerta, con `codigo`, `alerta`, `estado`, `resultado` (`confirma`, `descarta` o `no_concluyente`), `comentario`, `punto`, `radio_m`, `fotos` (ids de las observaciones), `solicitada` y `cerrada`. Además, la cadena registra entradas de tipo `inspeccion_solicitada`, `inspeccion_resuelta` e `inspeccion_cancelada`; las fotos son capturas normales cuyo `metodo` dice a qué inspección responden.
+
+## Versión 1.4 (diciembre de 2026): evolución de la orilla por perfiles
+
+- `presentacion.linea_costa.series[].perfil_m`: distancia de cada perfil a la línea base, en metros, con `null` donde la orilla no se pudo medir. Con ella VERIFICAR, OBSERVAR y el PDF dibujan la posición de la orilla año por año (mediana de las fechas de cada año en cada perfil).
+- Los expedientes 1.3 siguen verificándose igual; solo no muestran la gráfica de la orilla por perfiles.

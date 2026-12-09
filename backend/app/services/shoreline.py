@@ -106,6 +106,8 @@ def analyze(lines: list[tuple[str, str, dict]], spacing: float = 50.0) -> dict:
             "pct_perfiles_retroceso": round(100 * sum(1 for x in diffs if x > 10) / m) if sign is not None else None,
             "area_neta_ha": round(sum(diffs) * spacing / 1e4, 2) if sign is not None else None,
             "punto_max": [round(c, 6) for c in inv(transects[kmax][0].x, transects[kmax][0].y)] if kmax is not None else None,
+            # Distancia de cada perfil, en orden a lo largo de la costa (+ = retroceso). Con ella se dibuja la orilla año por año.
+            "perfil_m": [round((a - b) * (sign or 1), 1) if a is not None and b is not None else None for a, b in zip(cur, ref)],
         })
     first, last = lines[0][0], lines[-1][0]
     yrs = max((_years(first, last)), 1e-6)

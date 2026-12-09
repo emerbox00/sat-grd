@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from ..config import settings  # noqa: E402
 from ..models import Area, Evidence  # noqa: E402
-from . import storage  # noqa: E402
+from . import evolution, storage  # noqa: E402
 from .indicators import catalog_index, latest_results  # noqa: E402
 
 INK = colors.HexColor("#14232e")
@@ -430,13 +430,50 @@ def render(db: Session, area: Area, doc: dict, ots_info: dict | None = None, slu
             pts_ = [(o["fecha_captura"], o["valor"]) for o in obs if o["variable"] == main_var and o["valor"] is not None
                     and not o["reemplazada"]]
         pts_.sort()
+        prof = evolution.profiles_by_year(coast) if main_var == "costa" else None
+        if prof and len(prof["years"]) >= 2:
+            # Evolución de la orilla año por año: la misma gráfica de OBSERVAR y VERIFICAR.
+            st.append(Paragraph("Evolución de la orilla, año por año", S.h2))
+            fig, ax = plt.subplots(figsize=(7.4, 3.2))
+            last_y = prof["years"][-1]["year"]
+            for i, yr in enumerate(prof["years"]):
+                xs_ = [x for x, v in zip(prof["x"], yr["y"]) if v is not None]
+                ys_ = [v if v is not None else float("nan") for v in yr["y"]]
+                ax.plot(prof["x"], ys_, color="#111111" if yr["year"] == last_y else evolution.year_color(i, len(prof["years"])),
+                        lw=2.2 if yr["year"] == last_y else 1.2, label=f"{yr['year']} ({yr['n']})")
+            ax.axhline(0, color="#64748b", lw=1, ls="--")
+            lo_, hi_, clipped = evolution.robust_range([v for yr in prof["years"] for v in yr["y"] if v is not None])
+            ax.set_ylim(lo_, hi_)
+            ax.set_xlabel("Distancia a lo largo de la costa (m)", fontsize=7)
+            ax.set_ylabel("m · arriba = hacia el mar" if prof["signed"] else "distancia (m)", fontsize=7)
+            ax.tick_params(labelsize=6.5)
+            ax.grid(alpha=0.25)
+            ax.legend(fontsize=6, ncol=min(len(prof["years"]), 9), loc="upper center", bbox_to_anchor=(0.5, -0.2), frameon=False)
+            st.append(_png(fig, 16.5))
+            st.append(P(f"Cada curva es la posición de la orilla en ese año respecto de la línea del {_day(prof['base'])}, "
+                        f"medida en {len(prof['x'])} perfiles cada {_num(prof['spacing'], 0)} m (mediana de las imágenes "
+                        "del año; entre paréntesis, cuántas imágenes). Arriba es hacia el mar: una curva por debajo de la "
+                        "anterior quiere decir que la orilla entró en tierra. Diferencias menores de 10 a 15 m pueden "
+                        "deberse a la marea o al oleaje."
+                        + (" Algunos perfiles se salen de la escala (suele pasar junto a la boca de un río o una obra); "
+                           "la escala se ajustó al resto de la costa." if clipped else ""), S.small))
         if len(pts_) >= 3:
             fig, ax = plt.subplots(figsize=(7.2, 2.6))
             xs = [datetime.fromisoformat(t.replace("Z", "")) for t, _ in pts_]
             ys = [v for _, v in pts_]
-            ax.plot(xs, ys, color="#0e7490", lw=1.6, marker="o", ms=2.5)
-            ax.axhspan(main["antes_min"], main["antes_max"], color="#94a3b8", alpha=0.25, label=f"rango de antes ({main['antes_periodo']})")
-            ax.set_ylabel(f"{main['nombre']} ({main['unidad']})" if main["unidad"] else main["nombre"], fontsize=7)
+            flip = main_var == "costa"  # como en la gráfica de arriba: arriba es hacia el mar
+            if flip:
+                ys = [-v for v in ys]
+            ax.plot(xs, ys, color="#94a3b8", lw=0.8, marker="o", ms=2.2, alpha=0.8, label="cada imagen")
+            yy = evolution.yearly(list(zip(xs, ys)))
+            if len(yy) >= 2:
+                mids = [datetime(y["year"], 7, 1) for y in yy]
+                ax.vlines(mids, [y["lo"] for y in yy], [y["hi"] for y in yy], color="#0e7490", lw=5, alpha=0.2)
+                ax.plot(mids, [y["med"] for y in yy], color="#0e7490", lw=2, marker="o", ms=4, label="mediana del año")
+            band = (-main["antes_max"], -main["antes_min"]) if flip else (main["antes_min"], main["antes_max"])
+            ax.axhspan(*band, color="#94a3b8", alpha=0.25, label=f"rango de antes ({main['antes_periodo']})")
+            ax.set_ylabel("posición media de la orilla (m) · arriba = hacia el mar" if flip else
+                          f"{main['nombre']} ({main['unidad']})" if main["unidad"] else main["nombre"], fontsize=7)
             ax.tick_params(labelsize=6.5)
             ax.grid(alpha=0.25)
             ax.legend(fontsize=6.5, loc="best")
