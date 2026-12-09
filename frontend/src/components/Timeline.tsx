@@ -944,7 +944,20 @@ function EvolutionPanel({ kind, obs, coast, cur }: { kind: Kind; obs: Observatio
 
 /** Número con a lo sumo `d` decimales (fmtNum cuenta cifras significativas, no decimales). */
 const fx = (v: number, d: number) => v.toLocaleString(LOC, { maximumFractionDigits: d });
-const CW = 1000, CH = 330, PAD = { l: 64, r: 16, t: 14, b: 44 };
+const CH = 330, PAD = { l: 64, r: 16, t: 14, b: 44 };
+/** Ancho real del dibujo, para que los textos de la gráfica se lean igual en el celular que en el computador. */
+function useChartWidth(): [React.RefObject<HTMLDivElement>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(1000);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(Math.max(340, Math.min(1000, e.contentRect.width)))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w];
+}
 function niceTicks(lo: number, hi: number, n = 5) {
   const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => span / s <= n + 1) ?? mag * 10;
@@ -954,9 +967,12 @@ function niceTicks(lo: number, hi: number, n = 5) {
 }
 
 function ProfileChart({ p, curYear }: { p: Profiles; curYear: number }) {
+  const [box, CW] = useChartWidth();
   const [hover, setHover] = useState<number | null>(null);
-  // Escala real por defecto: un metro hacia el mar mide lo mismo que un metro a lo largo de la costa.
-  const [ex, setEx] = useState<1 | 5>(1);
+  // Año fijado con un toque (celular) o con Enter/espacio; el cursor encima tiene prioridad.
+  const [pinned, setPinned] = useState<number | null>(null);
+  // Escala real: un metro hacia el mar mide lo mismo que un metro a lo largo de la costa.
+  const ex = 1;
   const vals = p.years.flatMap((y) => y.y).filter((v): v is number => v != null);
   const x1 = p.x[p.x.length - 1] + p.spacing / 2;
   const pw = CW - PAD.l - PAD.r;
@@ -964,18 +980,14 @@ function ProfileChart({ p, curYear }: { p: Profiles; curYear: number }) {
   const CH = h + PAD.t + PAD.b;
   const X = (v: number) => PAD.l + (v / x1) * pw;
   const Y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * h;
-  const xt = niceTicks(0, x1, 8), yt = niceTicks(lo, hi, 5);
+  const xt = niceTicks(0, x1, CW < 600 ? 4 : 8), yt = niceTicks(lo, hi, 5);
   const last = p.years[p.years.length - 1].year;
   // El último año siempre va resaltado; el año de la fecha elegida, solo si es otro.
-  const focus = hover ?? (curYear !== last && p.years.some((y) => y.year === curYear) ? curYear : null);
+  const focus = hover ?? pinned ?? (curYear !== last && p.years.some((y) => y.year === curYear) ? curYear : null);
   const path = (ys: (number | null)[]) => ys.map((v, i) => v == null ? "" : `${i && ys[i - 1] != null ? "L" : "M"}${X(p.x[i]).toFixed(1)},${Y(v).toFixed(1)}`).join("");
   const col = (i: number, year: number) => (year === last ? "var(--ink)" : yearColor(i, p.years.length));
-  return <div className="evo">
-    <div className="evo-tools" role="group" aria-label={L("Escala vertical", "Vertical scale")}>
-      <button type="button" className="btn xs" aria-pressed={ex === 1} onClick={() => setEx(1)}>{L("Escala real (1:1)", "True scale (1:1)")}</button>
-      <button type="button" className="btn xs" aria-pressed={ex === 5} onClick={() => setEx(5)}>{L("Ampliar diferencias (×5)", "Enlarge differences (×5)")}</button>
-      <span className="evo-scale">{ex === 1 ? L("La escala vertical es la misma que la horizontal, como en un plano.", "The vertical scale is the same as the horizontal one, as on a map.") : L("Escala vertical ampliada 5 veces: las diferencias se ven más grandes de lo que son en el terreno.", "Vertical scale enlarged 5 times: differences look larger than they are on the ground.")}</span>
-    </div>
+  return <div className="evo" ref={box}>
+    <p className="evo-scale">{L("Escala real: la distancia hacia el mar y la distancia a lo largo de la costa se dibujan igual, como en un plano.", "True scale: distance towards the sea and distance along the coast are drawn the same, as on a map.")}</p>
     <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label={L(`Posición de la orilla por año, de ${p.years[0].year} a ${last}`, `Shoreline position by year, ${p.years[0].year} to ${last}`)}>
       {yt.map((v) => <g key={v}><line x1={PAD.l} x2={CW - PAD.r} y1={Y(v)} y2={Y(v)} className="evo-grid" />
         <text x={PAD.l - 8} y={Y(v) + 4} textAnchor="end" className="evo-tick">{fx(v, 0)}</text></g>)}
@@ -989,14 +1001,19 @@ function ProfileChart({ p, curYear }: { p: Profiles; curYear: number }) {
         strokeWidth={y.year === last ? 3 : focus === y.year ? 2.8 : 1.6} strokeLinejoin="round"
         opacity={focus != null && focus !== y.year && y.year !== last ? 0.3 : 1}><title>{`${y.year} · ${y.n} ${L("imágenes", "images")}`}</title></path>)}</g>
     </svg>
-    <ul className="evo-legend">{p.years.map((y, i) => <li key={y.year} onMouseEnter={() => setHover(y.year)} onMouseLeave={() => setHover(null)}
-      className={focus === y.year ? "on" : ""} title={`${y.n} ${L("imágenes", "images")}`}>
-      <i style={{ background: col(i, y.year), height: y.year === last ? 4 : 3 }} />{y.year}</li>)}</ul>
+    <p className="evo-hint">{L("Pase el cursor por un año para resaltar su curva (en el celular, tóquelo).", "Hover over a year to highlight its curve (on a phone, tap it).")}</p>
+    <div className="evo-legend" role="group" aria-label={L("Años: resaltar una curva", "Years: highlight a curve")}>{p.years.map((y, i) =>
+      <button key={y.year} type="button" className={`evo-year${focus === y.year ? " on" : ""}${y.year === last ? " last" : ""}`}
+        aria-pressed={pinned === y.year} title={`${y.year} · ${y.n} ${L(y.n === 1 ? "imagen" : "imágenes", y.n === 1 ? "image" : "images")}`}
+        onMouseEnter={() => setHover(y.year)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(y.year)} onBlur={() => setHover(null)}
+        onClick={() => setPinned(pinned === y.year ? null : y.year)}>
+        <i style={{ background: col(i, y.year) }} aria-hidden />{y.year}</button>)}</div>
     {clipped && <p className="evo-note">{L("Algunos perfiles se salen del marco: suele pasar junto a la boca de un río o una obra, donde la orilla cambia mucho de un año a otro.", "Some profiles go beyond the frame: this usually happens next to a river mouth or a structure, where the shoreline changes a lot from year to year.")}</p>}
   </div>;
 }
 
 function TimeChart({ pts, unit, dec, label, cur }: { pts: { t: number; v: number }[]; unit: string; dec: number; label: string; cur: number }) {
+  const [box, CW] = useChartWidth();
   const ys = yearly(pts);
   const vs = pts.map((p) => p.v);
   let lo = Math.min(...vs), hi = Math.max(...vs);
@@ -1006,7 +1023,7 @@ function TimeChart({ pts, unit, dec, label, cur }: { pts: { t: number; v: number
   const Y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * (CH - PAD.t - PAD.b);
   const mid = (y: number) => Date.UTC(y, 6, 1);
   const f = (v: number) => fx(v, dec);
-  return <div className="evo">
+  return <div className="evo" ref={box}>
     <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label={L(`${label} por año`, `${label} by year`)}>
       {niceTicks(lo, hi, 5).map((v) => <g key={v}><line x1={PAD.l} x2={CW - PAD.r} y1={Y(v)} y2={Y(v)} className="evo-grid" />
         <text x={PAD.l - 8} y={Y(v) + 4} textAnchor="end" className="evo-tick">{f(v)}</text></g>)}
