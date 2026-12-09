@@ -113,7 +113,7 @@ with sync_playwright() as p:
             page.get_by_role("button", name="+ Registrar observación").click()
             page.get_by_label("Variable *").fill("desplazamiento_vertical_mm")
             page.get_by_label("Valor", exact=True).fill(val)
-            page.get_by_label("Incertidumbre (±)").fill("1.5")
+            page.get_by_label("Incertidumbre (±)", exact=True).fill("1.5")
             d = (date.today() - timedelta(days=days)).isoformat()
             page.get_by_label("Fecha de adquisición *").fill(f"{d}T10:00")
             page.get_by_role("button", name="Registrar", exact=True).click()

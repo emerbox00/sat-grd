@@ -1,5 +1,5 @@
 import { L } from "../i18n";
-import { ReactNode, useEffect, useId, useRef, useState } from "react";
+import { cloneElement, isValidElement, ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GLOSSARY } from "../guide";
 import { ALERT_STATUS, LEVEL, LEVEL_ICON, PLAN_STATUS, RESULT_STATUS, SOURCE_STATUS } from "../labels";
@@ -42,8 +42,14 @@ export function Tabs({ tabs, initial }: { tabs: { id: string; label: ReactNode; 
   </div>;
 }
 
-export const Field = ({ label, children, hint }: { label: ReactNode; children: ReactNode; hint?: string }) =>
-  <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+export function Field({ label, children, hint, info }: { label: ReactNode; children: ReactNode; hint?: string; info?: ReactNode }) {
+  const id = useId();
+  if (!info) return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+  // Con una «i» al lado, la etiqueta no puede envolver el campo: el botón le robaría la asociación.
+  const own = isValidElement<{ id?: string }>(children) ? children.props.id ?? id : id;
+  const child = isValidElement<{ id?: string }>(children) && !children.props.id ? cloneElement(children, { id }) : children;
+  return <div className="field"><span><label htmlFor={own}>{label}</label>{info}</span>{child}{hint && <small>{hint}</small>}</div>;
+}
 
 /** Explicación corta de un dato o un campo, con la misma «i» que los términos del glosario. */
 export const Help = ({ text }: { text: string }) => <InfoTip text={text} />;

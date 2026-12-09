@@ -215,7 +215,7 @@ function Observations({ a, onChange }: { a: Area; onChange: () => void }) {
           <div className="row gap">
             <Field label={L("Valor", "Value")}><input type="number" step="any" value={f.value} onChange={set("value")} /></Field>
             <Field label={L("Unidad", "Unit")}><input value={f.unit} onChange={set("unit")} /></Field>
-            <Field label={<>{L("Incertidumbre (±)", "Uncertainty (±)")}<InfoTip term="incertidumbre" /></>}><input type="number" step="any" min={0} value={f.uncertainty} onChange={set("uncertainty")} /></Field>
+            <Field label={L("Incertidumbre (±)", "Uncertainty (±)")} info={<InfoTip term="incertidumbre" />}><input type="number" step="any" min={0} value={f.uncertainty} onChange={set("uncertainty")} /></Field>
           </div>
           <div className="row gap">
             <Field label={L("Fecha de adquisición *", "Acquisition date *")} hint={L("Fecha de la toma, no del procesamiento (UTC)", "Date the data was taken, not processed (UTC)")}><input type="datetime-local" required value={f.acquisition_date} onChange={set("acquisition_date")} /></Field>
@@ -441,7 +441,7 @@ function Rules({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
         <Field label={L("Indicador *", "Indicator *")}><select value={f.indicator_code} onChange={set("indicator_code")}>{a.indicators.map((c) => <option key={c} value={c}>{cat[c]?.name ?? c} ({cat[c]?.unit})</option>)}</select></Field>
         <div className="row gap">
           <Field label={L("Operador", "Operator")}><select value={f.operator} onChange={set("operator")}>{Object.entries(OPERATOR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-          <Field label={<>{`${L("Umbral *", "Threshold *")} (${cat[f.indicator_code]?.unit ?? ""})`}<InfoTip term="umbral" /></>}><input type="number" step="any" required value={f.threshold} onChange={set("threshold")} /></Field>
+          <Field label={`${L("Umbral *", "Threshold *")} (${cat[f.indicator_code]?.unit ?? ""})`} info={<InfoTip term="umbral" />}><input type="number" step="any" required value={f.threshold} onChange={set("threshold")} /></Field>
           <Field label={L("Nivel", "Level")}><select value={f.level} onChange={set("level")}>{Object.entries(LEVEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         </div>
         <Field label={L("Tipo de alerta", "Alert type")}><select value={f.alert_type} onChange={set("alert_type")}>{Object.entries(ALERT_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
