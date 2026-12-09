@@ -8,7 +8,7 @@ import { useAsync } from "../hooks";
 import { fmtNum, toTs } from "../labels";
 import type { Alert, Area, Geometry, Observation } from "../types";
 import HistoryCard from "./History";
-import { Empty, ErrorBox, Loading, HelpLink } from "./ui";
+import { Empty, ErrorBox, Loading, HelpLink, InfoTip } from "./ui";
 import { TimelineEnvCtx, useImage } from "./timelineEnv";
 import DateCompare from "./DateCompare";
 import SeasonalPanel, { SEASONAL_VAR } from "./Seasonal";
@@ -313,7 +313,7 @@ function SatellitePanel({ obs, all, cur, focus }: { obs: Observation[]; all: Obs
   const fp = focus && t ? t.toFrame(focus.p[0], focus.p[1]) : null;
   const fIn = fp && fp[0] > 0.02 && fp[0] < 0.98 && fp[1] > 0.02 && fp[1] < 0.98;
   const isLine = o.variable === "linea_costa" || base?.variable === "linea_costa";
-  return <Panel title={L("Vista satelital", "Satellite view")} meta={`${o.origin === "sentinel2" ? "Sentinel-2" : o.origin === "sentinel1" ? L("Sentinel-1 (radar)", "Sentinel-1 (radar)") : L("Imagen", "Image")} · ${dia(otime(o))}`} note={gapNote(otime(o), cur, "imagen")}>
+  return <Panel title={<>{L("Vista satelital", "Satellite view")}<InfoTip term="sentinel" /></>} meta={`${o.origin === "sentinel2" ? "Sentinel-2" : o.origin === "sentinel1" ? L("Sentinel-1 (radar)", "Sentinel-1 (radar)") : L("Imagen", "Image")} · ${dia(otime(o))}`} note={gapNote(otime(o), cur, "imagen")}>
     <div className="tl-sat"><div className={`tl-sat-in zm-frame${t && t.ks > 1 ? " zoomed" : ""}`} ref={frame as (n: HTMLDivElement | null) => void}>
       <div className="zm-inner" style={style}>
         {src ? <img src={src} draggable={false} alt={L(`Imagen satelital del ${dia(otime(o))}`, `Satellite image from ${dia(otime(o))}`)} /> : <Ph src={src} />}

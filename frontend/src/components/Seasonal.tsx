@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { HelpLink } from "./ui";
+import { HelpLink, InfoTip } from "./ui";
 import { L, LOC, lang } from "../i18n";
 import { fmtNum, toTs } from "../labels";
 import { evaluate, monthBands, type SeasonRow } from "../seasonal";
@@ -53,7 +53,7 @@ export default function SeasonalPanel({ kind, obs, cur }: { kind: string; obs: O
     <header className="card-h"><h3>{L("¿Es normal para esta época del año?", "Is this normal for this time of year?")}<HelpLink to="estacional" label={L("comparación con otros años", "comparison with other years")} /></h3><span className="tl-meta mono">{L(`${monthName(r.m)} de ${r.anio}`, `${monthName(r.m)} ${r.anio}`)}</span></header>
     <div className="season-body">
       <div className="season-verdict">
-        <span className="dz-pill">{L(...CLASS[r.clase])}{r.z != null && r.clase !== "normal" ? ` · z ${r.z > 0 ? "+" : "−"}${fmtNum(Math.abs(r.z), 2)}` : ""}</span>
+        <span className="dz-pill">{L(...CLASS[r.clase])}{r.z != null && r.clase !== "normal" ? ` · z ${r.z > 0 ? "+" : "−"}${fmtNum(Math.abs(r.z), 2)}` : ""}</span><InfoTip term="inusual" />
         <p>{sentence(r, label, cfg.unit, cfg.dec)}</p>
         <p className="small muted">{L("Se compara con los mismos meses (y los vecinos) de otros años en este mismo sitio. Un valor inusual no dice por qué cambió: conviene verificarlo en campo.", "It is compared with the same months (and their neighbours) of other years at this same site. An unusual value does not say why it changed: it is worth checking in the field.")}</p>
       </div>

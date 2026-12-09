@@ -6,7 +6,7 @@ import { useAsync } from "../hooks";
 import { L, LOC } from "../i18n";
 import { fmtDate } from "../labels";
 import type { Area, MonthlyStatus, SealStats } from "../types";
-import { useNotice, HelpLink } from "./ui";
+import { useNotice, HelpLink, InfoTip } from "./ui";
 
 const RUN: Record<string, string> = { terminado: L("terminado", "done"), fallido: L("falló", "failed"), omitido: L("omitido", "skipped"), en_curso: L("en curso", "running") };
 const MAIL: Record<string, string> = { enviado: L("enviado", "sent"), no_configurado: L("guardado, sin enviar (correo sin configurar)", "stored, not sent (email not set up)"), fallido: L("falló el envío", "sending failed") };
@@ -16,7 +16,7 @@ export const TOOLS_ID = "herramientas";
 
 /** Tarjeta común de las herramientas del área: ícono, título y estado arriba; explicación; acciones abajo. */
 export function ToolCard({ icon, title, status, tone = "off", children, actions, id }: {
-  icon: ReactNode; title: string; status?: string; tone?: Tone; children: ReactNode; actions?: ReactNode; id?: string;
+  icon: ReactNode; title: ReactNode; status?: string; tone?: Tone; children: ReactNode; actions?: ReactNode; id?: string;
 }) {
   return <section className="card tool" id={id}>
     <header className="tool-h">
@@ -124,7 +124,7 @@ function Seals({ a }: { a: Area }) {
   const last = s.items[s.items.length - 1];
   const conf = [...s.items].reverse().find((x) => x.estado === "confirmado");
   const status = conf ? L(`Sellado hasta el ${conf.secuencia}`, `Sealed up to ${conf.secuencia}`) : last ? L("Confirmando…", "Confirming…") : L("Sin sellos", "No seals");
-  return <ToolCard icon={<ShieldCheck size={18} />} title={L("Sellos en Bitcoin", "Bitcoin seals")} status={status} tone={conf ? "ok" : last ? "wait" : "off"}
+  return <ToolCard icon={<ShieldCheck size={18} />} title={<>{L("Sellos en Bitcoin", "Bitcoin seals")}<InfoTip term="sello" /></>} status={status} tone={conf ? "ok" : last ? "wait" : "off"}
     actions={canWrite && s.registros > (last?.secuencia ?? 0) ? <button className="btn sm" disabled={busy} onClick={async () => { setBusy(true); try { await api.post(`/areas/${a.id}/sellos`); notice.ok(L("Sello pedido a OpenTimestamps", "Seal requested from OpenTimestamps")); q.reload(); } catch (e) { notice.err((e as Error).message); } finally { setBusy(false); } }}>{L("Sellar ahora", "Seal now")}</button> : undefined}>
     {notice.node}
     <p>{conf ? L(`Los registros 1 a ${conf.secuencia} de ${s.registros} quedaron fijados en Bitcoin${conf.fecha_bloque ? ` el ${new Date(conf.fecha_bloque + "Z").toLocaleDateString(LOC)}` : ""}: desde entonces nadie puede rehacerlos sin que se note.`, `Records 1 to ${conf.secuencia} of ${s.registros} were fixed on Bitcoin${conf.fecha_bloque ? ` on ${new Date(conf.fecha_bloque + "Z").toLocaleDateString(LOC)}` : ""}: since then nobody can rebuild them unnoticed.`)

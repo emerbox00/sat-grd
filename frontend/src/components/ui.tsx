@@ -1,5 +1,7 @@
 import { L } from "../i18n";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { GLOSSARY } from "../guide";
 import { ALERT_STATUS, LEVEL, LEVEL_ICON, PLAN_STATUS, RESULT_STATUS, SOURCE_STATUS } from "../labels";
 
 export const Badge = ({ kind, children, title }: { kind: string; children: ReactNode; title?: string }) =>
@@ -40,10 +42,11 @@ export function Tabs({ tabs, initial }: { tabs: { id: string; label: ReactNode; 
   </div>;
 }
 
-export const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) =>
+export const Field = ({ label, children, hint }: { label: ReactNode; children: ReactNode; hint?: string }) =>
   <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 
-export const Help = ({ text }: { text: string }) => <span className="help" title={text} aria-label={text}>?</span>;
+/** Explicación corta de un dato o un campo, con la misma «i» que los términos del glosario. */
+export const Help = ({ text }: { text: string }) => <InfoTip text={text} />;
 
 export function useNotice() {
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
@@ -55,4 +58,50 @@ export function useNotice() {
 export function HelpLink({ to, label }: { to: string; label: string }) {
   return <a className="help-link" href={`/guia#${to}`} target="_blank" rel="noopener"
     title={L(`Cómo se usa: ${label}`, `How to use: ${label}`)} aria-label={L(`Ayuda: ${label} (abre la guía)`, `Help: ${label} (opens the guide)`)}>?</a>;
+}
+
+/** «i» junto a un término técnico: al tocarla abre, ahí mismo, la definición del glosario de la guía.
+ *  Funciona con toque, clic y teclado; se cierra tocando fuera, con Esc o al desplazar la página. */
+export function InfoTip({ term, text }: { term?: string; text?: string }) {
+  const g = term ? GLOSSARY.find((x) => x.id === `g-${term}`) : text ? { id: "", t: "", d: text } : undefined;
+  const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!pos) return;
+    const close = (e: Event) => {
+      if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return;
+      if (e.type === "pointerdown" && (box.current?.contains(e.target as Node) || btn.current?.contains(e.target as Node))) return;
+      setPos(null);
+      if (e.type === "keydown") btn.current?.focus();
+    };
+    const opts = { capture: true };
+    document.addEventListener("pointerdown", close, opts); document.addEventListener("keydown", close, opts);
+    window.addEventListener("scroll", close, opts); window.addEventListener("resize", close, opts);
+    return () => {
+      document.removeEventListener("pointerdown", close, opts); document.removeEventListener("keydown", close, opts);
+      window.removeEventListener("scroll", close, opts); window.removeEventListener("resize", close, opts);
+    };
+  }, [pos]);
+  if (!g) return null;
+  const toggle = (e: React.MouseEvent) => {
+    // Puede estar dentro de una etiqueta de casilla: el toque no debe marcarla.
+    e.preventDefault(); e.stopPropagation();
+    if (pos) return setPos(null);
+    const r = btn.current!.getBoundingClientRect();
+    const W = Math.min(300, window.innerWidth - 16);
+    const up = r.bottom + 190 > window.innerHeight && r.top > 200;
+    setPos({ top: up ? r.top - 8 : r.bottom + 8, left: Math.max(8, Math.min(r.left + r.width / 2 - W / 2, window.innerWidth - W - 8)), up });
+  };
+  return <>
+    <button ref={btn} type="button" className="info-tip" aria-expanded={!!pos} aria-controls={pos ? id : undefined}
+      aria-label={g.t ? L(`Qué significa: ${g.t}`, `What it means: ${g.t}`) : L("Más información", "More information")} onClick={toggle}>i</button>
+    {pos && createPortal(<div ref={box} id={id} role="dialog" aria-label={g.t || L("Más información", "More information")} className={`info-pop${pos.up ? " up" : ""}`}
+      style={{ top: pos.top, left: pos.left }}>
+      {g.t && <b>{g.t}</b>}
+      <p>{g.d}</p>
+      {term && <a href={`/guia#g-${term}`} target="_blank" rel="noopener">{L("Ver en el glosario", "See in the glossary")} →</a>}
+    </div>, document.body)}
+  </>;
 }

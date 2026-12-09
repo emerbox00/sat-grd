@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import MapView from "../components/MapView";
-import { AlertStatusBadge, Card, ErrorBox, Field, LevelBadge, Loading, SimBadge, useNotice } from "../components/ui";
+import { AlertStatusBadge, Card, ErrorBox, Field, LevelBadge, Loading, SimBadge, useNotice, InfoTip } from "../components/ui";
 import { useAuth, useRefresh } from "../context";
 import { useAsync } from "../hooks";
 import { ALERT_NEXT, ALERT_STATUS, ALERT_TYPE, NATURE, QUALITY, fmtDate, fmtNum } from "../labels";
@@ -56,10 +56,10 @@ export default function AlertDetail() {
           <dl className="dl">
             <dt>{L("Indicador", "Indicator")}</dt><dd><code>{a.indicator_code}</code></dd>
             <dt>{L("Valor observado", "Observed value")}</dt><dd><b>{fmtNum(a.observed_value, 6)} {a.unit}</b></dd>
-            <dt>{L("Umbral", "Threshold")}</dt><dd>{fmtNum(a.threshold)} {a.unit}</dd>
-            <dt>{L("Valor de referencia", "Reference value")}</dt><dd>{fmtNum(a.reference_value)} {a.unit}</dd>
+            <dt>{L("Umbral", "Threshold")}<InfoTip term="umbral" /></dt><dd>{fmtNum(a.threshold)} {a.unit}</dd>
+            <dt>{L("Valor de referencia", "Reference value")}<InfoTip term="referencia" /></dt><dd>{fmtNum(a.reference_value)} {a.unit}</dd>
             <dt>{L("Evolución", "Evolution")}</dt><dd>{a.previous_value != null ? L(`anterior ${fmtNum(a.previous_value)} → actual ${fmtNum(a.observed_value)} (${a.occurrences} ocurrencias)`, `previous ${fmtNum(a.previous_value)} → current ${fmtNum(a.observed_value)} (${a.occurrences} occurrences)`) : L("primera ocurrencia", "first occurrence")}</dd>
-            <dt>{L("Confianza", "Confidence")}</dt><dd>{a.confidence}</dd>
+            <dt>{L("Confianza", "Confidence")}<InfoTip term="confianza" /></dt><dd>{a.confidence}</dd>
             <dt>{L(L("Responsable", "Owner"), "Owner")}</dt><dd>{a.assignee || L("sin asignar", "unassigned")}</dd>
           </dl>
           <div className="reco"><b>{L("Acción recomendada (automática, no aprobada):", "Recommended action (automatic, not approved):")}</b> {a.recommended_action}</div>

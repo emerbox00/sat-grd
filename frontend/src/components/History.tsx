@@ -1,5 +1,5 @@
 import { L, LOC, lang } from "../i18n";
-import { HelpLink } from "./ui";
+import { HelpLink, InfoTip } from "./ui";
 import { History as HistoryIcon, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
@@ -8,6 +8,9 @@ import type { Area } from "../types";
 interface Job { id: string; estado: "en_cola" | "en_curso" | "terminado" | "fallido"; avance: number; total: number; mensaje: string | null;
   analisis: string[]; desde_anio: number; resumen: Record<string, number> | null; creado: string; terminado: string | null }
 interface State { max_km2: number; km2: number; trabajos: Job[] }
+
+/** Término del glosario que explica cada opción con una «i». */
+const TERM: Record<string, string> = { verdor: "ndvi", radar: "sentinel" };
 
 const OPTIONS: { id: string; label: string; hint: string }[] = [
   { id: "verdor", label: L("Verdor", "Greenness"), hint: L("cuánta vegetación hay y si crece o se seca", "how much vegetation there is and whether it grows or dries out") },
@@ -94,7 +97,7 @@ export default function HistoryCard({ a, onDone, compact = false }: { a: Area; o
         <fieldset className="hist-opts"><legend>{L("Qué buscar", "What to look for")}</legend>
           {OPTIONS.map((o) => <label key={o.id}>
             <input type="checkbox" checked={sel.includes(o.id)} onChange={(e) => setSel(e.target.checked ? [...sel, o.id] : sel.filter((x) => x !== o.id))} />
-            <span><b>{o.label}</b><small>{o.hint}</small></span>
+            <span><b>{o.label}{TERM[o.id] && <InfoTip term={TERM[o.id]} />}</b><small>{o.hint}</small></span>
           </label>)}
         </fieldset>
         <p className="muted small">{L("Se toma la imagen menos nublada de cada mes. Los meses en que las nubes tapan el área quedan vacíos; no se rellenan. Puede tardar entre 2 y 15 minutos.", "The least cloudy image of each month is used. Months when clouds cover the area stay empty; they are not filled in. It can take 2 to 15 minutes.")}</p>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HelpLink } from "../components/ui";
+import { HelpLink, InfoTip } from "../components/ui";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import Logo from "../components/Logo";
@@ -182,10 +182,10 @@ export default function CapturePage() {
       {photo ? <img src={photo.url} alt={L("Foto capturada", "Captured photo")} /> : <span>📷 {L("Tomar foto", "Take photo")}</span>}
     </label>
     <p className="cap-tip">{L("Para que la ubicación represente el sitio, tome la foto a menos de 20 m de lo que observa, si es seguro acercarse.", "So the location represents the site, take the photo less than 20 m from what you are observing, if it is safe to get close.")}</p>
-    {photo && <p className="small mono">{L("SHA-256 calculado en este teléfono", "SHA-256 computed on this phone")}: {photo.sha}</p>}
+    {photo && <p className="small mono">{L("SHA-256 calculado en este teléfono", "SHA-256 computed on this phone")}<InfoTip term="hash" />: {photo.sha}</p>}
 
     <div className={`gps ${pos ? "ok" : ""}`}>
-      {pos ? <>📍 {pos.lat.toFixed(6)}, {pos.lon.toFixed(6)} · {L("precisión", "accuracy")} ±{Math.round(pos.acc)} m</> : <>📍 {gpsErr ?? L("Buscando señal GPS…", "Looking for GPS signal…")}</>}
+      {pos ? <>📍 {pos.lat.toFixed(6)}, {pos.lon.toFixed(6)} · {L("precisión", "accuracy")} ±{Math.round(pos.acc)} m<InfoTip term="gps" /></> : <>📍 {gpsErr ?? L("Buscando señal GPS…", "Looking for GPS signal…")}</>}
     </div>
 
     <fieldset className="cap-dist cap-rel"><legend>{L("Usted es:", "You are:")}</legend>

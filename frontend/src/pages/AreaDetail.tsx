@@ -10,7 +10,7 @@ import ImageCompare from "../components/ImageCompare";
 import AreaTools, { ToolCard, ToolsSummary } from "../components/Monitor";
 import { FileCheck2 } from "lucide-react";
 import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
-import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, ResultBadge, SimBadge, Tabs, useNotice } from "../components/ui";
+import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, ResultBadge, SimBadge, Tabs, useNotice, InfoTip } from "../components/ui";
 import { useAuth, useRefresh, useTime } from "../context";
 import { useAsync } from "../hooks";
 import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERATOR, ORIGIN, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
@@ -215,7 +215,7 @@ function Observations({ a, onChange }: { a: Area; onChange: () => void }) {
           <div className="row gap">
             <Field label={L("Valor", "Value")}><input type="number" step="any" value={f.value} onChange={set("value")} /></Field>
             <Field label={L("Unidad", "Unit")}><input value={f.unit} onChange={set("unit")} /></Field>
-            <Field label={L("Incertidumbre (±)", "Uncertainty (±)")}><input type="number" step="any" min={0} value={f.uncertainty} onChange={set("uncertainty")} /></Field>
+            <Field label={<>{L("Incertidumbre (±)", "Uncertainty (±)")}<InfoTip term="incertidumbre" /></>}><input type="number" step="any" min={0} value={f.uncertainty} onChange={set("uncertainty")} /></Field>
           </div>
           <div className="row gap">
             <Field label={L("Fecha de adquisición *", "Acquisition date *")} hint={L("Fecha de la toma, no del procesamiento (UTC)", "Date the data was taken, not processed (UTC)")}><input type="datetime-local" required value={f.acquisition_date} onChange={set("acquisition_date")} /></Field>
@@ -370,7 +370,7 @@ function Indicators({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
       {canWrite && <button className="btn primary sm" onClick={run}>{L("Ejecutar análisis", "Run analysis")}</button>}</div>
     {res.loading ? <Loading /> : !res.data?.length ? <Empty>{L("Sin resultados. Ejecute el análisis.", "No results. Run the analysis.")}</Empty> :
       <table className="tbl">
-        <thead><tr><th>{L("Indicador", "Indicator")}</th><th>{L("Clase", "Class")}</th><th>{L("Estado", "Status")}</th><th>{L("Valor", "Value")}</th><th>{L("Referencia", "Reference")}</th><th>{L("Naturaleza", "Nature")}</th><th>{L("Medido", "Measured")}</th><th>{L("Método", "Method")}</th><th /></tr></thead>
+        <thead><tr><th>{L("Indicador", "Indicator")}</th><th>{L("Clase", "Class")}</th><th>{L("Estado", "Status")}</th><th>{L("Valor", "Value")}<InfoTip term="incertidumbre" /></th><th>{L("Referencia", "Reference")}<InfoTip term="referencia" /></th><th>{L("Naturaleza", "Nature")}</th><th>{L("Medido", "Measured")}</th><th>{L("Método", "Method")}</th><th /></tr></thead>
         <tbody>{res.data.map((r) => { const i = cat[r.indicator_code]; return [
           <tr key={r.id}>
             <td><b>{i?.name ?? r.indicator_code}</b><div className="small muted">{r.indicator_code}</div></td>
@@ -441,7 +441,7 @@ function Rules({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
         <Field label={L("Indicador *", "Indicator *")}><select value={f.indicator_code} onChange={set("indicator_code")}>{a.indicators.map((c) => <option key={c} value={c}>{cat[c]?.name ?? c} ({cat[c]?.unit})</option>)}</select></Field>
         <div className="row gap">
           <Field label={L("Operador", "Operator")}><select value={f.operator} onChange={set("operator")}>{Object.entries(OPERATOR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-          <Field label={`${L("Umbral *", "Threshold *")} (${cat[f.indicator_code]?.unit ?? ""})`}><input type="number" step="any" required value={f.threshold} onChange={set("threshold")} /></Field>
+          <Field label={<>{`${L("Umbral *", "Threshold *")} (${cat[f.indicator_code]?.unit ?? ""})`}<InfoTip term="umbral" /></>}><input type="number" step="any" required value={f.threshold} onChange={set("threshold")} /></Field>
           <Field label={L("Nivel", "Level")}><select value={f.level} onChange={set("level")}>{Object.entries(LEVEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         </div>
         <Field label={L("Tipo de alerta", "Alert type")}><select value={f.alert_type} onChange={set("alert_type")}>{Object.entries(ALERT_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
@@ -502,7 +502,7 @@ function ExpedienteBar({ a }: { a: Area }) {
     catch (e) { notice.err((e as Error).message); }
   };
   const active = (pubs.data ?? []).filter((p) => !p.retirado_en);
-  return <ToolCard icon={<FileCheck2 size={18} />} title={L("Expediente firmado", "Signed case file")}
+  return <ToolCard icon={<FileCheck2 size={18} />} title={<>{L("Expediente firmado", "Signed case file")}<InfoTip term="firma" /></>}
     status={active.length ? L(`${active.length} publicado${active.length > 1 ? "s" : ""}`, `${active.length} published`) : L("Sin publicar", "Not published")} tone={active.length ? "ok" : "off"}
     actions={<>
       {canWrite && <button className="btn sm primary" disabled={busy} onClick={() => setOpen(!open)} aria-expanded={open}>{L("Publicar en VERIFICAR", "Publish to VERIFY")}</button>}

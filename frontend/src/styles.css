@@ -839,3 +839,17 @@ g[transform] > .v-label { fill: var(--ink2); }
 .guide-shot a { display: block; cursor: zoom-in; }
 .guide-journey .guide-shot img, .guide-journey .guide-shot.phone img { aspect-ratio: 3 / 2; object-fit: cover; object-position: top center; }
 .home-how li img { aspect-ratio: 3 / 2; object-position: top center; }
+
+/* «i»: definición de un término técnico, abierta en el mismo lugar */
+.info-tip { display: inline-grid; place-items: center; width: 17px; height: 17px; padding: 0; margin: 0 0 0 5px; border-radius: 50%; border: 1px solid var(--info, #60a5fa); background: transparent; color: var(--info, #60a5fa); font: italic 700 .68rem Georgia, "Times New Roman", serif; line-height: 1; cursor: pointer; vertical-align: middle; flex: none; text-transform: none; letter-spacing: 0; }
+.info-tip:hover, .info-tip[aria-expanded=true] { background: var(--info, #60a5fa); color: var(--bg); }
+.info-tip:focus-visible { outline: 2px solid var(--info, #60a5fa); outline-offset: 2px; }
+.info-pop { position: fixed; z-index: 1000; width: min(300px, calc(100vw - 16px)); padding: 12px 14px; border-radius: 10px; background: var(--bg2, var(--panel)); border: 1px solid var(--line2); box-shadow: 0 14px 40px rgba(0, 0, 0, .35); color: var(--ink); font-size: .86rem; line-height: 1.5; text-align: left; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.info-pop.up { transform: translateY(-100%); }
+.info-pop b { display: block; margin-bottom: 4px; font-size: .9rem; }
+.info-pop p { margin: 0 0 8px; color: var(--ink2); }
+.info-pop a { font-weight: 600; font-size: .82rem; }
+/* El «?» de ayuda, más visible */
+.help-link { width: 22px; height: 22px; border-color: var(--info); color: var(--info); font-size: .76rem; }
+.help-link:hover, .help-link:focus-visible { background: var(--info); color: var(--bg); border-color: var(--info); }
+.info-pop p:last-child { margin-bottom: 0; }
