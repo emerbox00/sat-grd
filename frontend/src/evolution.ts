@@ -57,6 +57,28 @@ export function robustRange(vals: number[]): { lo: number; hi: number; clipped: 
   return { lo, hi, clipped: s[0] < lo || s[s.length - 1] > hi };
 }
 
+/** Marco de la gráfica de la orilla con proporción conocida, como un plano: `ex` = cuántas veces se amplía la escala
+ *  vertical respecto de la horizontal (1 = escala real). `pw` es el ancho del dibujo en las mismas unidades que el alto.
+ *  El alto sale de los datos y de la escala; si los datos no caben en el alto máximo, se centra en la mayoría de los
+ *  perfiles y `clipped` lo avisa. */
+export function plotFrame(vals: number[], x1: number, ex: number, pw: number, minH = 170, maxH = 420): { lo: number; hi: number; h: number; clipped: boolean } {
+  const k = (pw / x1) * ex; // unidades de dibujo por metro, en vertical
+  const all = vals.length ? vals : [0];
+  let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+  let span = (hi - lo) * 1.1 || 10;
+  let clipped = false;
+  if (span * k > maxH) {
+    const r = robustRange(all);
+    lo = r.lo; hi = r.hi; span = hi - lo;
+    if (span * k > maxH) span = maxH / k;
+    clipped = all.some((v) => v < (lo + hi) / 2 - span / 2 || v > (lo + hi) / 2 + span / 2);
+  }
+  const h = Math.max(minH, Math.min(maxH, span * k));
+  span = h / k;
+  const c = (lo + hi) / 2;
+  return { lo: c - span / 2, hi: c + span / 2, h, clipped };
+}
+
 /** Mediana, mínimo y máximo de cada año. */
 export function yearly(points: { t: number; v: number }[]): YearStat[] {
   const by = new Map<number, number[]>();

@@ -889,3 +889,6 @@ g[transform] > .v-label { fill: var(--ink2); }
 .evo-legend i { display: inline-block; width: 22px; border-radius: 2px; }
 .evo-note { margin: 10px 0 0; font-size: .82rem; color: var(--muted); line-height: 1.5; max-width: 900px; }
 @media (max-width: 700px) { .evo-legend { padding-left: 0; } }
+.evo-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 10px; }
+.evo-tools .btn[aria-pressed=true] { background: var(--info); border-color: var(--info); color: var(--bg); }
+.evo-scale { font-size: .8rem; color: var(--muted); }

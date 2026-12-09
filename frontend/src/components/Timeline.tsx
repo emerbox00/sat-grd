@@ -12,7 +12,7 @@ import { Empty, ErrorBox, Loading, InfoTip } from "./ui";
 import { TimelineEnvCtx, useImage } from "./timelineEnv";
 import DateCompare from "./DateCompare";
 import SeasonalPanel, { SEASONAL_VAR } from "./Seasonal";
-import { profilesByYear, robustRange, yearColor, yearly, type CoastInput, type Profiles } from "../evolution";
+import { plotFrame, profilesByYear, yearColor, yearly, type CoastInput, type Profiles } from "../evolution";
 import { ZoomControls, ZoomCtx, ZoomView, clampView, frameTransform, homeView, niceUnit, unitLabel, useZoomGestures, widthM } from "./zoom";
 
 /* ------------------------------------------------------------------ tipos y utilidades */
@@ -955,11 +955,15 @@ function niceTicks(lo: number, hi: number, n = 5) {
 
 function ProfileChart({ p, curYear }: { p: Profiles; curYear: number }) {
   const [hover, setHover] = useState<number | null>(null);
+  // Escala real por defecto: un metro hacia el mar mide lo mismo que un metro a lo largo de la costa.
+  const [ex, setEx] = useState<1 | 5>(1);
   const vals = p.years.flatMap((y) => y.y).filter((v): v is number => v != null);
-  const { lo, hi, clipped } = robustRange(vals);
   const x1 = p.x[p.x.length - 1] + p.spacing / 2;
-  const X = (v: number) => PAD.l + (v / x1) * (CW - PAD.l - PAD.r);
-  const Y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * (CH - PAD.t - PAD.b);
+  const pw = CW - PAD.l - PAD.r;
+  const { lo, hi, h, clipped } = plotFrame(vals, x1, ex, pw);
+  const CH = h + PAD.t + PAD.b;
+  const X = (v: number) => PAD.l + (v / x1) * pw;
+  const Y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * h;
   const xt = niceTicks(0, x1, 8), yt = niceTicks(lo, hi, 5);
   const last = p.years[p.years.length - 1].year;
   // El último año siempre va resaltado; el año de la fecha elegida, solo si es otro.
@@ -967,6 +971,11 @@ function ProfileChart({ p, curYear }: { p: Profiles; curYear: number }) {
   const path = (ys: (number | null)[]) => ys.map((v, i) => v == null ? "" : `${i && ys[i - 1] != null ? "L" : "M"}${X(p.x[i]).toFixed(1)},${Y(v).toFixed(1)}`).join("");
   const col = (i: number, year: number) => (year === last ? "var(--ink)" : yearColor(i, p.years.length));
   return <div className="evo">
+    <div className="evo-tools" role="group" aria-label={L("Escala vertical", "Vertical scale")}>
+      <button type="button" className="btn xs" aria-pressed={ex === 1} onClick={() => setEx(1)}>{L("Escala real (1:1)", "True scale (1:1)")}</button>
+      <button type="button" className="btn xs" aria-pressed={ex === 5} onClick={() => setEx(5)}>{L("Ampliar diferencias (×5)", "Enlarge differences (×5)")}</button>
+      <span className="evo-scale">{ex === 1 ? L("La escala vertical es la misma que la horizontal, como en un plano.", "The vertical scale is the same as the horizontal one, as on a map.") : L("Escala vertical ampliada 5 veces: las diferencias se ven más grandes de lo que son en el terreno.", "Vertical scale enlarged 5 times: differences look larger than they are on the ground.")}</span>
+    </div>
     <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label={L(`Posición de la orilla por año, de ${p.years[0].year} a ${last}`, `Shoreline position by year, ${p.years[0].year} to ${last}`)}>
       {yt.map((v) => <g key={v}><line x1={PAD.l} x2={CW - PAD.r} y1={Y(v)} y2={Y(v)} className="evo-grid" />
         <text x={PAD.l - 8} y={Y(v) + 4} textAnchor="end" className="evo-tick">{fx(v, 0)}</text></g>)}
@@ -983,7 +992,7 @@ function ProfileChart({ p, curYear }: { p: Profiles; curYear: number }) {
     <ul className="evo-legend">{p.years.map((y, i) => <li key={y.year} onMouseEnter={() => setHover(y.year)} onMouseLeave={() => setHover(null)}
       className={focus === y.year ? "on" : ""} title={`${y.n} ${L("imágenes", "images")}`}>
       <i style={{ background: col(i, y.year), height: y.year === last ? 4 : 3 }} />{y.year}</li>)}</ul>
-    {clipped && <p className="evo-note">{L("Algunos perfiles se salen de la escala: suele pasar junto a la boca de un río o una obra, donde la orilla cambia mucho de un año a otro. La escala se ajustó al resto de la costa para que se lea.", "Some profiles go off the scale: this usually happens next to a river mouth or a structure, where the shoreline changes a lot from year to year. The scale was fitted to the rest of the coast so it can be read.")}</p>}
+    {clipped && <p className="evo-note">{L("Algunos perfiles se salen del marco: suele pasar junto a la boca de un río o una obra, donde la orilla cambia mucho de un año a otro.", "Some profiles go beyond the frame: this usually happens next to a river mouth or a structure, where the shoreline changes a lot from year to year.")}</p>}
   </div>;
 }
 

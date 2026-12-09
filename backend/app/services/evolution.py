@@ -57,6 +57,25 @@ def robust_range(vals: list[float]) -> tuple[float, float, bool]:
     return lo, hi, s[0] < lo or s[-1] > hi
 
 
+def plot_frame(vals: list[float], x1: float, ex: float, pw: float, min_h: float = 170, max_h: float = 420) -> dict:
+    """Igual que plotFrame de evolution.ts: marco con proporción conocida (ex = ampliación vertical, 1 = escala real)."""
+    k = (pw / x1) * ex
+    all_ = vals or [0.0]
+    lo, hi = min(0.0, *all_), max(0.0, *all_)
+    span = (hi - lo) * 1.1 or 10
+    clipped = False
+    if span * k > max_h:
+        lo, hi, _ = robust_range(all_)
+        span = hi - lo
+        if span * k > max_h:
+            span = max_h / k
+        clipped = any(v < (lo + hi) / 2 - span / 2 or v > (lo + hi) / 2 + span / 2 for v in all_)
+    h = max(min_h, min(max_h, span * k))
+    span = h / k
+    c = (lo + hi) / 2
+    return {"lo": c - span / 2, "hi": c + span / 2, "h": h, "clipped": clipped}
+
+
 def yearly(points: list[tuple[datetime, float]]) -> list[dict]:
     by: dict[int, list[float]] = {}
     for t, v in points:

@@ -19,3 +19,11 @@ def test_series_anuales_igual_que_en_javascript():
 
 def test_sin_valores_por_perfil_no_hay_curvas():
     assert ev.profiles_by_year({"series": [{"fecha": "2020-01-01", "perfiles": 3}]}) is None
+
+
+def test_marco_a_escala_real_igual_que_en_javascript():
+    for case in FX["marcos"]:
+        got = ev.plot_frame(case["vals"], case["x1"], case["ex"], 920)
+        exp = case["esperado"]
+        assert abs(got["lo"] - exp["lo"]) < 1e-6 and abs(got["hi"] - exp["hi"]) < 1e-6
+        assert abs(got["h"] - exp["h"]) < 1e-6 and got["clipped"] == exp["clipped"]

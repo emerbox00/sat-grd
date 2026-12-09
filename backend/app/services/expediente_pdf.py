@@ -434,7 +434,10 @@ def render(db: Session, area: Area, doc: dict, ots_info: dict | None = None, slu
         if prof and len(prof["years"]) >= 2:
             # Evolución de la orilla año por año: la misma gráfica de OBSERVAR y VERIFICAR.
             st.append(Paragraph("Evolución de la orilla, año por año", S.h2))
-            fig, ax = plt.subplots(figsize=(7.4, 3.2))
+            # Escala real, como en un plano: un metro hacia el mar mide lo mismo que un metro a lo largo de la costa.
+            x1 = prof["x"][-1] + prof["spacing"] / 2
+            fr = evolution.plot_frame([v for yr in prof["years"] for v in yr["y"] if v is not None], x1, 1, 920)
+            fig, ax = plt.subplots(figsize=(7.4, 1.6 + 6.4 * fr["h"] / 920))
             last_y = prof["years"][-1]["year"]
             for i, yr in enumerate(prof["years"]):
                 xs_ = [x for x, v in zip(prof["x"], yr["y"]) if v is not None]
@@ -442,21 +445,24 @@ def render(db: Session, area: Area, doc: dict, ots_info: dict | None = None, slu
                 ax.plot(prof["x"], ys_, color="#111111" if yr["year"] == last_y else evolution.year_color(i, len(prof["years"])),
                         lw=2.2 if yr["year"] == last_y else 1.2, label=f"{yr['year']} ({yr['n']})")
             ax.axhline(0, color="#64748b", lw=1, ls="--")
-            lo_, hi_, clipped = evolution.robust_range([v for yr in prof["years"] for v in yr["y"] if v is not None])
-            ax.set_ylim(lo_, hi_)
-            ax.set_xlabel("Distancia a lo largo de la costa (m)", fontsize=7)
+            ax.set_xlim(0, x1)
+            ax.set_ylim(fr["lo"], fr["hi"])
+            ax.set_aspect("equal", adjustable="box")
+            clipped = fr["clipped"]
+            ax.set_xlabel("Distancia a lo largo de la costa (m) · escala vertical igual a la horizontal (1:1)", fontsize=7)
             ax.set_ylabel("m · arriba = hacia el mar" if prof["signed"] else "distancia (m)", fontsize=7)
             ax.tick_params(labelsize=6.5)
             ax.grid(alpha=0.25)
-            ax.legend(fontsize=6, ncol=min(len(prof["years"]), 9), loc="upper center", bbox_to_anchor=(0.5, -0.2), frameon=False)
+            ax.legend(fontsize=6, ncol=min(len(prof["years"]), 9), loc="lower center", bbox_to_anchor=(0.5, 1.02), frameon=False)
             st.append(_png(fig, 16.5))
             st.append(P(f"Cada curva es la posición de la orilla en ese año respecto de la línea del {_day(prof['base'])}, "
                         f"medida en {len(prof['x'])} perfiles cada {_num(prof['spacing'], 0)} m (mediana de las imágenes "
                         "del año; entre paréntesis, cuántas imágenes). Arriba es hacia el mar: una curva por debajo de la "
                         "anterior quiere decir que la orilla entró en tierra. Diferencias menores de 10 a 15 m pueden "
                         "deberse a la marea o al oleaje."
-                        + (" Algunos perfiles se salen de la escala (suele pasar junto a la boca de un río o una obra); "
-                           "la escala se ajustó al resto de la costa." if clipped else ""), S.small))
+                        " La gráfica está a escala real: la distancia vertical y la horizontal se dibujan igual, como en un plano."
+                        + (" Algunos perfiles se salen del marco (suele pasar junto a la boca de un río o una obra)."
+                           if clipped else ""), S.small))
         if len(pts_) >= 3:
             fig, ax = plt.subplots(figsize=(7.2, 2.6))
             xs = [datetime.fromisoformat(t.replace("Z", "")) for t, _ in pts_]
