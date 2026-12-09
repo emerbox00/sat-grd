@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HelpLink, InfoTip } from "../components/ui";
+import { InfoTip } from "../components/ui";
 import { Link } from "react-router-dom";
+import HelpButton from "../components/HelpPanel";
 import { api } from "../api";
 import Logo from "../components/Logo";
 import Login from "./Login";
@@ -144,7 +145,7 @@ export default function CapturePage() {
   return <div className="cap" data-module="capturar">
     <header className="cap-h">
       <Link to="/" className="cap-brand" aria-label={L("SAT-GRD, inicio", "SAT-GRD, home")}><Logo size={30} /></Link>
-      <div className="row gap"><InstallButton /><LangSwitch /></div>
+      <div className="row gap"><HelpButton path="/captura" /><InstallButton /><LangSwitch /></div>
     </header>
     <ModuleSwitch current="capturar" compact />
     <div className="row between cap-title">
@@ -154,7 +155,7 @@ export default function CapturePage() {
     {msg && <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label={L("Cerrar", "Close")}>×</button></div>}
 
     {insps.length > 0 && <section className="cap-insp" aria-label={L("Inspecciones pedidas", "Requested inspections")}>
-      <b>{L(`Inspecciones pedidas (${insps.length})`, `Requested inspections (${insps.length})`)}<HelpLink to="inspeccion" label={L("inspecciones", "inspections")} /></b>
+      <b>{L(`Inspecciones pedidas (${insps.length})`, `Requested inspections (${insps.length})`)}</b>
       <ul>{insps.map((i) => {
         const d = pos ? meters(pos, i) : null;
         return <li key={i.id}>

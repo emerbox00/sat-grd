@@ -1,5 +1,5 @@
 import { L, LOC, lang } from "../i18n";
-import { HelpLink, InfoTip } from "./ui";
+import { InfoTip } from "./ui";
 import { History as HistoryIcon, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
@@ -71,7 +71,7 @@ export default function HistoryCard({ a, onDone, compact = false }: { a: Area; o
   return <section className="hist">
     <header>
       <HistoryIcon size={16} aria-hidden />
-      <div><b>{L("Analizar el pasado", "Analyze the past")}</b><HelpLink to="pasado" label={L("analizar el pasado", "analyse the past")} /><span className="muted"> · {L("imágenes Sentinel-2 y Sentinel-1 desde 2018, una por mes", "Sentinel-2 and Sentinel-1 images since 2018, one per month")}</span></div>
+      <div><b>{L("Analizar el pasado", "Analyze the past")}</b><span className="muted"> · {L("imágenes Sentinel-2 y Sentinel-1 desde 2018, una por mes", "Sentinel-2 and Sentinel-1 images since 2018, one per month")}</span></div>
       {!running(last) && compact && <button className="btn" onClick={() => setOpen(!open)}>{open ? L("Cerrar", "Close") : L("Pedir análisis", "Request analysis")}</button>}
     </header>
 

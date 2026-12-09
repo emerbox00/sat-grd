@@ -40,11 +40,10 @@ export const GUIDE: GuideSection[] = [
       {
         id: "ayuda", h: L("La ayuda dentro de las pantallas", "Help inside the screens"),
         p: [
-          L("Junto a las palabras técnicas hay una «i» azul. Al tocarla aparece, ahí mismo, qué significa ese término; se cierra tocando fuera o con la tecla Esc.",
-            "Next to technical words there is a blue “i”. Tapping it shows, right there, what that term means; it closes when you tap outside or press Esc."),
-          L("Al lado del título de algunas pantallas y recuadros hay un «?» azul. Ese abre esta guía, en otra pestaña, justo en la parte que explica cómo se usa. Está en Nueva área, Analizar el pasado, Comparar dos fechas, ¿Es normal para esta época del año?, Verificación en campo, Herramientas del área y las inspecciones de CAPTURAR.",
-            "Beside the title of some screens and boxes there is a blue “?”. It opens this guide, in another tab, right at the part that explains how to use it. You will find it in New area, Analyze the past, Compare two dates, Is this normal for this time of year?, Field check, Area tools and the inspections in CAPTURE."),
-          L("En el menú de OBSERVAR, abajo, está siempre el enlace «Guía de uso».", "In the OBSERVE menu, at the bottom, the “User guide” link is always there."),
+          L("Arriba, en todas las pantallas de OBSERVAR y en CAPTURAR, está el botón «Ayuda». Abre un panel que explica para qué sirve la pantalla en la que está, qué hacer allí y qué significan las palabras técnicas que aparecen. Desde ese panel se llega a la parte de esta guía que la explica paso a paso.",
+            "At the top of every OBSERVE screen and in CAPTURE there is a “Help” button. It opens a panel that explains what the current screen is for, what to do there and what the technical words on it mean. From that panel you can jump to the part of this guide that explains it step by step."),
+          L("Junto a las palabras técnicas hay una «i» azul. Al pasar el cursor por encima aparece la definición; en el celular, se toca. Se cierra al retirar el cursor, tocando fuera o con la tecla Esc.",
+            "Next to technical words there is a blue “i”. Hovering over it shows the definition; on a phone, tap it. It closes when the pointer moves away, when you tap outside or press Esc."),
         ],
       },
     ],
@@ -281,3 +280,65 @@ export const FAQ: { q: string; a: string }[] = [
   { q: L("¿Por qué una zona no tiene imágenes en ciertos meses?", "Why does a place have no images in some months?"),
     a: L("Porque estaba nublada. El sistema descarta las imágenes con demasiadas nubes sobre el área. El radar ayuda a llenar esos huecos cuando se mide agua.", "Because it was cloudy. The system discards images with too many clouds over the area. Radar helps fill those gaps when measuring water.") },
 ];
+
+/** Ayuda de cada pantalla: la abre el botón «Ayuda» que está siempre visible arriba.
+ *  `path` se compara con el inicio de la dirección; gana la entrada más específica. */
+export type PageHelp = { path: RegExp; title: string; what: string; steps?: string[]; terms: string[]; guide: string };
+
+export const PAGE_HELP: PageHelp[] = [
+  { path: /^\/$/, title: L("Resumen general", "Overview"), guide: "observar",
+    what: L("Muestra de un vistazo cuántas áreas se siguen, cuántas alertas hay abiertas y de qué nivel, y qué fuentes de datos están conectadas.", "Shows at a glance how many areas are followed, how many alerts are open and at what level, and which data sources are connected."),
+    steps: [L("Toque una tarjeta para ver las áreas o las alertas que la forman.", "Tap a card to see the areas or alerts behind it."), L("Las alertas nuevas también aparecen en la campana de arriba.", "New alerts also appear in the bell at the top.")],
+    terms: ["area", "umbral"] },
+  { path: /^\/mapa/, title: L("Mapa global", "Global map"), guide: "observar",
+    what: L("Todas las áreas y alertas sobre un mismo mapa. Sirve para ver qué está pasando cerca de qué.", "All areas and alerts on one map. It shows what is happening near what."),
+    steps: [L("Toque un área o una alerta para abrirla.", "Tap an area or an alert to open it."), L("Con el buscador de arriba puede ir a un lugar por su nombre o por coordenadas.", "With the search box at the top you can go to a place by name or coordinates.")],
+    terms: ["area"] },
+  { path: /^\/areas\/nueva/, title: L("Nueva área", "New area"), guide: "crear-area",
+    what: L("Aquí se delimita un lugar nuevo para seguirlo en el tiempo.", "This is where a new place is outlined to follow it over time."),
+    steps: [L("Busque el lugar o escriba sus coordenadas.", "Search the place or type its coordinates."), L("Dibuje un polígono, una línea o un punto.", "Draw a polygon, a line or a point."), L("Ponga el nombre y la categoría, y guarde. Luego pida el análisis del pasado.", "Add the name and the category, and save. Then request the analysis of the past.")],
+    terms: ["area", "sentinel"] },
+  { path: /^\/areas\/[^/]+/, title: L("Un área", "An area"), guide: "linea",
+    what: L("Todo lo que se sabe de un lugar. La línea de tiempo pone lado a lado la imagen de satélite, la vista gráfica, las fotos de campo y las cifras de cada fecha.", "Everything known about a place. The timeline puts side by side the satellite image, the graphic view, the field photos and the figures for each date."),
+    steps: [L("Mueva el cursor de la línea de tiempo para cambiar de fecha.", "Move the timeline cursor to change the date."), L("Si el área está vacía, pida el análisis del pasado en el recuadro «Analizar el pasado».", "If the area is empty, request the analysis of the past in the “Analyze the past” box."), L("Abajo están el expediente, el aviso mensual, el timelapse y los sellos.", "Further down are the case file, the monthly notice, the timelapse and the seals.")],
+    terms: ["sentinel", "ndvi", "incertidumbre", "referencia", "inusual", "expediente", "firma", "sello"] },
+  { path: /^\/areas/, title: L("Áreas monitoreadas", "Monitored areas"), guide: "crear-area",
+    what: L("La lista de lugares que se siguen. Cada área tiene su línea de tiempo, sus alertas y su expediente.", "The list of places being followed. Each area has its own timeline, alerts and case file."),
+    steps: [L("Abra un área por su nombre o su código.", "Open an area by its name or code."), L("Con «+ Nueva área» se agrega un lugar.", "“+ New area” adds a place.")],
+    terms: ["area", "simulado"] },
+  { path: /^\/sitios-nuevos/, title: L("Fotos de sitios nuevos", "New-site photos"), guide: "sitio-nuevo",
+    what: L("Fotos tomadas con CAPTURAR en lugares que todavía no son un área. El sistema agrupa las que están cerca.", "Photos taken with CAPTURE at places that are not an area yet. The system groups the ones that are close together."),
+    steps: [L("Cree un área a partir de un grupo de fotos, o súmelas a un área cercana.", "Create an area from a group of photos, or add them to a nearby area.")],
+    terms: ["gps", "hash"] },
+  { path: /^\/alertas\/[^/]+/, title: L("Una alerta", "An alert"), guide: "alertas",
+    what: L("Una cifra del área pasó el umbral. Aquí se ve con qué evidencia, se puede pedir una foto de campo y se deja la decisión por escrito.", "A figure of the area crossed the threshold. Here you see the evidence, can ask for a field photo and write down the decision."),
+    steps: [L("Si la confianza es baja, pida una inspección antes de decidir.", "If confidence is low, request an inspection before deciding."), L("Confirme o descarte con un comentario. Queda en el historial con su nombre.", "Confirm or dismiss with a comment. It stays in the history with your name.")],
+    terms: ["umbral", "referencia", "confianza", "incertidumbre"] },
+  { path: /^\/alertas/, title: L("Alertas", "Alerts"), guide: "alertas",
+    what: L("Las alertas de todas las áreas, de la más urgente a la menos urgente.", "Alerts from every area, from the most to the least urgent."),
+    steps: [L("Abra una alerta para revisarla y decidir.", "Open an alert to review it and decide.")],
+    terms: ["umbral", "confianza"] },
+  { path: /^\/fuentes/, title: L("Fuentes de datos", "Data sources"), guide: "pasado",
+    what: L("De dónde salen los datos: satélites, clima, relieve y las fotos de campo. Cada fuente dice si está conectada y si se comprobó.", "Where the data come from: satellites, weather, terrain and field photos. Each source says whether it is connected and whether it was checked."),
+    terms: ["sentinel"] },
+  { path: /^\/indicadores/, title: L("Indicadores", "Indicators"), guide: "linea",
+    what: L("Qué mide el sistema y cómo: cada indicador con su unidad, su método y la incertidumbre que trae.", "What the system measures and how: each indicator with its unit, its method and its uncertainty."),
+    terms: ["ndvi", "incertidumbre", "umbral", "referencia"] },
+  { path: /^\/personas/, title: L("Personas", "People"), guide: "cuenta",
+    what: L("Quién tiene cuenta y con qué rol. La administración aprueba aquí los roles que la gente pidió al registrarse.", "Who has an account and with what role. The administration approves here the roles people asked for when signing up."),
+    terms: [] },
+  { path: /^\/cuenta/, title: L("Mi cuenta", "My account"), guide: "cuenta",
+    what: L("Sus datos, sus roles y lo que está pendiente de aprobación. También puede pedir que se borren sus datos.", "Your details, your roles and what is pending approval. You can also ask for your data to be deleted."),
+    terms: [] },
+  { path: /^\/captura/, title: L("CAPTURAR", "CAPTURE"), guide: "capturar",
+    what: L("Para tomar fotos en el sitio. Cada foto queda con su ubicación, su hora y su huella digital, y se guarda en el teléfono si no hay señal.", "To take photos on site. Each photo keeps its location, its time and its digital fingerprint, and is stored on the phone if there is no signal."),
+    steps: [L("Elija el área y pulse «Tomar foto».", "Choose the area and press “Take photo”."), L("Espere a que aparezca la posición del GPS.", "Wait for the GPS position to appear."), L("Diga si es habitante o visitante, a qué distancia está y escriba una nota corta.", "Say whether you live there or are visiting, how far you are, and write a short note.")],
+    terms: ["gps", "hash"] },
+];
+
+PAGE_HELP.push({ path: /^\/verificador/, title: L("VERIFICAR", "VERIFY"), guide: "verificar",
+  what: L("Comprueba que un expediente es el mismo que registró el sistema. No necesita cuenta y nada sale de su navegador.", "Checks that a case file is the same one the system recorded. No account needed and nothing leaves your browser."),
+  steps: [L("Busque el expediente en «Expedientes publicados», o elija «Cargar un archivo» y arrastre el ZIP completo.", "Find the case file under “Published case files”, or choose “Load a file” and drop the whole ZIP."), L("Pulse «Verificar» y lea el resultado de arriba hacia abajo.", "Press “Verify” and read the result from top to bottom."), L("Si tiene la huella de la clave publicada por la organización, escríbala para compararla.", "If you have the key fingerprint published by the organisation, type it to compare.")],
+  terms: ["hash", "cadena", "firma", "sello"] });
+
+export const pageHelp = (path: string) => PAGE_HELP.find((p) => p.path.test(path));

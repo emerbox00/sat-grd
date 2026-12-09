@@ -853,3 +853,20 @@ g[transform] > .v-label { fill: var(--ink2); }
 .help-link { width: 22px; height: 22px; border-color: var(--info); color: var(--info); font-size: .76rem; }
 .help-link:hover, .help-link:focus-visible { background: var(--info); color: var(--bg); border-color: var(--info); }
 .info-pop p:last-child { margin-bottom: 0; }
+
+/* Botón «Ayuda» y su panel, en todas las pantallas */
+.help-btn { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; border-color: var(--info); color: var(--info); white-space: nowrap; }
+.help-btn:hover, .help-btn[aria-expanded=true] { background: var(--info); color: var(--bg); }
+.help-back { position: fixed; inset: 0; z-index: 900; background: rgba(0, 0, 0, .25); }
+.help-panel { position: fixed; z-index: 901; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); overflow: auto; background: var(--bg2); border-left: 1px solid var(--line2); box-shadow: -18px 0 40px rgba(0, 0, 0, .3); padding: 18px 22px 28px; display: flex; flex-direction: column; gap: 10px; outline: none; }
+.help-panel header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.help-panel header small { font: 600 .7rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--info); }
+.help-panel h2 { margin: 2px 0 0; font-size: 1.3rem; }
+.help-panel h3 { margin: 10px 0 2px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.help-what { margin: 0; line-height: 1.6; color: var(--ink); }
+.help-panel ol { margin: 0; padding-left: 20px; line-height: 1.55; color: var(--ink2); display: flex; flex-direction: column; gap: 4px; }
+.help-panel dl { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.help-panel dt { font-weight: 700; font-size: .92rem; }
+.help-panel dd { margin: 2px 0 0; color: var(--ink2); line-height: 1.5; font-size: .9rem; }
+.help-panel footer { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+@media (max-width: 700px) { .help-btn { padding: 6px 10px; } }

@@ -6,7 +6,7 @@ import { useAsync } from "../hooks";
 import { L, LOC } from "../i18n";
 import { fmtDate } from "../labels";
 import type { Area, MonthlyStatus, SealStats } from "../types";
-import { useNotice, HelpLink, InfoTip } from "./ui";
+import { useNotice, InfoTip } from "./ui";
 
 const RUN: Record<string, string> = { terminado: L("terminado", "done"), fallido: L("falló", "failed"), omitido: L("omitido", "skipped"), en_curso: L("en curso", "running") };
 const MAIL: Record<string, string> = { enviado: L("enviado", "sent"), no_configurado: L("guardado, sin enviar (correo sin configurar)", "stored, not sent (email not set up)"), fallido: L("falló el envío", "sending failed") };
@@ -137,7 +137,7 @@ function Seals({ a }: { a: Area }) {
 /** Las herramientas del área, todas con el mismo formato. `expediente` es la tarjeta del expediente firmado. */
 export default function AreaTools({ a, expediente }: { a: Area; expediente: ReactNode }) {
   return <section className="tools" id={TOOLS_ID} aria-labelledby="tools-h">
-    <header className="tools-h"><h2 id="tools-h">{L("Herramientas del área", "Area tools")}<HelpLink to="herramientas" label={L("herramientas del área", "area tools")} /></h2>
+    <header className="tools-h"><h2 id="tools-h">{L("Herramientas del área", "Area tools")}</h2>
       <p>{L("Expediente, seguimiento automático, timelapse y sellos. Todo lo que producen queda en la cadena de registros del área.", "Case file, automatic follow-up, timelapse and seals. Everything they produce stays in the area's chain of records.")}</p></header>
     <div className="tools-grid">
       {expediente}

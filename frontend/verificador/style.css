@@ -85,3 +85,5 @@ tr.old td { color: var(--muted); }
 .vs-req { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); }
 .vs-req h4 { margin: 0 0 4px; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; }
 .vs-req p { margin: 0; font-size: 1rem; line-height: 1.55; }
+.v-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.v-head h2 { margin: 0; }

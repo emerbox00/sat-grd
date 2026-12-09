@@ -60,11 +60,6 @@ export function useNotice() {
   return { node, ok: (m: string) => setMsg({ t: "ok", m }), err: (m: string) => setMsg({ t: "err", m }), clear: () => setMsg(null) };
 }
 
-/** «?» que abre la guía de uso en la sección que explica la pantalla actual, en otra pestaña para no perder el trabajo. */
-export function HelpLink({ to, label }: { to: string; label: string }) {
-  return <a className="help-link" href={`/guia#${to}`} target="_blank" rel="noopener"
-    title={L(`Cómo se usa: ${label}`, `How to use: ${label}`)} aria-label={L(`Ayuda: ${label} (abre la guía)`, `Help: ${label} (opens the guide)`)}>?</a>;
-}
 
 /** «i» junto a un término técnico: al tocarla abre, ahí mismo, la definición del glosario de la guía.
  *  Funciona con toque, clic y teclado; se cierra tocando fuera, con Esc o al desplazar la página. */
@@ -73,13 +68,15 @@ export function InfoTip({ term, text }: { term?: string; text?: string }) {
   const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const pinned = useRef(false);
+  const timer = useRef<number>();
   const id = useId();
   useEffect(() => {
     if (!pos) return;
     const close = (e: Event) => {
       if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return;
       if (e.type === "pointerdown" && (box.current?.contains(e.target as Node) || btn.current?.contains(e.target as Node))) return;
-      setPos(null);
+      setPos(null); pinned.current = false;
       if (e.type === "keydown") btn.current?.focus();
     };
     const opts = { capture: true };
@@ -91,20 +88,28 @@ export function InfoTip({ term, text }: { term?: string; text?: string }) {
     };
   }, [pos]);
   if (!g) return null;
-  const toggle = (e: React.MouseEvent) => {
-    // Puede estar dentro de una etiqueta de casilla: el toque no debe marcarla.
-    e.preventDefault(); e.stopPropagation();
-    if (pos) return setPos(null);
+  const place = () => {
     const r = btn.current!.getBoundingClientRect();
     const W = Math.min(300, window.innerWidth - 16);
     const up = r.bottom + 190 > window.innerHeight && r.top > 200;
     setPos({ top: up ? r.top - 8 : r.bottom + 8, left: Math.max(8, Math.min(r.left + r.width / 2 - W / 2, window.innerWidth - W - 8)), up });
   };
+  // Con el mouse se abre al pasar por encima; con el dedo o el teclado, al tocarla (y queda abierta).
+  const enter = (e: React.PointerEvent) => { if (e.pointerType !== "mouse") return; clearTimeout(timer.current); if (!pos) place(); };
+  const leave = (e: React.PointerEvent) => { if (e.pointerType !== "mouse" || pinned.current) return; timer.current = window.setTimeout(() => setPos(null), 180); };
+  const toggle = (e: React.MouseEvent) => {
+    // Puede estar dentro de una etiqueta de casilla: el toque no debe marcarla.
+    e.preventDefault(); e.stopPropagation();
+    if (pos && pinned.current) { pinned.current = false; return setPos(null); }
+    pinned.current = true;
+    if (!pos) place();
+  };
   return <>
     <button ref={btn} type="button" className="info-tip" aria-expanded={!!pos} aria-controls={pos ? id : undefined}
-      aria-label={g.t ? L(`Qué significa: ${g.t}`, `What it means: ${g.t}`) : L("Más información", "More information")} onClick={toggle}>i</button>
+      aria-label={g.t ? L(`Qué significa: ${g.t}`, `What it means: ${g.t}`) : L("Más información", "More information")} onClick={toggle}
+      onPointerEnter={enter} onPointerLeave={leave}>i</button>
     {pos && createPortal(<div ref={box} id={id} role="dialog" aria-label={g.t || L("Más información", "More information")} className={`info-pop${pos.up ? " up" : ""}`}
-      style={{ top: pos.top, left: pos.left }}>
+      style={{ top: pos.top, left: pos.left }} onPointerEnter={enter} onPointerLeave={leave}>
       {g.t && <b>{g.t}</b>}
       <p>{g.d}</p>
       {term && <a href={`/guia#g-${term}`} target="_blank" rel="noopener">{L("Ver en el glosario", "See in the glossary")} →</a>}

@@ -3,6 +3,7 @@
  *  presentación firmada y archivos cuyo SHA-256 coincide con el registrado. */
 import { useMemo } from "react";
 import { createRoot, Root } from "react-dom/client";
+import HelpButton from "../src/components/HelpPanel";
 import { TimelineEnvCtx, TimelineView, type Coast } from "../src/components/Timeline";
 import { L } from "../src/i18n";
 import type { Alert, Area, Observation } from "../src/types";
@@ -135,3 +136,7 @@ export function mountVista(el: HTMLElement, doc: Expediente, r: Report, files: {
 }
 
 export function unmountVista() { root?.unmount(); root = null; }
+
+/** Botón «Ayuda» del verificador, el mismo de OBSERVAR y CAPTURAR. */
+const ayuda = document.getElementById("ayuda");
+if (ayuda) createRoot(ayuda).render(<HelpButton path="/verificador" tips={false} />);

@@ -8,6 +8,7 @@ import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map 
 import { useTheme } from "../theme";
 import { L, lang } from "../i18n";
 import Logo from "./Logo";
+import HelpButton from "./HelpPanel";
 import { LangSwitch, ModuleSwitch } from "./ModuleEntry";
 import { LevelBadge } from "./ui";
 import { roleName } from "../pages/Account";
@@ -112,6 +113,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <input type="date" value={to} onChange={(e) => setRange(from, e.target.value)} aria-label={L("Hasta", "To")} />
         {(from || to) && <button className="btn sm" onClick={() => setRange("", "")}>{L("Todo", "All")}</button>}
       </div>
+      <HelpButton path={pathname} />
       <div className="notif">
         <button className="btn ghost icon" onClick={() => setOpenN(!openN)} aria-label={`${notif.length} ${L("alertas nuevas", "new alerts")}`}><Bell size={18} />{notif.length > 0 && <span className="count">{notif.length}</span>}</button>
         {openN && <div className="dropdown right" onMouseLeave={() => setOpenN(false)}>

@@ -8,7 +8,7 @@ import { useAsync } from "../hooks";
 import { fmtNum, toTs } from "../labels";
 import type { Alert, Area, Geometry, Observation } from "../types";
 import HistoryCard from "./History";
-import { Empty, ErrorBox, Loading, HelpLink, InfoTip } from "./ui";
+import { Empty, ErrorBox, Loading, InfoTip } from "./ui";
 import { TimelineEnvCtx, useImage } from "./timelineEnv";
 import DateCompare from "./DateCompare";
 import SeasonalPanel, { SEASONAL_VAR } from "./Seasonal";
@@ -305,7 +305,7 @@ function SatellitePanel({ obs, all, cur, focus }: { obs: Observation[]; all: Obs
   const [cmp, setCmp] = useState(false);
   if (!o) return <Panel title={L("Vista satelital", "Satellite view")}><Empty>{L("Esta área todavía no tiene imágenes de satélite guardadas.", "This area has no saved satellite images yet.")}</Empty></Panel>;
   const allSat = all.filter((x) => laneOf(x) === "satelite" && x.image_bounds && x.evidence.some((e) => e.content_type.startsWith("image/")));
-  if (cmp) return <Panel title={<>{L("Comparar dos fechas", "Compare two dates")}<HelpLink to="comparar" label={L("comparar dos fechas", "compare two dates")} /></>}><DateCompare sat={allSat} all={all} cur={cur} onClose={() => setCmp(false)} /></Panel>;
+  if (cmp) return <Panel title={L("Comparar dos fechas", "Compare two dates")}><DateCompare sat={allSat} all={all} cur={cur} onClose={() => setCmp(false)} /></Panel>;
   const base = sat[0];
   const t = b && z ? frameTransform(b, z.v, z.bbox) : null;
   const proj = (g: Geometry | null) => (g && g.type === "LineString" && b ? (g.coordinates as number[][]).map(([lon, lat]) => `${((lon - b[0]) / (b[2] - b[0])) * 100},${((b[3] - lat) / (b[3] - b[1])) * 100}`).join(" ") : null);

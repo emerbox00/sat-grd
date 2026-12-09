@@ -3,7 +3,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import MapView, { DrawMode } from "../components/MapView";
-import { Card, Field, SourceBadge, useNotice, HelpLink } from "../components/ui";
+import { Card, Field, SourceBadge, useNotice } from "../components/ui";
 import { useAuth } from "../context";
 import { useAsync } from "../hooks";
 import { CATEGORY, DOMAIN } from "../labels";
@@ -129,7 +129,7 @@ export default function AreaNew() {
         </div>
       </div>
     </div>}
-    <div className="page-h row between"><h1>{L("Nueva área de monitoreo", "New monitoring area")}<HelpLink to="crear-area" label={L("crear un área", "create an area")} /></h1><button className="btn primary" disabled={busy}>{busy ? L("Guardando…", "Saving…") : L("Guardar área", "Save area")}</button></div>
+    <div className="page-h row between"><h1>{L("Nueva área de monitoreo", "New monitoring area")}</h1><button className="btn primary" disabled={busy}>{busy ? L("Guardando…", "Saving…") : L("Guardar área", "Save area")}</button></div>
     {notice.node}
     {capCount > 0 && <p className="ns-banner">{L(`Área a partir de ${capCount} foto(s) de campo. El polígono propuesto cubre 100 m alrededor de las fotos: ajústelo o redibújelo para que cubra lo que se observa. Al guardar, las fotos quedan como primeras observaciones del área.`, `Area from ${capCount} field photo(s). The proposed polygon covers 100 m around the photos: adjust or redraw it so it covers what is being observed. When you save, the photos become the area’s first observations.`)}</p>}
     <div className="grid-new">
