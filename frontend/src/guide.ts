@@ -93,6 +93,8 @@ export const GUIDE: GuideSection[] = [
             "The search box at the top has a selector with five ways to search, and the box shows an example of each. “Areas” searches by name or code (AR-…). “Places” looks up towns, beaches, rivers or addresses on the world map. “Coordinates” accepts decimals, such as 11.2452, -73.5551, or degrees, minutes and seconds, such as 11°14'43\" N 73°33'18\" W. “Alerts” searches by code (AL-…), title or area name. “All” searches everything at once."),
           L("Las áreas y las alertas aparecen mientras escribe. Los lugares del mapa se consultan al pulsar «Buscar» o Enter. Si escribe unas coordenadas, el primer resultado lleva el mapa a ese punto.",
             "Areas and alerts appear as you type. Places on the map are looked up when you press “Search” or Enter. If you type coordinates, the first result takes the map to that point."),
+          L("Desde la tercera letra también aparecen sugerencias de lugares, y puede elegir una sin terminar de escribir. Si busca un lugar en el mapa global y luego pulsa «Nueva área», el formulario abre en ese mismo punto y con esa búsqueda escrita.",
+            "From the third letter, place suggestions also appear, and you can pick one before you finish typing. If you look up a place on the global map and then press “New area”, the form opens at that same point with that search already typed."),
         ],
       },
       {

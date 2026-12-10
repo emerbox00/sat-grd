@@ -88,3 +88,28 @@ def test_buscar_alertas_por_codigo_titulo_o_area(client, analyst):
         if q:
             r = client.get("/api/alerts", params={"q": q, "limit": 5}, headers=analyst).json()
             assert any(x["id"] == a["id"] for x in r) and len(r) <= 5
+
+
+def test_sugerencias_de_lugares_con_photon(client, analyst, monkeypatch):
+    import httpx
+    from app.api import misc
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self):
+            return {"features": [{"geometry": {"coordinates": [-74.85, 11.03]},
+                                  "properties": {"name": "Ciénaga de Mallorquín", "city": "Barranquilla", "state": "Atlántico",
+                                                 "country": "Colombia", "extent": [-74.9, 11.05, -74.8, 11.0]}}]}
+    seen = {}
+    monkeypatch.setattr(misc.httpx, "get", lambda url, params=None, **k: seen.update(url=url, params=params) or R())
+    misc._SUGGEST_CACHE.clear()
+    assert client.get("/api/geocode/sugerencias", params={"q": "Ci"}, headers=analyst).json() == []  # menos de 3 letras
+    r = client.get("/api/geocode/sugerencias", params={"q": "Ciénaga de Mall", "lat": 10.9, "lon": -74.8}, headers=analyst).json()
+    assert seen["url"].startswith("https://photon.komoot.io") and seen["params"]["lat"] == 10.9
+    assert r[0]["name"] == "Ciénaga de Mallorquín" and r[0]["detalle"] == "Barranquilla, Atlántico, Colombia"
+    assert r[0]["bbox"] == [-74.9, 11.0, -74.8, 11.05]
+    # Si Photon falla, lista vacía (la búsqueda con «Buscar» sigue funcionando)
+    def boom(*a, **k): raise httpx.ConnectError("sin red")
+    monkeypatch.setattr(misc.httpx, "get", boom)
+    misc._SUGGEST_CACHE.clear()
+    assert client.get("/api/geocode/sugerencias", params={"q": "Otro lugar"}, headers=analyst).json() == []

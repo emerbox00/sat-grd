@@ -231,3 +231,5 @@ Seis funciones nuevas, elegidas después de comparar SAT-GRD con Copernicus Brow
 - Todos los mapas (mapa global, nueva área, ficha) tienen «Mapa base», «Mapa satélite» (Sentinel-2 cloudless 2024 de EOX, CC BY-NC-SA) y «Etiquetas». La elección se recuerda en el navegador.
 - Las etiquetas pasan de CARTO, que ahora exige clave y mostraba «API KEY REQUIRED», a las capas de referencia de Esri (lugares y límites, y vías), también en la vista de cada área.
 - Campana: contador blanco sobre rojo con borde, legible en los dos temas; globo al pasar el cursor; el panel ya no se cierra al mover el mouse y muestra nivel, título, área y fecha.
+- El mismo buscador está en «Ubicar y delimitar» de Nueva área (lugares, coordenadas y áreas). Si se llega desde el mapa global, hereda la búsqueda: punto, extensión y nombre del lugar.
+- Sugerencias de lugares mientras se escribe, desde la tercera letra, con Photon (`GET /api/geocode/sugerencias`, con caché y prioridad a lo cercano al mapa). Nominatim no permite autocompletar en su servidor público, así que «Buscar» sigue usando `/api/geocode`.

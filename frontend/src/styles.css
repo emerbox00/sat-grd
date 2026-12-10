@@ -969,3 +969,5 @@ g[transform] > .v-label { fill: var(--ink2); }
 .tip { position: relative; }
 .tip[data-tip]:hover::after, .tip[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; white-space: nowrap; background: var(--ink); color: var(--bg); font: 600 .78rem var(--sans, inherit); padding: 6px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.3); pointer-events: none; }
 .tip[data-tip][aria-expanded=true]:hover::after { display: none; }
+.search.search-inline { max-width: none; margin: 0 0 10px; }
+.search.search-inline .search-res { min-width: 0; }

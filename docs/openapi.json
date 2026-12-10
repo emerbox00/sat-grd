@@ -2197,6 +2197,38 @@
        "default": false,
        "title": "Only Open"
       }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Limit"
+      }
      }
     ],
     "responses": {
@@ -4351,6 +4383,84 @@
       "schema": {
        "type": "string",
        "title": "Q"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/geocode/sugerencias": {
+   "get": {
+    "tags": [
+     "general"
+    ],
+    "summary": "Geocode Suggest",
+    "description": "Sugerencias de lugares mientras se escribe (Photon, hecho para autocompletar con datos de OpenStreetMap).\n\nNominatim no permite autocompletar en su servidor público; por eso «Buscar» sigue usando /geocode y las\nsugerencias salen de aquí. Si Photon no responde, se devuelve una lista vacía y la búsqueda normal sigue.",
+    "operationId": "geocode_suggest_api_geocode_sugerencias_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Q"
+      }
+     },
+     {
+      "name": "lat",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lat"
+      }
+     },
+     {
+      "name": "lon",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lon"
       }
      }
     ],

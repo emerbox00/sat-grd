@@ -19,8 +19,10 @@ export default function GlobalMap() {
   const [level, setLevel] = useState("");
   const [sel, setSel] = useState<string | null>(null);
   const detail = useAsync(() => (sel ? api.get<IndicatorResult[]>(`/areas/${sel}/indicators`) : Promise.resolve([])), [sel]);
-  const lat = sp.get("lat"), lon = sp.get("lon");
-  const fly = useMemo(() => (lat && lon ? { lat: +lat, lon: +lon } : null), [lat, lon]);
+  const lat = sp.get("lat"), lon = sp.get("lon"), bb = sp.get("bbox");
+  const fly = useMemo(() => (lat && lon ? { lat: +lat, lon: +lon, bbox: bb ? bb.split(",").map(Number) : null } : null), [lat, lon, bb]);
+  // «Nueva área» hereda la búsqueda que trajo el mapa hasta aquí (texto, punto y extensión).
+  const inherit = lat && lon ? `?${new URLSearchParams({ lat, lon, ...(sp.get("q") ? { q: sp.get("q")! } : {}), ...(bb ? { bbox: bb } : {}) })}` : "";
   if (!areas.data) return <Loading />;
   const fa = areas.data.filter((a) => !domain || a.domain === domain);
   const fal = (alerts.data ?? []).filter((a) => (!level || a.level === level) && fa.some((x) => x.id === a.area_id) && inRange(a.created_at));
@@ -30,7 +32,7 @@ export default function GlobalMap() {
       <div className="row gap">
         <select value={domain} onChange={(e) => setDomain(e.target.value)} aria-label={L("Filtrar por dominio", "Filter by domain")}><option value="">{L("Todos los dominios", "All domains")}</option>{Object.entries(DOMAIN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label={L("Filtrar por prioridad", "Filter by priority")}><option value="">{L("Todas las prioridades", "All priorities")}</option>{Object.entries(LEVEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <Link className="btn primary" to="/areas/nueva">{L("Nueva área", "New area")}</Link>
+        <Link className="btn primary" to={`/areas/nueva${inherit}`}>{L("Nueva área", "New area")}</Link>
       </div>
     </div>
     <div className="grid-map">

@@ -99,6 +99,48 @@ def geocode(q: str, _: User = Depends(current_user)):
     return out
 
 
+PHOTON_URL = "https://photon.komoot.io/api/"
+_SUGGEST_CACHE: dict[str, list] = {}
+
+
+@router.get("/geocode/sugerencias")
+def geocode_suggest(q: str, lat: float | None = None, lon: float | None = None, _: User = Depends(current_user)):
+    """Sugerencias de lugares mientras se escribe (Photon, hecho para autocompletar con datos de OpenStreetMap).
+
+    Nominatim no permite autocompletar en su servidor público; por eso «Buscar» sigue usando /geocode y las
+    sugerencias salen de aquí. Si Photon no responde, se devuelve una lista vacía y la búsqueda normal sigue."""
+    text = q.strip()
+    if len(text) < 3:
+        return []
+    key = f"{text.lower()}|{round(lat, 1) if lat is not None else ''}|{round(lon, 1) if lon is not None else ''}"
+    if key in _SUGGEST_CACHE:
+        return _SUGGEST_CACHE[key]
+    params: dict = {"q": text, "limit": 6}
+    if lat is not None and lon is not None:
+        params.update(lat=lat, lon=lon)  # da prioridad a lo cercano al mapa que se está viendo
+    try:
+        r = httpx.get(PHOTON_URL, params=params, headers={"User-Agent": settings.nominatim_user_agent},
+                      timeout=min(settings.external_timeout_s, 6))
+        r.raise_for_status()
+        feats = r.json().get("features", [])
+    except (httpx.HTTPError, ValueError):
+        return []
+    out = []
+    for f in feats:
+        pr, (x, y) = f.get("properties", {}), f.get("geometry", {}).get("coordinates", [None, None])
+        if x is None:
+            continue
+        where = ", ".join(dict.fromkeys(v for v in (pr.get("city") or pr.get("county"), pr.get("state"), pr.get("country")) if v and v != pr.get("name")))
+        ext = pr.get("extent")  # [oeste, norte, este, sur]
+        out.append({"name": pr.get("name") or pr.get("street") or "", "detalle": where, "lat": y, "lon": x,
+                    "bbox": [ext[0], ext[3], ext[2], ext[1]] if ext and len(ext) == 4 else None,
+                    "origen": "Photon/OpenStreetMap"})
+    if len(_SUGGEST_CACHE) > 2000:
+        _SUGGEST_CACHE.clear()
+    _SUGGEST_CACHE[key] = out
+    return out
+
+
 @router.get("/dashboard/summary")
 def summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
     areas = db.scalars(select(Area).where(Area.org_id == user.org_id, Area.archived.is_(False))).all()

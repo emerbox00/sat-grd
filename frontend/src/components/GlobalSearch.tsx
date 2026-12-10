@@ -12,8 +12,13 @@ import type { Alert, Area } from "../types";
  *  y alertas (código, título o área). Áreas y alertas aparecen mientras se escribe; los lugares se consultan
  *  a un servicio externo y por eso esperan a «Buscar» o Enter. */
 
-type Scope = "todo" | "areas" | "lugares" | "coordenadas" | "alertas";
-type Place = { name: string; lat: number; lon: number };
+export type Scope = "todo" | "areas" | "lugares" | "coordenadas" | "alertas";
+type Place = { name: string; detalle?: string; lat: number; lon: number; bbox?: number[] | null };
+/** Lo que se eligió en el buscador. `q` es el texto escrito, para heredarlo en otra pantalla. */
+export type Pick =
+  | { kind: "area"; area: Area }
+  | { kind: "alert"; alert: Alert }
+  | { kind: "place"; q: string; name: string; lat: number; lon: number; bbox?: number[] | null };
 const SCOPES: { k: Scope; label: string; ph: string }[] = [
   { k: "todo", label: L("Todo", "All"), ph: L("Área, lugar, alerta o coordenadas", "Area, place, alert or coordinates") },
   { k: "areas", label: L("Áreas", "Areas"), ph: L("Nombre o código del área (AR-…)", "Area name or code (AR-…)") },
@@ -22,10 +27,14 @@ const SCOPES: { k: Scope; label: string; ph: string }[] = [
   { k: "alertas", label: L("Alertas", "Alerts"), ph: L("Código (AL-…), título o área", "Code (AL-…), title or area") },
 ];
 
-export default function GlobalSearch() {
-  const nav = useNavigate();
-  const [scope, setScope] = useState<Scope>("todo");
-  const [q, setQ] = useState("");
+/** El buscador, reutilizable: `scopes` dice qué maneras de buscar se ofrecen, `onPick` qué hacer con lo elegido,
+ *  `initial` permite llegar con una búsqueda ya escrita (heredada de otra pantalla) y `near` da prioridad a los
+ *  lugares cercanos al mapa que se está viendo. */
+export function SearchBox({ scopes = ["todo", "areas", "lugares", "coordenadas", "alertas"], onPick, initial = "", near, className = "" }:
+  { scopes?: Scope[]; onPick: (p: Pick) => void; initial?: string; near?: { lat: number; lon: number } | null; className?: string }) {
+  const [scope, setScope] = useState<Scope>(scopes[0]);
+  const [q, setQ] = useState(initial);
+  const [sugs, setSugs] = useState<Place[] | null>(null);
   const [open, setOpen] = useState(false);
   const [areas, setAreas] = useState<Area[] | null>(null);
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
@@ -35,20 +44,24 @@ export default function GlobalSearch() {
   const box = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const coords = scope === "todo" || scope === "coordenadas" ? parseCoords(q) : null;
-  const want = (s: Scope) => scope === "todo" || scope === s;
+  const want = (s: Scope) => scopes.includes(s) && (scope === "todo" || scope === s);
 
   // Áreas y alertas mientras se escribe.
   useEffect(() => {
     setPlaces(null); setPlaceErr(null);
     const text = q.trim();
-    if (text.length < 2 || coords) { setAreas(null); setAlerts(null); return; }
+    if (text.length < 2 || coords) { setAreas(null); setAlerts(null); setSugs(null); return; }
+    if (text === initial.trim() && !open) return; // búsqueda heredada: no abrir la lista sola
     const id = window.setTimeout(async () => {
-      const [a, al] = await Promise.all([
+      const nearQ = near ? `&lat=${near.lat.toFixed(3)}&lon=${near.lon.toFixed(3)}` : "";
+      const [a, al, sg] = await Promise.all([
         want("areas") ? api.get<Area[]>(`/areas?q=${encodeURIComponent(text)}`).catch(() => []) : Promise.resolve(null),
         want("alertas") ? api.get<Alert[]>(`/alerts?q=${encodeURIComponent(text)}&limit=6`).catch(() => []) : Promise.resolve(null),
+        // Sugerencias de lugares mientras se escribe, desde la tercera letra.
+        want("lugares") && text.length >= 3 ? api.get<Place[]>(`/geocode/sugerencias?q=${encodeURIComponent(text)}${nearQ}`).catch(() => []) : Promise.resolve(null),
       ]);
-      setAreas(a); setAlerts(al); setOpen(true);
-    }, 250);
+      setAreas(a); setAlerts(al); setSugs(sg); setOpen(true);
+    }, 300);
     return () => clearTimeout(id);
   }, [q, scope]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -61,12 +74,14 @@ export default function GlobalSearch() {
     return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
   }, [open]);
 
-  const go = (to: string) => { setOpen(false); nav(to); };
+  const pick = (p: Pick) => { setOpen(false); onPick(p); };
+  // Se hereda el nombre del lugar elegido, no lo que se alcanzó a escribir.
+  const pickPlace = (p: Place) => pick({ kind: "place", q: p.name, name: p.name, lat: p.lat, lon: p.lon, bbox: p.bbox });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const text = q.trim();
     if (!text) return;
-    if (coords) return go(`/mapa?lat=${coords[0]}&lon=${coords[1]}`);
+    if (coords) return pick({ kind: "place", q: text, name: fmtCoords(coords), lat: coords[0], lon: coords[1] });
     if (scope === "coordenadas") { setOpen(true); return; }
     setOpen(true);
     if (!want("lugares")) return;
@@ -76,12 +91,12 @@ export default function GlobalSearch() {
     finally { setSearching(false); }
   };
 
-  const ph = SCOPES.find((s) => s.k === scope)!.ph;
+  const ph = scope === "todo" && !scopes.includes("alertas") ? L("Lugar, área o coordenadas", "Place, area or coordinates") : SCOPES.find((s) => s.k === scope)!.ph;
   const none = (x: unknown[] | null) => x !== null && x.length === 0;
   const text = q.trim();
-  return <form ref={box} className="search" onSubmit={submit} role="search">
+  return <form ref={box} className={`search ${className}`} onSubmit={submit} role="search">
     <select className="search-scope" value={scope} onChange={(e) => { setScope(e.target.value as Scope); input.current?.focus(); }} aria-label={L("Qué buscar", "What to search")}>
-      {SCOPES.map((s) => <option key={s.k} value={s.k}>{s.label}</option>)}
+      {SCOPES.filter((s) => scopes.includes(s.k)).map((s) => <option key={s.k} value={s.k}>{s.label}</option>)}
     </select>
     <div className="search-field">
       <Search size={15} className="search-ico" aria-hidden />
@@ -90,18 +105,32 @@ export default function GlobalSearch() {
     </div>
     {open && text && <div className="dropdown search-res">
       {coords && <><h4><Crosshair size={13} aria-hidden /> {L("Coordenadas", "Coordinates")}</h4>
-        <button type="button" onClick={() => go(`/mapa?lat=${coords[0]}&lon=${coords[1]}`)}>{L("Ir a este punto en el mapa", "Go to this point on the map")} · <span className="mono">{fmtCoords(coords)}</span></button></>}
+        <button type="button" onClick={() => pick({ kind: "place", q: text, name: fmtCoords(coords), lat: coords[0], lon: coords[1] })}>{L("Ir a este punto en el mapa", "Go to this point on the map")} · <span className="mono">{fmtCoords(coords)}</span></button></>}
       {scope === "coordenadas" && !coords && <p className="muted small">{L(`No se reconocen como coordenadas. Escriba latitud y longitud, por ejemplo 11.2452, -73.5551 o 11°14'43" N 73°33'18" O.`, `Not recognised as coordinates. Type latitude and longitude, for example 11.2452, -73.5551 or 11°14'43" N 73°33'18" W.`)}</p>}
       {areas && areas.length > 0 && <><h4><MapPinned size={13} aria-hidden /> {L("Áreas", "Areas")}</h4>{areas.slice(0, 6).map((a) =>
-        <button type="button" key={a.id} onClick={() => go(`/areas/${a.id}`)}><span className="mono muted">{a.code}</span> {a.name}</button>)}</>}
+        <button type="button" key={a.id} onClick={() => pick({ kind: "area", area: a })}><span className="mono muted">{a.code}</span> {a.name}</button>)}</>}
       {alerts && alerts.length > 0 && <><h4><Bell size={13} aria-hidden /> {L("Alertas", "Alerts")}</h4>{alerts.map((a) =>
-        <button type="button" key={a.id} onClick={() => go(`/alertas/${a.id}`)}><LevelBadge level={a.level} /> {a.title}<small className="muted"> · {a.area_name}</small></button>)}</>}
+        <button type="button" key={a.id} onClick={() => pick({ kind: "alert", alert: a })}><LevelBadge level={a.level} /> {a.title}<small className="muted"> · {a.area_name}</small></button>)}</>}
       {want("lugares") && !coords && <><h4><Globe2 size={13} aria-hidden /> {L("Lugares", "Places")}</h4>
-        {places === null ? <p className="muted small">{searching ? L("Buscando en el mapa…", "Searching the map…") : L("Pulse «Buscar» o Enter para buscar este lugar en el mapa.", "Press “Search” or Enter to look up this place on the map.")}</p>
+        {places === null ? <>
+            {sugs && sugs.map((p, i) => <button type="button" key={`s${i}`} onClick={() => pickPlace(p)}>{p.name}{p.detalle && <small className="muted"> · {p.detalle}</small>}</button>)}
+            <p className="muted small">{searching ? L("Buscando en el mapa…", "Searching the map…") : sugs && sugs.length ? L("¿No está? Pulse «Buscar» o Enter para ver más lugares.", "Not there? Press “Search” or Enter for more places.") : L("Pulse «Buscar» o Enter para buscar este lugar en el mapa.", "Press “Search” or Enter to look up this place on the map.")}</p></>
           : placeErr ? <p className="muted small">{placeErr}</p>
           : places.length === 0 ? <p className="muted small">{L("Ningún lugar con ese nombre.", "No place with that name.")}</p>
-          : places.map((p, i) => <button type="button" key={i} onClick={() => go(`/mapa?lat=${p.lat}&lon=${p.lon}`)}>{p.name}</button>)}</>}
-      {!coords && scope !== "coordenadas" && none(areas) && none(alerts) && scope !== "lugares" && scope !== "todo" && <p className="muted small">{L("Sin resultados.", "No results.")}</p>}
+          : places.map((p, i) => <button type="button" key={i} onClick={() => pickPlace(p)}>{p.name}</button>)}</>}
+      {!coords && scope !== "coordenadas" && none(areas) && (none(alerts) || alerts === null) && scope !== "lugares" && scope !== "todo" && <p className="muted small">{L("Sin resultados.", "No results.")}</p>}
     </div>}
   </form>;
+}
+
+/** El buscador de la barra superior: áreas y alertas se abren; lugares y coordenadas llevan al mapa global con la
+ *  búsqueda en la dirección, para que «Nueva área» la herede. */
+export default function GlobalSearch() {
+  const nav = useNavigate();
+  return <SearchBox onPick={(p) => {
+    if (p.kind === "area") return nav(`/areas/${p.area.id}`);
+    if (p.kind === "alert") return nav(`/alertas/${p.alert.id}`);
+    const b = p.bbox ? `&bbox=${p.bbox.map((v) => v.toFixed(5)).join(",")}` : "";
+    nav(`/mapa?lat=${p.lat}&lon=${p.lon}&q=${encodeURIComponent(p.q)}${b}`);
+  }} />;
 }

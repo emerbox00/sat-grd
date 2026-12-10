@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import MapView, { DrawMode } from "../components/MapView";
+import { SearchBox } from "../components/GlobalSearch";
 import { Card, Field, SourceBadge, useNotice } from "../components/ui";
 import { useAuth } from "../context";
 import { useAsync } from "../hooks";
@@ -23,16 +24,18 @@ export default function AreaNew() {
   const sources = useAsync(() => api.get<Source[]>("/sources"), []);
   const [mode, setMode] = useState<DrawMode>(null);
   const [geom, setGeom] = useState<Geometry | null>(null);
-  const [fly, setFly] = useState<{ lat: number; lon: number; bbox?: number[] | null } | null>(null);
-  const [place, setPlace] = useState("");
-  const [places, setPlaces] = useState<{ name: string; lat: number; lon: number; bbox: number[] | null }[]>([]);
+  const [sp] = useSearchParams();
+  // Si se llegó desde el mapa global con una búsqueda, el mapa de dibujo arranca en ese punto.
+  const [fly, setFly] = useState<{ lat: number; lon: number; bbox?: number[] | null } | null>(() => {
+    const la = sp.get("lat"), lo = sp.get("lon"), b = sp.get("bbox");
+    return la && lo && Number.isFinite(+la) && Number.isFinite(+lo) ? { lat: +la, lon: +lo, bbox: b ? b.split(",").map(Number) : null } : null;
+  });
   const [coordText, setCoordText] = useState("");
   const [f, setF] = useState({ name: "", domain: "infraestructura", observation_type: "", country: "", admin_location: "", responsible: "", purpose: "", periodicity_days: "", monitoring_start: "", monitoring_end: "", description: "" });
   const [inds, setInds] = useState<string[]>([]);
   const [srcs, setSrcs] = useState<string[]>(["manual"]);
   const [busy, setBusy] = useState(false);
   // Fotos de «sitio nuevo» desde OBSERVAR: el mapa se centra en ellas con el polígono propuesto.
-  const [sp] = useSearchParams();
   const capIds = useMemo(() => (sp.get("capturas") ?? "").split(",").filter(Boolean), [sp]);
   const [capCount, setCapCount] = useState(0);
   useEffect(() => {
@@ -52,11 +55,6 @@ export default function AreaNew() {
     setInds([...BASE_IND, ...dom]);
   }, [f.domain, cat.data]);
 
-  const findPlace = async () => {
-    notice.clear();
-    try { const r = await api.get<typeof places>(`/geocode?q=${encodeURIComponent(place)}`); setPlaces(r); if (r[0]) setFly({ ...r[0] }); }
-    catch (e) { notice.err((e as Error).message); }
-  };
   const fromCoords = () => {
     try {
       const pts = parseCoordsList(coordText);
@@ -135,11 +133,12 @@ export default function AreaNew() {
     <div className="grid-new">
       <div>
         <Card title={L("1. Ubicar y delimitar", "1. Locate and outline")}>
-          <div className="row gap wrap">
-            <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder={L("País, ciudad, dirección o «lat, lon»", "Country, city, address or “lat, lon”")} aria-label={L("Buscar lugar", "Search place")} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findPlace(); } }} />
-            <button type="button" className="btn" onClick={findPlace}>{L("Buscar", "Search")}</button>
-            {places.length > 1 && <select onChange={(e) => setFly({ ...places[+e.target.value] })} aria-label={L("Resultados", "Results")}>{places.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select>}
-          </div>
+          {/* El mismo buscador de la barra superior, sin alertas. Si se llegó desde el mapa global, trae esa búsqueda. */}
+          <SearchBox className="search-inline" scopes={["todo", "lugares", "coordenadas", "areas"]} initial={sp.get("q") ?? ""} near={fly}
+            onPick={(p) => {
+              if (p.kind === "place") setFly({ lat: p.lat, lon: p.lon, bbox: p.bbox ?? null });
+              else if (p.kind === "area" && p.area.bbox) setFly({ lat: (p.area.bbox[1] + p.area.bbox[3]) / 2, lon: (p.area.bbox[0] + p.area.bbox[2]) / 2, bbox: p.area.bbox });
+            }} />
           <div className="row gap wrap tools">
             <span className="small muted">{L("Dibujar:", "Draw:")}</span>
             {([["point", L("Punto", "Point")], ["line", L("Corredor / línea", "Corridor / line")], ["polygon", L("Polígono", "Polygon")], ["rectangle", L("Rectángulo", "Rectangle")]] as const).map(([m, l]) =>
