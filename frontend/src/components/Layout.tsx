@@ -4,14 +4,15 @@ import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
 import { DOMAIN, LEVEL, fmtDate } from "../labels";
 import type { Alert, Summary } from "../types";
-import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, BookOpen, Waves, CloudLightning, Shapes, type LucideIcon } from "lucide-react";
+import { MapPinPlus, Bell, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, ShieldCheck, SquareStack, Sun, TriangleAlert, Sigma, UserRound, Users, Info, BookOpen, type LucideIcon } from "lucide-react";
+import { DOMAIN_ICON, DOMAIN_INFO, DOMAIN_ORDER } from "../domains";
 import { useTheme } from "../theme";
 import { L, lang } from "../i18n";
 import Logo from "./Logo";
 import HelpButton from "./HelpPanel";
 import GlobalSearch from "./GlobalSearch";
 import { LangSwitch, ModuleSwitch } from "./ModuleEntry";
-import { LevelBadge } from "./ui";
+import { HoverTip, LevelBadge } from "./ui";
 import { roleName } from "../pages/Account";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; tone?: string; count?: "loose" | "people"; admin?: boolean };
@@ -22,14 +23,8 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     { to: "/areas", label: L("Áreas monitoreadas", "Monitored areas"), icon: SquareStack },
   ] },
   { group: L("Dominios", "Domains"), items: [
-    // Los mismos dominios, en el mismo orden y con los mismos nombres, que el selector de Áreas y el de Nueva área (labels.ts).
-    { to: "/areas?domain=infraestructura", label: DOMAIN.infraestructura, icon: Waypoints, tone: "infraestructura" },
-    { to: "/areas?domain=geodinamica", label: DOMAIN.geodinamica, icon: Mountain, tone: "geodinamica" },
-    { to: "/areas?domain=hidrologia", label: DOMAIN.hidrologia, icon: Waves, tone: "hidrologia" },
-    { to: "/areas?domain=riesgos", label: DOMAIN.riesgos, icon: CloudLightning, tone: "riesgos" },
-    { to: "/areas?domain=agricultura", label: DOMAIN.agricultura, icon: Sprout, tone: "agricultura" },
-    { to: "/areas?domain=urbano", label: DOMAIN.urbano, icon: Building2, tone: "urbano" },
-    { to: "/areas?domain=otro", label: DOMAIN.otro, icon: Shapes, tone: "otro" },
+    // Los mismos dominios, en el mismo orden, con los mismos nombres e íconos que el selector de Áreas y el de Nueva área.
+    ...DOMAIN_ORDER.map((d) => ({ to: `/areas?domain=${d}`, label: DOMAIN[d], icon: DOMAIN_ICON[d], tone: d })),
   ] },
   { group: L("Operación", "Operations"), items: [
     { to: "/captura", label: L("Capturar en campo", "Capture in the field"), icon: Camera },
@@ -135,10 +130,12 @@ export default function Layout({ children }: { children: ReactNode }) {
     <nav className="sidebar" onClick={() => setMenu(false)}>
       {NAV.map((g, i) => <div key={i} className="nav-group">
         {g.group && <div className="nav-h">{g.group}</div>}
-        {g.items.filter((n) => !n.admin || isAdmin).map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
+        {g.items.filter((n) => !n.admin || isAdmin).map((n) => { const link = <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
           <n.icon size={16} className={n.tone ? `ico tone-${n.tone}` : "ico"} aria-hidden />{n.label}
           {n.count === "loose" && loose > 0 && <span className="nav-count" aria-label={L(`${loose} pendientes`, `${loose} pending`)}>{loose}</span>}
-          {n.count === "people" && pendingPeople > 0 && <span className="nav-count" aria-label={L(`${pendingPeople} solicitudes`, `${pendingPeople} requests`)}>{pendingPeople}</span>}</NavLink>)}
+          {n.count === "people" && pendingPeople > 0 && <span className="nav-count" aria-label={L(`${pendingPeople} solicitudes`, `${pendingPeople} requests`)}>{pendingPeople}</span>}</NavLink>;
+          // Cada dominio explica a qué se refiere al pasar el cursor, con el mismo texto del formulario de Nueva área.
+          return n.tone && DOMAIN_INFO[n.tone] ? <HoverTip key={n.to} title={n.label} text={DOMAIN_INFO[n.tone].def}>{link}</HoverTip> : link; })}
       </div>)}
       {summary && <div className="side-sum">
         {Object.entries(summary.alertas_activas).reverse().map(([k, v]) => <div key={k}><span>{LEVEL[k]}</span><b>{v}</b></div>)}

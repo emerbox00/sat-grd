@@ -448,9 +448,12 @@ def latest_results(db: Session, area_id: str) -> list[IndicatorResult]:
     return list(run.results) if run else []
 
 
+def load_domains() -> dict:
+    """Recomendaciones por dominio y fuentes de cada indicador (catalog/dominios.json)."""
+    return json.loads((CATALOG_PATH.parent / "dominios.json").read_text(encoding="utf-8"))
+
+
 def default_indicators_for(domain: str) -> list[str]:
-    base = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"]
-    extra = [i["code"] for i in load_catalog()["indicators"] if i["implemented"] and i["domain"] == domain]
-    if domain == "infraestructura":
-        extra += ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL"]
-    return list(dict.fromkeys(base + extra))
+    d = load_domains()
+    rec = d["dominios"].get(domain, {}).get("indicadores", [])
+    return list(dict.fromkeys(d["base"] + rec))

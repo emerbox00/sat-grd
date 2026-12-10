@@ -116,3 +116,23 @@ export function InfoTip({ term, text }: { term?: string; text?: string }) {
     </div>, document.body)}
   </>;
 }
+
+/** Globo al pasar el cursor (o al enfocar con el teclado) a la derecha de un elemento; se dibuja fuera del menú para que no lo corte. */
+export function HoverTip({ title, text, children }: { title?: string; text: string; children: ReactNode }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const id = useId();
+  const show = () => {
+    const r = ref.current!.getBoundingClientRect();
+    const W = Math.min(260, window.innerWidth - 16);
+    const right = r.right + 10 + W < window.innerWidth;
+    setPos({ top: Math.min(r.top, window.innerHeight - 120), left: right ? r.right + 10 : Math.max(8, r.left) });
+  };
+  const hide = () => setPos(null);
+  return <span ref={ref} className="hover-tip" aria-describedby={pos ? id : undefined}
+    onPointerEnter={(e) => e.pointerType === "mouse" && show()} onPointerLeave={hide} onFocus={show} onBlur={hide}>
+    {children}
+    {pos && createPortal(<div id={id} role="tooltip" className="info-pop hover-pop" style={{ top: pos.top, left: pos.left }}>
+      {title && <b>{title}</b>}{text}</div>, document.body)}
+  </span>;
+}

@@ -5,14 +5,13 @@ import { api } from "../api";
 import MapView, { DrawMode } from "../components/MapView";
 import { SearchBox } from "../components/GlobalSearch";
 import { Card, Field, SourceBadge, useNotice } from "../components/ui";
+import { BASE_IND, DOMAIN_ORDER, DOMAIN_INFO, DOMAIN_REC, DomainIcon, DomainPicker, IND_PLAIN, IND_SOURCES, SEASONAL, SRC_PLAIN, recommendedFor } from "../domains";
 import { useAuth } from "../context";
 import { useAsync } from "../hooks";
-import { CATEGORY, DOMAIN } from "../labels";
+import { DOMAIN } from "../labels";
 import { parseCoordsList } from "../geomUtils";
 import type { Area, Geometry, Indicator, Source } from "../types";
 import type { LooseList } from "./NewSites";
-
-const BASE_IND = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"];
 
 type Overlap = { id: string; code: string; name: string; cubre_nueva_pct: number; cubre_existente_pct: number };
 
@@ -49,11 +48,29 @@ export default function AreaNew() {
     }).catch((e) => notice.err((e as Error).message));
   }, [capIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!cat.data) return;
-    const dom = cat.data.indicators.filter((i) => i.implemented && i.domain === f.domain).map((i) => i.code);
-    setInds([...BASE_IND, ...dom]);
-  }, [f.domain, cat.data]);
+  // Indicadores y fuentes se marcan solos según la categoría. Si la persona ya cambió algo, se le pregunta antes de reemplazarlo.
+  const [touched, setTouched] = useState(false);
+  const implemented = useMemo(() => new Set(cat.data?.indicators.filter((i) => i.implemented).map((i) => i.code) ?? []), [cat.data]);
+  const known = useMemo(() => new Set(sources.data?.map((s) => s.code) ?? []), [sources.data]);
+  const applyRec = (d: string) => {
+    const r = recommendedFor(d);
+    setInds(r.ind.filter((c) => !implemented.size || implemented.has(c)));
+    setSrcs(r.src.filter((c) => !known.size || known.has(c)));
+    setTouched(false);
+  };
+  useEffect(() => { if (cat.data && sources.data && !touched) applyRec(f.domain); }, [cat.data, sources.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chooseDomain = (d: string) => {
+    if (d === f.domain) return;
+    setF({ ...f, domain: d });
+    if (!touched || confirm(L(`Usted cambió los indicadores o las fuentes. ¿Reemplazarlos por los recomendados para «${DOMAIN[d]}»?`, `You changed the indicators or sources. Replace them with the ones recommended for “${DOMAIN[d]}”?`))) applyRec(d);
+  };
+  const toggleInd = (code: string, on: boolean) => {
+    setTouched(true);
+    setInds(on ? [...inds, code] : inds.filter((x) => x !== code));
+    // Al sumar un indicador se marcan también las fuentes de las que sale.
+    if (on) setSrcs([...new Set([...srcs, ...(IND_SOURCES[code] ?? []).filter((c) => !known.size || known.has(c))])]);
+  };
+  const toggleSrc = (code: string, on: boolean) => { setTouched(true); setSrcs(on ? [...srcs, code] : srcs.filter((x) => x !== code)); };
 
   const fromCoords = () => {
     try {
@@ -160,9 +177,9 @@ export default function AreaNew() {
         <Card title={L("2. Metadatos", "2. Metadata")}>
           <Field label={L("Nombre *", "Name *")}><input required minLength={2} value={f.name} onChange={set("name")} /></Field>
           <div className="row gap">
-            <Field label={L("Categoría de observación *", "Observation category *")}><select value={f.domain} onChange={set("domain")}>{Object.entries(DOMAIN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label={L("Tipo de observación", "Observation type")}><input value={f.observation_type} onChange={set("observation_type")} placeholder={L("p. ej., talud, puente, playa", "e.g. slope, bridge, beach")} /></Field>
           </div>
+          <DomainPicker label={L("Categoría de observación *", "Observation category *")} value={f.domain} onChange={chooseDomain} />
+          <Field label={L("Tipo de observación", "Observation type")}><input value={f.observation_type} onChange={set("observation_type")} placeholder={L("p. ej., talud, puente, playa", "e.g. slope, bridge, beach")} /></Field>
           <div className="row gap">
             <Field label={L("País", "Country")}><input value={f.country} onChange={set("country")} /></Field>
             <Field label={L("Localización administrativa", "Administrative location")}><input value={f.admin_location} onChange={set("admin_location")} /></Field>
@@ -177,19 +194,90 @@ export default function AreaNew() {
           </div>
           <Field label={L("Finalidad", "Purpose")}><textarea rows={2} value={f.purpose} onChange={set("purpose")} /></Field>
         </Card>
-        <Card title={L("3. Fuentes de datos y disponibilidad", "3. Data sources and availability")}>
-          {sources.data?.map((s) => <label key={s.code} className="src-pick">
-            <input type="checkbox" checked={srcs.includes(s.code)} onChange={(e) => setSrcs(e.target.checked ? [...srcs, s.code] : srcs.filter((x) => x !== s.code))} />
-            <div><b>{s.name}</b> <SourceBadge s={s.last_status} /><div className="small muted">{s.spatial_resolution} · {s.update_frequency} · {s.limitations}</div></div>
-          </label>)}
-        </Card>
-        <Card title={L("4. Indicadores aplicables", "4. Applicable indicators")}>
-          {cat.data?.indicators.filter((i) => i.implemented).map((i) => <label key={i.code} className="ind-pick">
-            <input type="checkbox" checked={inds.includes(i.code)} onChange={(e) => setInds(e.target.checked ? [...inds, i.code] : inds.filter((x) => x !== i.code))} />
-            <span><b>{i.name}</b> <small className="muted">{i.code} · {CATEGORY[i.category]} · {i.unit}</small></span>
-          </label>)}
-        </Card>
+        <IndicatorPick domain={f.domain} inds={inds} toggle={toggleInd} all={cat.data?.indicators ?? []} touched={touched} reset={() => applyRec(f.domain)} nSrc={srcs.length} />
+        <SourcePick domain={f.domain} inds={inds} srcs={srcs} toggle={toggleSrc} all={sources.data ?? []} indicators={cat.data?.indicators ?? []} />
       </div>
     </div>
   </form>;
+}
+
+const srcLabel = (c: string) => (SRC_PLAIN[c]?.short ?? c).split(" · ")[0];
+const usesOf = (code: string) => {
+  const fs = IND_SOURCES[code] ?? [];
+  if (fs.length) return fs.map((c) => <span key={c} className="src-chip">{srcLabel(c)}</span>);
+  return <span className="src-chip nodata">{code.startsWith("GEN-") ? L("sale del dibujo", "from the drawing") : L("todas las fuentes", "all sources")}</span>;
+};
+
+function IndRow({ i, on, toggle, note }: { i: Indicator; on: boolean; toggle: (c: string, on: boolean) => void; note?: string }) {
+  return <label className="pick-row">
+    <input type="checkbox" checked={on} onChange={(e) => toggle(i.code, e.target.checked)} />
+    <span><span className="pr-t">{i.name}</span>{usesOf(i.code)}
+      <span className="pr-d">{IND_PLAIN[i.code] ?? i.description}{note && <> {note}</>} <span className="mono">{i.code}</span></span></span>
+  </label>;
+}
+
+/** 3. Qué se va a medir: lo recomendado para la categoría, lo general y, plegado, lo de otros dominios. */
+function IndicatorPick({ domain, inds, toggle, all, touched, reset, nSrc }: { domain: string; inds: string[]; toggle: (c: string, on: boolean) => void; all: Indicator[]; touched: boolean; reset: () => void; nSrc: number }) {
+  const by = new Map(all.filter((i) => i.implemented).map((i) => [i.code, i]));
+  const rows = (codes: string[], note?: string) => codes.map((c) => by.get(c)).filter((i): i is Indicator => !!i)
+    .map((i) => <IndRow key={i.code} i={i} on={inds.includes(i.code)} toggle={toggle} note={note} />);
+  const rec = DOMAIN_REC[domain]?.ind ?? [];
+  const others = DOMAIN_ORDER.filter((d) => d !== domain).map((d) => ({ d, codes: (DOMAIN_REC[d]?.ind ?? []).filter((c) => !rec.includes(c)) })).filter((x) => x.codes.length);
+  const seen = new Set<string>();
+  const otherOn = others.some((o) => o.codes.some((c) => inds.includes(c)));
+  return <Card title={L("3. Indicadores aplicables: qué se va a medir", "3. Applicable indicators: what will be measured")}>
+    <p className="why-box"><DomainIcon domain={domain} size={18} /><span>{DOMAIN_INFO[domain]?.sigue} {L("Por eso estos indicadores ya vienen marcados. Puede quitar o sumar los que quiera.", "That is why these indicators come already ticked. You can remove or add any of them.")}</span></p>
+    {rec.length > 0 && <><div className="pick-h"><DomainIcon domain={domain} size={13} />{L(`Recomendados para ${DOMAIN[domain]}`, `Recommended for ${DOMAIN[domain]}`)}</div>{rows(rec)}</>}
+    <div className="pick-h">{L("Para todas las áreas", "For every area")}</div>
+    {rows(BASE_IND)}
+    <div className="pick-h">{L("Lo normal para la época del año", "Normal for the time of year")}</div>
+    <p className="small muted">{L("Estos se encienden solos cuando el área junta al menos 6 meses de imágenes, porque antes no hay con qué comparar. Puede marcarlos desde ya.", "These switch on by themselves once the area has at least 6 months of imagery, since before that there is nothing to compare with. You can tick them now.")}</p>
+    {rows(SEASONAL)}
+    {others.length > 0 && <details className="pick-more" open={otherOn}>
+      <summary>{L("De otros dominios, por si el área también tiene cultivos, obras, agua…", "From other domains, in case the area also has crops, works, water…")}</summary>
+      {others.map(({ d, codes }) => {
+        const fresh = codes.filter((c) => !seen.has(c)); fresh.forEach((c) => seen.add(c));
+        return fresh.length ? <div key={d}><div className="pick-h"><DomainIcon domain={d} size={13} />{DOMAIN[d]}</div>{rows(fresh)}</div> : null;
+      })}
+    </details>}
+    <div className="pick-foot">
+      <span className="small">{L(`Va a medir ${inds.length} indicadores con ${nSrc} fuentes.`, `It will measure ${inds.length} indicators from ${nSrc} sources.`)}</span>
+      <button type="button" className="btn sm" disabled={!touched} onClick={reset}>{L("Volver a lo recomendado", "Back to the recommendation")}</button>
+    </div>
+  </Card>;
+}
+
+/** 4. De dónde salen los datos: primero las fuentes que piden los indicadores elegidos. */
+function SourcePick({ domain, inds, srcs, toggle, all, indicators }: { domain: string; inds: string[]; srcs: string[]; toggle: (c: string, on: boolean) => void; all: Source[]; indicators: Indicator[] }) {
+  const need = new Set(inds.flatMap((c) => IND_SOURCES[c] ?? []));
+  const extra = new Set(["manual", ...(DOMAIN_REC[domain]?.comp ?? [])]);
+  const names = new Map(indicators.map((i) => [i.code, i.name]));
+  const groups = [
+    { h: L("Necesarias para lo que se va a medir", "Needed for what will be measured"), list: all.filter((s) => need.has(s.code)).sort((a, b) => inds.filter((c) => IND_SOURCES[c]?.includes(b.code)).length - inds.filter((c) => IND_SOURCES[c]?.includes(a.code)).length) },
+    { h: L("Siempre útiles en esta categoría", "Always useful in this category"), list: all.filter((s) => !need.has(s.code) && extra.has(s.code)) },
+  ];
+  const rest = all.filter((s) => !need.has(s.code) && !extra.has(s.code));
+  const row = (s: Source) => {
+    const on = srcs.includes(s.code);
+    const users = inds.filter((c) => (IND_SOURCES[c] ?? []).includes(s.code));
+    const orphan = on ? [] : users.filter((c) => !(IND_SOURCES[c] ?? []).some((x) => srcs.includes(x)));
+    const doms = DOMAIN_ORDER.filter((d) => (DOMAIN_REC[d]?.ind ?? []).some((c) => (IND_SOURCES[c] ?? []).includes(s.code)) || (DOMAIN_REC[d]?.comp ?? []).includes(s.code));
+    return <label key={s.code} className="pick-row">
+      <input type="checkbox" checked={on} onChange={(e) => toggle(s.code, e.target.checked)} />
+      <span><span className="pr-t">{SRC_PLAIN[s.code]?.short ?? s.name}</span> <SourceBadge s={s.last_status} />
+        {doms.length > 0 && <span className="dom-icons" title={L("Dominios que la usan", "Domains that use it")}>{doms.map((d) => <DomainIcon key={d} domain={d} size={13} />)}</span>}
+        <span className="pr-d">{SRC_PLAIN[s.code]?.what ?? s.limitations}</span>
+        {users.length > 0 && <span className="pr-uses">{L("La usa: ", "Used by: ")}{users.map((c) => names.get(c) ?? c).join(", ")}</span>}
+        {!users.length && (DOMAIN_REC[domain]?.comp ?? []).includes(s.code) && <span className="pr-uses">{L(`Recomendada como apoyo para ${DOMAIN[domain]}.`, `Recommended as support for ${DOMAIN[domain]}.`)}</span>}
+        {orphan.length > 0 && <span className="pick-warn">{L(`Sin esta fuente se queda sin datos: ${orphan.map((c) => names.get(c) ?? c).join(", ")}.`, `Without this source there is no data for: ${orphan.map((c) => names.get(c) ?? c).join(", ")}.`)}</span>}
+        <span className="pr-d small">{s.name} · {s.spatial_resolution} · {s.update_frequency}</span>
+      </span>
+    </label>;
+  };
+  return <Card title={L("4. Fuentes de datos: de dónde salen", "4. Data sources: where the data comes from")}>
+    <p className="why-box"><span>{L("Se marcaron solas las fuentes que necesitan los indicadores de arriba. Cada una dice cuál la usa; si quita una que hace falta, aquí mismo se lo avisamos.", "The sources needed by the indicators above were ticked automatically. Each one says which indicator uses it; if you remove one that is needed, you will see a warning right here.")}</span></p>
+    {groups.map((g) => g.list.length > 0 && <div key={g.h}><div className="pick-h">{g.h}</div>{g.list.map(row)}</div>)}
+    {rest.length > 0 && <details className="pick-more" open={rest.some((s) => srcs.includes(s.code))}>
+      <summary>{L(`Otras fuentes (${rest.length})`, `Other sources (${rest.length})`)}</summary>{rest.map(row)}</details>}
+  </Card>;
 }

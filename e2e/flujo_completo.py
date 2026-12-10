@@ -69,7 +69,10 @@ with sync_playwright() as p:
         step(3, "Crear un área de monitoreo (dibujo en el mapa + metadatos)")
         page.goto(args.url + "/areas/nueva")
         page.get_by_label("Nombre *").fill("E2E Talud kilómetro 4")
-        page.get_by_label("Categoría de observación *").select_option("geodinamica")
+        page.get_by_role("radio", name="Geodinámica y terreno").click()
+        # Al elegir la categoría se marcan solos sus indicadores y las fuentes que estos necesitan.
+        expect(page.locator(".pick-row").filter(has=page.locator(".pr-t", has_text="Desplazamiento vertical acumulado")).locator("input")).to_be_checked()
+        expect(page.locator(".pick-row").filter(has=page.locator(".pr-t", has_text="GNSS y topografía")).locator("input")).to_be_checked()
         page.get_by_label("Responsable").fill("Ing. Prueba")
         page.get_by_label("Periodicidad deseada (días)").fill("60")
         page.locator(".coords summary").click()

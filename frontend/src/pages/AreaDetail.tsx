@@ -14,6 +14,7 @@ import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loadi
 import { useAuth, useRefresh, useTime } from "../context";
 import { archiveArea, deleteArea, isOwner } from "../areaActions";
 import { useAsync } from "../hooks";
+import { DomainIcon, DomainPicker } from "../domains";
 import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERATOR, ORIGIN, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
 import type { Alert, Area, Geometry, Indicator, IndicatorResult, Observation, Rule, VariableSeries } from "../types";
 
@@ -82,8 +83,8 @@ function Ficha({ a, onChange, cat, startEdit = false }: { a: Area; onChange: () 
       {notice.node}
       <Card title={L("Identificación", "Identification")} actions={canWrite && <button className="btn sm" onClick={() => setEdit(!edit)}>{edit ? L("Cancelar", "Cancel") : L("Editar metadatos", "Edit metadata")}</button>}>
         {edit ? <form onSubmit={(e) => { e.preventDefault(); save({ ...f, periodicity_days: f.periodicity_days ? +f.periodicity_days : null }); }}>
-          <Field label={L("Dominio", "Domain")} hint={f.domain !== a.domain ? L("Al cambiar el dominio se agregan los indicadores del nuevo; los que ya tenía se conservan para no perder su serie. El cambio queda en el historial.", "Changing the domain adds the new domain's indicators; the existing ones are kept so their series is not lost. The change is recorded in the history.") : undefined}>
-            <select value={f.domain} onChange={(e) => setF({ ...f, domain: e.target.value })}>{Object.entries(DOMAIN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <DomainPicker label={L("Dominio", "Domain")} value={f.domain} onChange={(d) => setF({ ...f, domain: d })} />
+          {f.domain !== a.domain && <p className="small muted">{L("Al cambiar el dominio se agregan los indicadores del nuevo; los que ya tenía se conservan para no perder su serie. El cambio queda en el historial.", "Changing the domain adds the new domain's indicators; the existing ones are kept so their series is not lost. The change is recorded in the history.")}</p>}
           {(["name", "observation_type", "country", "admin_location", "responsible"] as const).map((k) =>
             <Field key={k} label={{ name: L("Nombre", "Name"), observation_type: L("Tipo de observación", "Observation type"), country: L("País", "Country"), admin_location: L("Localización administrativa", "Administrative location"), responsible: L("Responsable", "Owner") }[k]}>
               <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}
@@ -92,7 +93,7 @@ function Ficha({ a, onChange, cat, startEdit = false }: { a: Area; onChange: () 
           <button className="btn primary">{L("Guardar", "Save")}</button>
         </form> : <dl className="dl">
           <dt>{L("Identificador", "Identifier")}</dt><dd><code>{a.id}</code> · {a.code}</dd>
-          <dt>{L("Dominio", "Domain")}</dt><dd>{DOMAIN[a.domain]}</dd>
+          <dt>{L("Dominio", "Domain")}</dt><dd><DomainIcon domain={a.domain} /> {DOMAIN[a.domain]}</dd>
           <dt>{L("Localización", "Location")}</dt><dd>{[a.country, a.admin_location].filter(Boolean).join(" · ") || "—"}</dd>
           <dt>{L("Responsable", "Owner")}</dt><dd>{a.responsible || "—"}</dd>
           <dt>{L("Finalidad", "Purpose")}</dt><dd>{a.purpose || "—"}</dd>
