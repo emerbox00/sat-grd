@@ -96,7 +96,8 @@ export default function Layout({ children }: { children: ReactNode }) {
     <header className="topbar">
       <button className="hamb" onClick={() => setMenu(!menu)} aria-label={L("Menú", "Menu")}>☰</button>
       <Link to="/" className="brand" aria-label={L("SAT-GRD, inicio", "SAT-GRD, home")}><Logo size={32} /></Link>
-      <select className="org" aria-label={L("Organización", "Organization")} value={org} onChange={() => {}}><option>{org}</option></select>
+      {/* El nombre de la organización solo se muestra si es otro distinto del sistema; no hay varias entre las cuales elegir. */}
+      {org && org.replace(/[\s·-]/g, "").toUpperCase() !== "SATGRD" && <span className="org" title={L("Organización", "Organization")}>{org}</span>}
       <form className="search" onSubmit={search} role="search">
         <Search size={15} className="search-ico" aria-hidden />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("Buscar área, lugar o «lat, lon»", "Search area, place or “lat, lon”")} aria-label={L("Búsqueda global", "Global search")} />

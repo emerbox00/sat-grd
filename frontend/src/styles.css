@@ -59,7 +59,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .logo-word { font-weight: 800; letter-spacing: .16em; color: var(--ink); font-size: 1.02rem; }
 .logo-word i { font-style: normal; color: var(--brand); margin: 0 .02em; }
 .login-card h1 .logo-word { font-size: 1.5rem; }
-.org { background: var(--side2); color: var(--ink2); border-color: var(--line2); max-width: 210px; font-size: .84rem; }
+.org { color: var(--ink2); max-width: 210px; font-size: .84rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 10px; border-left: 1px solid var(--line2); }
 .search { position: relative; flex: 1; max-width: 440px; }
 .search input { width: 100%; background: var(--bg2); padding-left: 32px; }
 .search .search-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
