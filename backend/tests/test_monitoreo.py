@@ -463,10 +463,9 @@ def test_pasada_completa_del_programador(offline_ots, monkeypatch):
     assert scheduler.STATE["ultima_pasada"] is not None
 
 
-# ------------------------------------------------------------------ áreas de ejemplo con fotos reales
+# ------------------------------------------------------------------ áreas de ejemplo en el servidor público
 
-def test_area_de_ejemplo_con_fotos_reales_no_se_oculta(client, admin, analyst, viewer):
-    from app.models import AuditLog, Observation
+def test_areas_de_ejemplo_se_archivan_aunque_tengan_fotos(client, admin, analyst, viewer):
     from app.seed import archive_demo_areas
     a = client.post("/api/areas", json={"name": "Ejemplo con fotos", "domain": "otro", "geometry": square(-74.6, 10.6, 0.002)},
                     headers=analyst).json()
@@ -476,25 +475,19 @@ def test_area_de_ejemplo_con_fotos_reales_no_se_oculta(client, admin, analyst, v
         for x in (a, b):
             db.get(Area, x["id"]).is_simulated = True
         db.commit()
-    assert capture(client, analyst, a["id"])[0].status_code == 201  # foto real en el área de ejemplo
+    assert capture(client, analyst, a["id"])[0].status_code == 201
     with SessionLocal() as db:
-        # Como lo hacía la regla anterior: todas las de ejemplo archivadas
-        for x in (a, b):
-            db.get(Area, x["id"]).archived = True
+        assert archive_demo_areas(db) >= 2
         db.commit()
-        n, m = archive_demo_areas(db)
-        db.commit()
-        assert db.get(Area, a["id"]).archived is False  # restaurada: tiene una foto real
-        assert db.get(Area, b["id"]).archived is True   # sin registros reales: sigue archivada
-    # La administración ve las archivadas y puede restaurarlas
+        assert db.get(Area, a["id"]).archived is True and db.get(Area, b["id"]).archived is True
+    # Se conservan: la administración las ve y las puede restaurar; los demás solo ven las que crearon
     lst = client.get("/api/areas/archivadas", headers=admin).json()
-    assert any(x["id"] == b["id"] for x in lst)
-    assert client.get("/api/areas/archivadas", headers=viewer).json() == []  # los demás solo ven las que crearon
+    assert {a["id"], b["id"]} <= {x["id"] for x in lst}
+    assert next(x for x in lst if x["id"] == a["id"])["fotos_campo"] == 1
+    assert client.get("/api/areas/archivadas", headers=viewer).json() == []
     assert client.post(f"/api/areas/{b['id']}/restaurar", headers=admin).status_code == 200
-    assert client.get(f"/api/areas/{b['id']}", headers=analyst).status_code == 200
-    # Un archivado hecho a mano no se deshace solo
-    assert client.post(f"/api/areas/{a['id']}/archivar", headers=analyst).status_code == 200
+    # Una restaurada a mano no se vuelve a archivar en el siguiente arranque
     with SessionLocal() as db:
         archive_demo_areas(db)
         db.commit()
-        assert db.get(Area, a["id"]).archived is True
+        assert db.get(Area, b["id"]).archived is False

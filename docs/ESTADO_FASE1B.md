@@ -219,3 +219,8 @@ Seis funciones nuevas, elegidas después de comparar SAT-GRD con Copernicus Brow
 
 - Archivar y eliminar un área lo puede hacer solo quien la creó, desde su fila en la lista de áreas (columna «Acciones», junto a «Editar») o al final de su ficha. Archivar la oculta y se puede restaurar desde «Áreas archivadas» (quien la creó ve las suyas; la administración, todas). Eliminar la borra para siempre con sus observaciones, fotos, alertas y cadena; no se permite si tiene fotos de otras personas o un expediente publicado. En PostgreSQL la cadena sigue siendo de solo anexión: la migración 0011 permite borrar sus registros únicamente dentro de la transacción que elimina esa área. La bitácora general conserva que el área existió y quién la eliminó.
 - El dominio de un área se puede cambiar desde «Editar metadatos». Al cambiarlo se suman los indicadores del nuevo dominio y se conservan los anteriores. El cambio queda en la bitácora y en la cadena del área.
+
+## Retiro de áreas de ejemplo y de prueba (10 de diciembre de 2026)
+
+- En el servidor público todas las áreas de ejemplo (simuladas) se archivan al arrancar, aunque tengan fotos reales; ya no se restauran solas. Si la administración restaura una a mano, se respeta.
+- La migración 0012 archivó una sola vez las áreas de ejemplo, «Prueba de persistencia (borrar)», «Arroyo de la 84, Barranquilla (ejemplo)» (AR-EC9913E2) y «Puente Pumarejo (ejemplo)» (AR-7A354205), con su registro en la bitácora. No se borró nada: están en «Áreas archivadas».

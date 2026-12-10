@@ -405,19 +405,16 @@ def seed_demo(db: Session, users: dict[str, User]) -> None:
         evaluate_rules(db, area, r, "sistema (ejemplo)")
 
 
-def archive_demo_areas(db: Session) -> tuple[int, int]:
-    """En el servidor público las áreas de ejemplo se archivan (no se borran), salvo que tengan registros reales,
-    como fotos de campo tomadas por personas. Las que se archivaron así antes de esta regla y tienen registros reales
-    se restauran; un archivado hecho a mano por la administración se respeta."""
-    from .models import Area, AuditLog, Observation
+def archive_demo_areas(db: Session) -> int:
+    """En el servidor público las áreas de ejemplo (simuladas) no se muestran: se archivan, no se borran, aunque
+    alguien les haya agregado fotos reales. La administración puede verlas y restaurarlas en «Áreas archivadas»;
+    una que se restaure a mano no se vuelve a archivar."""
+    from .models import Area, AuditLog
 
-    real = select(Observation.area_id).where(Observation.is_simulated.is_(False))
-    manual = select(AuditLog.entity_id).where(AuditLog.entity == "area", AuditLog.action == "archivada")
-    n = db.execute(update(Area).where(Area.is_simulated.is_(True), Area.archived.is_(False), Area.id.not_in(real))
-                   .values(archived=True)).rowcount
-    m = db.execute(update(Area).where(Area.is_simulated.is_(True), Area.archived.is_(True), Area.id.in_(real),
-                                      Area.id.not_in(manual)).values(archived=False)).rowcount
-    return n, m
+    # Si la administración restauró una a mano, se respeta.
+    restored = select(AuditLog.entity_id).where(AuditLog.entity == "area", AuditLog.action == "restaurada")
+    return db.execute(update(Area).where(Area.is_simulated.is_(True), Area.archived.is_(False), Area.id.not_in(restored))
+                      .values(archived=True)).rowcount
 
 
 def main() -> None:
@@ -445,11 +442,9 @@ def main() -> None:
                 evaluate_rules(db, a, run_analysis(db, a, "carga_demo", users["analista"].id), "sistema (ejemplo)")
                 print(f"Caso real agregado: {nombre}.")
         if os.environ.get("DEMO_ACCOUNTS") != "1":
-            n, m = archive_demo_areas(db)
+            n = archive_demo_areas(db)
             if n:
                 print(f"Áreas de ejemplo archivadas: {n}.")
-            if m:
-                print(f"Áreas de ejemplo restauradas porque tienen registros reales: {m}.")
         from .services.ledger import backfill
 
         n = backfill(db)
