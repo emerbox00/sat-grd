@@ -1,0 +1,11 @@
+/* Íconos de dominio visibles (fuentes, indicadores, análisis del pasado, eventos) */
+.dom-badges { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 6px; flex-wrap: wrap; }
+.dom-badge { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid currentColor; }
+.dom-badge .ico { color: inherit; }
+.bg-infraestructura { color: var(--d-infra); background: color-mix(in srgb, var(--d-infra) 16%, transparent); }
+.bg-geodinamica { color: var(--d-geo); background: color-mix(in srgb, var(--d-geo) 16%, transparent); }
+.bg-hidrologia { color: var(--d-hidro); background: color-mix(in srgb, var(--d-hidro) 16%, transparent); }
+.bg-riesgos { color: var(--d-riesgos); background: color-mix(in srgb, var(--d-riesgos) 16%, transparent); }
+.bg-agricultura { color: var(--d-agri); background: color-mix(in srgb, var(--d-agri) 16%, transparent); }
+.bg-urbano { color: var(--d-urbano); background: color-mix(in srgb, var(--d-urbano) 16%, transparent); }
+.bg-otro { color: var(--d-otro); background: color-mix(in srgb, var(--d-otro) 16%, transparent); }

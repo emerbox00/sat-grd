@@ -92,7 +92,8 @@ def start_history(area_id: str, body: HistoryIn, user: User = Depends(writer), d
     if bad:
         raise HTTPException(422, f"Análisis desconocidos: {', '.join(sorted(bad))}")
     km2 = history.window_km2(area.bbox)
-    if km2 > history.MAX_KM2:
+    # El límite de tamaño es de las imágenes; los registros del pasado se leen en un punto y sirven para cualquier área.
+    if km2 > history.MAX_KM2 and set(body.analisis) & history.IMAGES:
         raise HTTPException(422, f"El área ocupa {km2:.1f} km² (rectángulo que la contiene). El análisis del pasado "
                                  f"admite hasta {history.MAX_KM2:.0f} km²: divida el área o dibújela más ajustada.")
     if body.desde_anio > date.today().year:
@@ -119,4 +120,9 @@ def list_history(area_id: str, user: User = Depends(current_user), db: Session =
     jobs = db.scalars(select(HistoryJob).where(HistoryJob.area_id == area.id)
                       .order_by(HistoryJob.created_at.desc()).limit(10)).all()
     from ..services import history
-    return {"max_km2": history.MAX_KM2, "km2": round(history.window_km2(area.bbox), 2), "trabajos": [_job_out(j) for j in jobs]}
+    from ..config import settings
+    from ..services.past_factors import FACTORS, defaults_for
+    return {"max_km2": history.MAX_KM2, "km2": round(history.window_km2(area.bbox), 2), "trabajos": [_job_out(j) for j in jobs],
+            "factores": {k: {"nombre": f["nombre"], "dominios": f["dominios"]} for k, f in FACTORS.items()},
+            "factores_sugeridos": defaults_for(area.domain),
+            "firms": bool(settings.firms_map_key)}

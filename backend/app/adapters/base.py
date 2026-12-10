@@ -151,6 +151,16 @@ class OverpassAdapter(HttpProbeAdapter):
         return settings.overpass_url.replace("/interpreter", "/status")
 
 
+class UsgsAdapter(HttpProbeAdapter):
+    code = "usgs"
+    url = "https://earthquake.usgs.gov/fdsnws/event/1/version"
+
+
+class EnsoAdapter(HttpProbeAdapter):
+    code = "noaa_enso"
+    url = "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
+
+
 class FirmsAdapter(Adapter):
     code = "firms"
 
@@ -168,7 +178,7 @@ class FirmsAdapter(Adapter):
 
 
 IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem", "earth_search", "planetary_computer",
-               "glofas", "open_meteo_marine", "overpass", "firms"}
+               "glofas", "open_meteo_marine", "overpass", "firms", "usgs", "noaa_enso"}
 
 
 class NotConfiguredAdapter(Adapter):
@@ -203,4 +213,8 @@ def get_adapter(code: str) -> Adapter:
         return OverpassAdapter()
     if code == "firms":
         return FirmsAdapter()
+    if code == "usgs":
+        return UsgsAdapter()
+    if code == "noaa_enso":
+        return EnsoAdapter()
     return NotConfiguredAdapter(code, "Integración prevista para fases posteriores; no hay conector implementado")

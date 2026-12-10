@@ -18,6 +18,7 @@ export interface Area {
 export interface Evidence { id: string; filename: string; content_type: string; size_bytes: number; sha256: string; device_sha256: string | null; hash_match: boolean | null }
 
 export interface Observation {
+  details?: Record<string, unknown> | null;
   id: string; area_id: string; kind: string; variable: string; value: number | null; unit: string;
   uncertainty: number | null; geometry: Geometry | null; image_bounds: number[] | null;
   acquisition_date: string; processing_date: string; quality: string; cloud_cover_pct: number | null;

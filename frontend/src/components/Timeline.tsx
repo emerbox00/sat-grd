@@ -1,3 +1,4 @@
+import PastEvents from "./PastEvents";
 import { L, LOC, lang } from "../i18n";
 /** Comparación con canchas de fútbol para leer hectáreas. */
 const fields = (ha: number) => { const n = Math.max(1, Math.round(ha / 0.714 /* cancha de 105 × 68 m */)); return L(`como ${n} ${n === 1 ? "cancha" : "canchas"} de fútbol`, `about ${n} football ${n === 1 ? "pitch" : "pitches"}`); };
@@ -93,9 +94,16 @@ export default function TimelineTab({ a, footer }: { a: Area; footer?: ReactNode
 }
 
 /** Línea de tiempo con sus cinco vistas, a partir de datos ya cargados. La usan OBSERVAR y VERIFICAR. */
-export function TimelineView({ a, all, alerts, coast, empty, after }: {
+/** Datos que el sistema consulta solo (lluvia del día, caudal, exposición, registros del pasado…): no son fechas de la
+ *  línea de tiempo; los registros del pasado se dibujan aparte. */
+const SYSTEM_VARS = new Set(["lluvia_indice", "caudal_indice", "oleaje_indice", "racha_seca_indice", "balance_hidrico_pct",
+  "focos_calor", "exposicion", "pendiente_grados", "senales_campo", "senales_deslizamiento"]);
+
+export function TimelineView({ a, all: allIn, alerts, coast, empty, after }: {
   a: Area; all: Observation[]; alerts: Alert[]; coast: Coast | null; empty?: ReactNode; after?: ReactNode;
 }) {
+  const all = useMemo(() => allIn.filter((o) => !SYSTEM_VARS.has(o.variable) && !o.variable.startsWith("pasado_")), [allIn]);
+  const past = useMemo(() => allIn.filter((o) => o.variable.startsWith("pasado_")), [allIn]);
   const kinds = kindsOf(all);
   const [picked, setPicked] = useState<Kind | null>(null);
   const kind = picked && kinds.includes(picked) ? picked : kinds[0];
@@ -130,6 +138,7 @@ export function TimelineView({ a, all, alerts, coast, empty, after }: {
   if (!keys.length || cur === null) return <div className="tl">
     <Empty>{L("Esta área todavía no tiene observaciones. Puede pedir que el sistema revise las imágenes de satélite de años anteriores, o esperar al primer registro de campo.", "This area has no observations yet. You can ask the system to review satellite images from previous years, or wait for the first field record.")}</Empty>
     {empty}
+    <PastEvents obs={past} cur={null} />
   </div>;
 
   const step = (dir: -1 | 1) => {
@@ -160,6 +169,7 @@ export function TimelineView({ a, all, alerts, coast, empty, after }: {
     </div>
     </ZoomCtx.Provider>
     {SEASONAL_VAR[kind] && <SeasonalPanel kind={kind} obs={obs} cur={cur} />}
+    <PastEvents obs={past} cur={cur} />
     {after}
     <footer className="tl-foot">
       {L("Fuentes", "Sources")}: {Array.from(new Set(obs.map((o) => o.is_simulated ? L("registros de ejemplo", "example records") : o.origin === "sentinel2" ? "Sentinel-2 (Copernicus)" : o.origin === "sentinel1" ? "Sentinel-1 (Copernicus)" : o.origin === "captura_campo" ? L("fotos de campo verificadas", "verified field photos") : L("registros técnicos", "technical records")))).join(" · ")} · {L("cada dato queda en el registro encadenado del área.", "every data point stays in the area’s chained record.")}

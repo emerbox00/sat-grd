@@ -80,6 +80,12 @@ class Data:
         self.alerts = db.scalars(select(Alert).where(Alert.area_id == area.id).order_by(Alert.created_at)).all()
         self.coast = coast
         self.photos = [o for o in self.obs if o.variable == "foto_campo"]
+        # Factores del pasado: el último cálculo de cada uno
+        self.past: dict[str, Observation] = {o.variable[7:]: o for o in self.obs if o.variable.startswith("pasado_")}
+
+    def past_events(self, factor: str) -> list[dict]:
+        o = self.past.get(factor)
+        return list((o.details or {}).get("eventos", [])) if o else []
 
     def ok(self, code: str) -> IndicatorResult | None:
         r = self.res.get(code)
@@ -223,6 +229,8 @@ def section_change(d: Data, comps: list[dict]) -> list[dict]:
             out.append(P(f"{d.name(code)}: el último mes ({det.get('mes')}) salió {det['clase'].replace('_', ' ')}mente "
                          f"{'alto' if arriba else 'bajo'} frente a los mismos meses de "
                          f"{det.get('anios_referencia') or 'años anteriores'}.", code))
+    out.extend(_coincidences(d))
+    out.extend(_past_paragraphs(d))
     year_ago = d.now - timedelta(days=365)
     past = [a for a in d.alerts if a.created_at >= year_ago]
     if past:
@@ -236,6 +244,99 @@ def section_change(d: Data, comps: list[dict]) -> list[dict]:
         out.append(P("Todavía no hay una serie de datos suficiente para decir cómo ha cambiado el área. Pida el análisis "
                      "del pasado para reconstruir los últimos años con imágenes de satélite."))
     return out
+
+
+# --------------------------------------------------------------------------- factores del pasado
+
+PAST_ORDER = ("crecientes", "lluvias", "oleaje", "sequias", "rachas_secas", "calor", "focos", "vientos", "sismos",
+              "cicatrices", "enso")
+PAST_SOURCE = {"lluvias": "Open-Meteo (reanálisis ERA5)", "rachas_secas": "Open-Meteo (reanálisis ERA5)",
+               "sequias": "Open-Meteo (reanálisis ERA5)", "calor": "Open-Meteo (reanálisis ERA5)",
+               "vientos": "Open-Meteo (reanálisis ERA5)", "crecientes": "GloFAS", "oleaje": "ERA5-Ocean",
+               "sismos": "USGS", "enso": "NOAA (índice ONI)", "focos": "NASA FIRMS", "cicatrices": "Sentinel-2"}
+
+
+def _past_paragraphs(d: Data) -> list[dict]:
+    out = []
+    for k in PAST_ORDER:
+        o = d.past.get(k)
+        if o is None or (o.details or {}).get("aplica") is False:
+            continue
+        out.append(P(o.method, fuentes=[PAST_SOURCE[k]]))
+    return out
+
+
+def _series(d: Data, var: str) -> list[tuple[datetime, float]]:
+    return [(o.acquisition_date, o.value) for o in d.obs if o.variable == var and o.value is not None]
+
+
+def _coincidences(d: Data, limit: int = 4) -> list[dict]:
+    """Cambios bruscos entre dos fechas seguidas de las imágenes, con los eventos del pasado de esas semanas."""
+    from .past_factors import events_between
+
+    if not d.past:
+        return []
+    jumps: list[tuple[datetime, datetime, str, float]] = []
+    s = _series(d, "agua_ha")
+    for (t0, v0), (t1, v1) in zip(s, s[1:]):
+        if abs(v1 - v0) >= 1 and abs(v1 - v0) / max(v0, 1) >= 0.3:
+            jumps.append((t0, t1, f"la superficie de agua pasó de {n(v0)} a {n(v1)} ha", abs(v1 - v0) / max(v0, 1)))
+    s = _series(d, "suelo_desnudo_pct")
+    for (t0, v0), (t1, v1) in zip(s, s[1:]):
+        if v1 - v0 >= 8:
+            jumps.append((t0, t1, f"el suelo desnudo subió de {n(v0)} % a {n(v1)} %", (v1 - v0) / 10))
+    for t1, v in _series(d, "area_quemada_ha"):
+        if v >= 0.5:
+            jumps.append((t1 - timedelta(days=45), t1, f"aparecieron {n(v)} ha quemadas", v))
+    if d.coast and d.coast.get("series"):
+        cs = [(datetime.fromisoformat(x["fecha"].replace("Z", "")[:19]), x["cambio_medio_m"]) for x in d.coast["series"]
+              if x.get("cambio_medio_m") is not None]
+        for (t0, v0), (t1, v1) in zip(cs, cs[1:]):
+            if abs(v1 - v0) >= 10:
+                jumps.append((t0, t1, f"la orilla se movió {n(abs(v1 - v0))} m {'tierra adentro' if v1 > v0 else 'mar afuera'}",
+                              abs(v1 - v0) / 10))
+    out = []
+    for t0, t1, what, _ in sorted(jumps, key=lambda j: -j[3]):
+        ev = events_between(d.obs, t0 - timedelta(days=30), t1)
+        ev = [e for e in ev if e.get("tipo") not in ("nino", "nina")][:2]
+        if not ev:
+            continue
+        cause = "; ".join(f"{e['texto'].lower() if e['texto'][:2] != 'El' else e['texto']} ({fecha(e['fecha'])})" for e in ev)
+        out.append(P(f"Entre el {fecha(t0)} y el {fecha(t1)} {what}. En esas semanas hubo: {cause}. La coincidencia en el "
+                     "tiempo no prueba la causa, pero orienta dónde mirar.", fuentes=[PAST_SOURCE.get(ev[0]["factor"], "")]))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _enso_rates(d: Data) -> tuple[str, float, float] | None:
+    """Aguaceros por año durante la fase actual de ENSO frente a los demás años."""
+    enso = d.past.get("enso")
+    rain = d.past_events("lluvias")
+    if not enso or not rain:
+        return None
+    phase = (enso.details or {}).get("fase_actual")
+    if phase not in ("La Niña", "El Niño"):
+        return None
+    code = "nina" if phase == "La Niña" else "nino"
+    months: set[str] = set()
+    for e in d.past_events("enso"):
+        if e["tipo"] != code:
+            continue
+        y, m = int(e["fecha"][:4]), int(e["fecha"][5:7])
+        y1, m1 = int(e["fin"][:4]), int(e["fin"][5:7])
+        while (y, m) <= (y1, m1):
+            months.add(f"{y:04d}-{m:02d}")
+            m = m + 1 if m < 12 else 1
+            y = y + (1 if m == 1 else 0)
+    if len(months) < 12:
+        return None
+    aguaceros = [e for e in rain if e["tipo"] == "aguacero"]
+    total_months = max(1, (d.now.year - 1980) * 12 + d.now.month)
+    inside = sum(1 for e in aguaceros if e["fecha"][:7] in months)
+    rate_in = 12 * inside / len(months)
+    rate_out = 12 * (len(aguaceros) - inside) / max(1, total_months - len(months))
+    return phase, rate_in, rate_out
 
 
 # --------------------------------------------------------------------------- 3. qué puede pasar
@@ -360,6 +461,24 @@ def section_scenarios(d: Data) -> tuple[list[dict], list[str]]:
     if dom == "infraestructura" and (q and q.value >= 1):
         out.append(P("La creciente pronosticada puede socavar pilas, estribos o cimientos de la obra.", "HID-CAUDAL-PRONOSTICO"))
 
+    er = _enso_rates(d)
+    if er:
+        phase, rin, rout = er
+        more = rin > rout * 1.2
+        out.append(P(f"El Pacífico está en fase {phase}. En los episodios de {phase} desde 1980 hubo aquí en promedio "
+                     f"{n(rin, 1)} aguaceros extremos por año, frente a {n(rout, 1)} en los demás años"
+                     + (": conviene prepararse para más lluvias fuertes de lo normal." if more else
+                        ": en este lugar esa fase no ha traído más aguaceros." if rin <= rout else "."),
+                     fuentes=["NOAA (índice ONI)", "Open-Meteo (reanálisis ERA5)"]))
+        if more:
+            active.append("enso_lluvioso")
+    cre = d.past_events("crecientes")
+    if cre and dom in ("hidrologia", "infraestructura", "urbano"):
+        years = max(1, d.now.year - 1984)
+        out.append(P(f"El río superó la crecida de 2 años {len(cre)} veces desde 1984, en promedio una cada "
+                     f"{n(years / len(cre), 1)} años: es razonable esperar otra en los próximos años.",
+                     fuentes=["GloFAS"]))
+        active.append("crecientes_historicas")
     if not out:
         out.append(P(f"Con los datos de hoy no se ve un escenario cercano de {HAZARD.get(dom, 'amenaza')}. Esto puede "
                      "cambiar con la lluvia o con nuevas observaciones: el sistema lo revisa a diario."))
@@ -505,6 +624,26 @@ def section_recommendations(d: Data, active: list[str]) -> list[dict]:
         recs.append(_rec("Pedir un estudio de amenaza por movimientos en masa a escala detallada para las viviendas en "
                          "ladera, como lo indica la guía del Servicio Geológico Colombiano.", "programada",
                          "Secretaría de Planeación", f"Hay {pl(ladera, 'edificación', 'edificaciones')} en pendientes de 15° o más.", "URB-EDIF-LADERA"))
+    cre = d.past_events("crecientes")
+    if cre and (ronda or d.area.domain in ("hidrologia", "urbano")) and "creciente" not in a:
+        recs.append(_rec("Armar con la comunidad un plan de respuesta a crecientes (alerta temprana, rutas, punto de "
+                         "encuentro) y ensayarlo antes de la temporada de lluvias.", "programada", f"{CMGRD} y {JAC}",
+                         f"El río superó la crecida de 2 años {len(cre)} veces desde 1984.", "HID-CAUDAL-PRONOSTICO"))
+    big = [e for e in d.past_events("sismos") if (e.get("magnitud") or 0) >= 6 and (e.get("distancia_km") or 999) <= 100]
+    if big and d.area.domain in ("infraestructura", "urbano", "geodinamica"):
+        recs.append(_rec("Revisar la vulnerabilidad sísmica de las construcciones y obras del área frente al Reglamento "
+                         "Colombiano de Construcción Sismo Resistente (NSR-10).", "programada",
+                         "Dueños de las obras y Secretaría de Planeación",
+                         f"Hubo {len(big)} sismo{'s' if len(big) > 1 else ''} de magnitud 6 o más a 100 km o menos desde 1980."))
+    seq = d.past_events("sequias")
+    if len(seq) >= 3 and d.area.domain == "agricultura" and "sequia" not in a:
+        recs.append(_rec("Planear reservas de agua para la temporada seca (reservorios, cosecha de agua lluvia, riego "
+                         "eficiente) con base en las sequías que ya se repitieron.", "programada",
+                         "Productores y Secretaría de Agricultura o UMATA", f"Hubo {len(seq)} sequías de un mes o más desde 1980."))
+    if "enso_lluvioso" in a:
+        recs.append(_rec("Limpiar cauces, cunetas y drenajes y revisar los puntos críticos antes de que lleguen las lluvias "
+                         "de la fase actual del Pacífico.", "prioritaria", f"{CMGRD} y {JAC}",
+                         "En la fase actual de ENSO este lugar ha tenido más aguaceros extremos que en otros años."))
     new_alerts = [al for al in d.alerts if al.status == "nueva"]
     if new_alerts:
         recs.append(_rec("Revisar y clasificar las alertas nuevas del área (confirmar, descartar o pedir inspección).",

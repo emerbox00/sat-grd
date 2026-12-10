@@ -5,7 +5,7 @@ import { api } from "../api";
 import MapView, { DrawMode } from "../components/MapView";
 import { SearchBox } from "../components/GlobalSearch";
 import { Card, Field, SourceBadge, useNotice } from "../components/ui";
-import { BASE_IND, DOMAIN_ORDER, DOMAIN_INFO, DOMAIN_REC, DomainIcon, DomainPicker, IND_PLAIN, IND_SOURCES, SEASONAL, SRC_PLAIN, recommendedFor } from "../domains";
+import { BASE_IND, DOMAIN_ORDER, DOMAIN_INFO, DOMAIN_REC, DomainBadges, DomainIcon, DomainPicker, IND_PLAIN, IND_SOURCES, SEASONAL, SRC_PLAIN, domainsOfIndicator, recommendedFor } from "../domains";
 import { useAuth } from "../context";
 import { useAsync } from "../hooks";
 import { DOMAIN } from "../labels";
@@ -211,7 +211,7 @@ const usesOf = (code: string) => {
 function IndRow({ i, on, toggle, note }: { i: Indicator; on: boolean; toggle: (c: string, on: boolean) => void; note?: string }) {
   return <label className="pick-row">
     <input type="checkbox" checked={on} onChange={(e) => toggle(i.code, e.target.checked)} />
-    <span><span className="pr-t">{i.name}</span>{usesOf(i.code)}
+    <span><span className="pr-t">{i.name}</span><DomainBadges domains={domainsOfIndicator(i.code, i.domain)} />{usesOf(i.code)}
       <span className="pr-d">{IND_PLAIN[i.code] ?? i.description}{note && <> {note}</>} <span className="mono">{i.code}</span></span></span>
   </label>;
 }
@@ -227,7 +227,7 @@ function IndicatorPick({ domain, inds, toggle, all, touched, reset, nSrc }: { do
   const otherOn = others.some((o) => o.codes.some((c) => inds.includes(c)));
   return <Card title={L("3. Indicadores aplicables: qué se va a medir", "3. Applicable indicators: what will be measured")}>
     <p className="why-box"><DomainIcon domain={domain} size={18} /><span>{DOMAIN_INFO[domain]?.sigue} {L("Por eso estos indicadores ya vienen marcados. Puede quitar o sumar los que quiera.", "That is why these indicators come already ticked. You can remove or add any of them.")}</span></p>
-    {rec.length > 0 && <><div className="pick-h"><DomainIcon domain={domain} size={13} />{L(`Recomendados para ${DOMAIN[domain]}`, `Recommended for ${DOMAIN[domain]}`)}</div>{rows(rec)}</>}
+    {rec.length > 0 && <><div className="pick-h"><DomainBadges domains={[domain]} size={15} label="" />{L(`Recomendados para ${DOMAIN[domain]}`, `Recommended for ${DOMAIN[domain]}`)}</div>{rows(rec)}</>}
     <div className="pick-h">{L("Para todas las áreas", "For every area")}</div>
     {rows(BASE_IND)}
     <div className="pick-h">{L("Lo normal para la época del año", "Normal for the time of year")}</div>
@@ -237,7 +237,7 @@ function IndicatorPick({ domain, inds, toggle, all, touched, reset, nSrc }: { do
       <summary>{L("De otros dominios, por si el área también tiene cultivos, obras, agua…", "From other domains, in case the area also has crops, works, water…")}</summary>
       {others.map(({ d, codes }) => {
         const fresh = codes.filter((c) => !seen.has(c)); fresh.forEach((c) => seen.add(c));
-        return fresh.length ? <div key={d}><div className="pick-h"><DomainIcon domain={d} size={13} />{DOMAIN[d]}</div>{rows(fresh)}</div> : null;
+        return fresh.length ? <div key={d}><div className="pick-h"><DomainBadges domains={[d]} size={15} label="" />{DOMAIN[d]}</div>{rows(fresh)}</div> : null;
       })}
     </details>}
     <div className="pick-foot">
@@ -265,7 +265,7 @@ function SourcePick({ domain, inds, srcs, toggle, all, indicators }: { domain: s
     return <label key={s.code} className="pick-row">
       <input type="checkbox" checked={on} onChange={(e) => toggle(s.code, e.target.checked)} />
       <span><span className="pr-t">{SRC_PLAIN[s.code]?.short ?? s.name}</span> <SourceBadge s={s.last_status} />
-        {doms.length > 0 && <span className="dom-icons" title={L("Dominios que la usan", "Domains that use it")}>{doms.map((d) => <DomainIcon key={d} domain={d} size={13} />)}</span>}
+        <DomainBadges domains={doms} label={L("Dominios que la usan: ", "Domains that use it: ")} />
         <span className="pr-d">{SRC_PLAIN[s.code]?.what ?? s.limitations}</span>
         {users.length > 0 && <span className="pr-uses">{L("La usa: ", "Used by: ")}{users.map((c) => names.get(c) ?? c).join(", ")}</span>}
         {!users.length && (DOMAIN_REC[domain]?.comp ?? []).includes(s.code) && <span className="pr-uses">{L(`Recomendada como apoyo para ${DOMAIN[domain]}.`, `Recommended as support for ${DOMAIN[domain]}.`)}</span>}

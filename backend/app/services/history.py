@@ -30,8 +30,12 @@ from . import sentinel
 log = logging.getLogger("satgrd.historico")
 GEOD = Geod(ellps="WGS84")
 MAX_KM2 = 5.0
-ANALYSES = {"verdor", "agua", "orilla", "suelo", "quemado", "construido", "radar"}
-OPTICAL = ANALYSES - {"radar"}
+IMAGES = {"verdor", "agua", "orilla", "suelo", "quemado", "construido", "radar"}
+OPTICAL = IMAGES - {"radar"}
+# Además de las imágenes, el análisis del pasado puede leer registros largos (lluvia, crecientes, sismos…).
+from .past_factors import KEYS as FACTOR_KEYS  # noqa: E402
+
+ANALYSES = IMAGES | FACTOR_KEYS
 CLEAN = {4, 5, 6, 7, 11}
 MIN_CLEAN = 0.6        # fracción mínima de píxeles limpios para verdor y suelo
 MIN_CLEAN_WATER = 0.95  # para superficie de agua
@@ -314,8 +318,10 @@ def run_job(job_id: str) -> None:
             built_year: dict[int, list] = {}
             with httpx.Client(timeout=90, follow_redirects=True) as client:
                 radar = radar_scenes(area.geometry, date(job.start_year, 1, 1), client) if "radar" in analyses else []
-                job.total = len(scenes) + len(radar)
-                job.message = f"{len(scenes)} meses con escena óptica" + (f" y {len(radar)} con radar" if radar else "")
+                factors = analyses & FACTOR_KEYS
+                job.total = len(scenes) + len(radar) + len(factors)
+                job.message = (f"{len(scenes)} meses con escena óptica" + (f" y {len(radar)} con radar" if radar else "")
+                               if analyses & IMAGES else f"{len(factors)} registros del pasado por consultar")
                 db.commit()
                 for i, it in enumerate(scenes, 1):
                     job.progress, job.message = i - 1, f"Escena {i} de {len(scenes)} · {it['properties']['datetime'][:10]}"
@@ -427,11 +433,30 @@ def run_job(job_id: str) -> None:
                         db.flush()
                         ledger.record_evidence(db, ev)
                     db.commit()
+            if factors:
+                from . import past_factors
+                from .past_factors import FACTORS
+
+                base = len(scenes) + len(radar)
+
+                def step(i, k):
+                    job.progress, job.message = base + i - 1, f"Registro {i} de {len(factors)} · {FACTORS[k]['nombre']}"
+                    db.commit()
+                pf = past_factors.run(db, area, user, factors, step)
+                for k in factors:
+                    counts[k] = pf["eventos"].get(k, 0)
+                if pf["errores"]:
+                    counts["registros_fallidos"] = len(pf["errores"])
+                    job.summary = {**counts, "errores": pf["errores"]}
             run = run_analysis(db, area, "analisis_historico", user.id)
             evaluate_rules(db, area, run, "sistema (análisis del pasado)")
             job.status, job.progress, job.finished_at = "terminado", job.total, utcnow()
-            job.summary = counts
-            job.message = (f"Listo: {job.total} meses revisados · {counts['sin_dato']} sin dato utilizable")
+            job.summary = {**counts, **({"errores": pf["errores"]} if factors and pf["errores"] else {})}
+            img = len(scenes) + len(radar)
+            done_f = len(factors) - len(pf["errores"]) if factors else 0
+            job.message = ("Listo: " + (f"{img} meses revisados · {counts['sin_dato']} sin dato utilizable" if analyses & IMAGES else "")
+                           + (" · " if analyses & IMAGES and factors else "")
+                           + (f"{done_f} de {len(factors)} registros del pasado" if factors else ""))
             db.commit()
         except Exception as exc:  # noqa: BLE001
             db.rollback()

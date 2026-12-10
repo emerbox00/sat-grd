@@ -165,7 +165,13 @@ export const GUIDE: GuideSection[] = [
             "A new area starts empty. On the timeline, inside the “Analyze the past” box, press “Request analysis”, choose from which year and what to look for, and press “Analyze”. The system reviews one satellite image per month. It takes a few minutes; you can keep working meanwhile."),
           L("Las imágenes ópticas no ven a través de las nubes. Para zonas muy nubladas conviene marcar también «Agua con radar», que usa Sentinel-1 y sí atraviesa la nubosidad.",
             "Optical images cannot see through clouds. For very cloudy places it helps to also tick “Water with radar”, which uses Sentinel-1 and does see through cloud cover."),
+          L("Además de las imágenes, se pueden pedir registros de las últimas décadas: lluvias extremas, rachas secas, sequías, calor extremo y vientos fuertes desde 1980; crecientes del río desde 1984; oleaje alto; sismos cercanos; fases de El Niño y La Niña; focos de calor del último año, y posibles cicatrices de deslizamiento o quema en la serie de imágenes. Cada opción muestra con íconos de colores a qué dominios sirve, y vienen marcadas las del dominio del área.",
+            "Besides images, you can request records from recent decades: extreme rain, dry spells, droughts, extreme heat and strong winds since 1980; river floods since 1984; high waves; nearby earthquakes; El Niño and La Niña phases; hotspots of the last year; and possible landslide or burn scars in the image series. Each option shows with coloured icons which domains it serves, and those of the area's domain come ticked."),
+          L("Los episodios aparecen debajo de la línea de tiempo, en «Lo que ha pasado en el lugar», y el informe los usa: cuenta cuántas crecientes o sequías hubo, cruza los cambios de las imágenes con los eventos de esas semanas y dice si en la fase actual de El Niño o La Niña este lugar suele tener más aguaceros.",
+            "The episodes appear below the timeline, in “What has happened at the place”, and the report uses them: it counts how many floods or droughts there were, matches image changes with the events of those weeks, and says whether in the current El Niño or La Niña phase this place usually gets more downpours."),
         ],
+        tip: L("Los registros del pasado se leen en un punto y no tienen límite de tamaño: sirven aunque el área sea grande para las imágenes.",
+          "Past records are read at one point and have no size limit: they work even if the area is too large for images."),
       },
       {
         id: "linea", h: L("Leer la línea de tiempo", "Read the timeline"), img: "linea-tiempo",

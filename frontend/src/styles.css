@@ -416,7 +416,10 @@ g[transform] > .v-label { fill: var(--ink2); }
 .hist-opts { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; width: 100%; }
 .hist-opts legend { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 .hist-opts label { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
-.hist-opts label span { display: grid; gap: 2px; }
+.hist-opts label > span { display: grid; gap: 2px; }
+.hist-opts label b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.hist-opts .dom-badges { display: inline-flex; margin-left: 2px; }
+.hist-opts .dom-badge { display: inline-grid; }
 .hist-opts small { color: var(--muted); font-size: 12px; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -1005,4 +1008,9 @@ g[transform] > .v-label { fill: var(--ink2); }
 .ls-card p { margin: 4px 0 0; }
 .ls-card.ls-favorable { border-left-color: var(--prev); background: rgba(245, 158, 11, .07); }
 .ls-card.ls-normal { border-left-color: var(--ok); }
+
+
+.pick-h .dom-badge { width: 26px; height: 26px; }
+.pick-h { font-size: .74rem; }
+.hist-opts label.off { opacity: .5; } .hist-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 

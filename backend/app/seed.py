@@ -94,6 +94,18 @@ SOURCES = [
          period="Actual", spatial_resolution="Elemento mapeado", update_frequency="Continua (se consulta una vez al mes)",
          auth_required="No (servicio público: pocas consultas y con caché)", license="ODbL © colaboradores de OpenStreetMap",
          limitations="Mapa colaborativo: donde no se ha mapeado faltan edificaciones. Las cifras son un piso, no un censo."),
+    dict(code="usgs_sismos", name="Catálogo de sismos del USGS", adapter="usgs",
+         data_type="Sismos con fecha, magnitud, profundidad y ubicación", coverage="Global",
+         period="1980–actualidad (en SAT-GRD)", spatial_resolution="Epicentro", update_frequency="Minutos",
+         auth_required="No", license="Dominio público (Servicio Geológico de los Estados Unidos)",
+         limitations="Para Colombia, el catálogo oficial y más completo en magnitudes bajas es el del Servicio Geológico "
+                     "Colombiano. SAT-GRD toma solo magnitudes de 4,5 o más, que el USGS registra bien en todo el mundo."),
+    dict(code="noaa_enso", name="Índice ONI de El Niño y La Niña (NOAA)", adapter="noaa_enso",
+         data_type="Anomalía de temperatura del Pacífico ecuatorial por trimestre móvil", coverage="Pacífico ecuatorial (Niño 3.4)",
+         period="1950–actualidad", spatial_resolution="Regional", update_frequency="Mensual", auth_required="No",
+         license="Dominio público (NOAA Climate Prediction Center)",
+         limitations="Es un indicador regional del clima, no una medición del área. En Colombia, La Niña suele traer más "
+                     "lluvias y El Niño más sequía, pero no en todos los lugares ni en todos los episodios."),
     dict(code="gnss_topo", name="GNSS y levantamientos topográficos", adapter="manual",
          data_type="Coordenadas y desplazamientos de puntos de control", coverage="Puntos instrumentados",
          period="Según campañas", spatial_resolution="Milimétrica a centimétrica", update_frequency="Según campaña",

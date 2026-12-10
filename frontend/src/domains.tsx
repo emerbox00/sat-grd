@@ -4,6 +4,7 @@
 import { Building2, CloudLightning, Mountain, Shapes, Sprout, Waves, Waypoints, type LucideIcon } from "lucide-react";
 import { useRef } from "react";
 import { L } from "./i18n";
+import "./components/badges.css";
 import { DOMAIN } from "./labels";
 
 export const DOMAIN_ORDER = ["infraestructura", "geodinamica", "hidrologia", "riesgos", "agricultura", "urbano", "otro"] as const;
@@ -223,3 +224,18 @@ export const SIGNAL_GROUPS: { ind: string; title: string; items: [string, string
     ["acero_expuesto", L("Acero expuesto u oxidado", "Exposed or rusted steel")],
     ["drenaje_tapado", L("Drenajes o alcantarillas tapados", "Blocked drains or culverts")]] },
 ];
+
+/** Íconos de dominio bien visibles: círculo con el color del dominio y su nombre al pasar el cursor. */
+export function DomainBadges({ domains, size = 15, label }: { domains: string[]; size?: number; label?: string }) {
+  const ds = DOMAIN_ORDER.filter((d) => domains.includes(d));
+  if (!ds.length) return null;
+  return <span className="dom-badges" role="img" aria-label={(label ?? L("Dominios: ", "Domains: ")) + ds.map((d) => DOMAIN[d]).join(", ")}>
+    {ds.map((d) => <span key={d} className={`dom-badge bg-${d}`} title={DOMAIN[d]}><DomainIcon domain={d} size={size} /></span>)}
+  </span>;
+}
+
+/** Dominios que recomiendan un indicador (más el suyo propio, si no es «general»). */
+export function domainsOfIndicator(code: string, own?: string): string[] {
+  const ds = DOMAIN_ORDER.filter((d) => DOMAIN_REC[d]?.ind.includes(code));
+  return own && own !== "general" && !ds.includes(own as typeof DOMAIN_ORDER[number]) ? [...ds, own] : [...ds];
+}

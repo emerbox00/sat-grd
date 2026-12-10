@@ -10,7 +10,10 @@ import { useNotice, InfoTip } from "./ui";
 
 const RUN: Record<string, string> = { terminado: L("terminado", "done"), fallido: L("falló", "failed"), omitido: L("omitido", "skipped"), en_curso: L("en curso", "running") };
 const MAIL: Record<string, string> = { enviado: L("enviado", "sent"), no_configurado: L("guardado, sin enviar (correo sin configurar)", "stored, not sent (email not set up)"), fallido: L("falló el envío", "sending failed") };
-const ANALISIS: Record<string, string> = { verdor: L("verdor", "greenness"), agua: L("agua", "water"), suelo: L("suelo desnudo", "bare soil"), orilla: L("orilla", "shoreline"), quemado: L("área quemada", "burned area"), construido: L("construcción", "built-up"), radar: L("agua por radar", "radar water") };
+const ANALISIS: Record<string, string> = { verdor: L("verdor", "greenness"), agua: L("agua", "water"), suelo: L("suelo desnudo", "bare soil"), orilla: L("orilla", "shoreline"), quemado: L("área quemada", "burned area"), construido: L("construcción", "built-up"), radar: L("agua por radar", "radar water"),
+  lluvias: L("lluvias extremas", "extreme rain"), rachas_secas: L("rachas secas", "dry spells"), sequias: L("sequías", "droughts"), calor: L("calor extremo", "extreme heat"),
+  vientos: L("vientos fuertes", "strong winds"), crecientes: L("crecientes", "river floods"), oleaje: L("oleaje alto", "high waves"), sismos: L("sismos", "earthquakes"),
+  enso: L("El Niño y La Niña", "El Niño and La Niña"), focos: L("focos de calor", "hotspots"), cicatrices: L("cicatrices", "scars") };
 type Tone = "ok" | "off" | "wait" | "warn";
 export const TOOLS_ID = "herramientas";
 
