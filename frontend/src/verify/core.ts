@@ -88,6 +88,9 @@ export interface Presentation {
   exposicion?: { estado: string; detalle?: string; radio_m?: number; edificaciones?: { dentro: number; a_200_m: number }; vias_m?: { dentro: number; a_200_m: number }; servicios?: Record<string, { dentro: string[]; a_200_m: string[] }>; licencia?: string; limitaciones?: string };
   participacion?: { fotos: number; por_relacion: { habitante: number; visitante: number; no_declarada: number }; personas_distintas: number };
   solicitud?: string | null;
+  // Desde 1.5: informe de cinco partes armado por reglas y nota humana aparte.
+  informe?: import("../components/ReportView").Report;
+  redaccion_humana?: { texto: string; autor: string | null; fecha: string | null; nota?: string } | null;
   // Desde 1.3:
   timelapse?: { archivo: string; formato: string; sha256: string; bytes: number; fuente: string; cuadros: { fecha: string; observacion_id: string; evidencia_sha256: string }[] } | null;
   inspecciones?: { codigo: string; alerta: string | null; estado: string; resultado: string | null; comentario: string | null; punto: { lat: number; lon: number }; radio_m: number; fotos: string[]; solicitada: string; cerrada: string | null }[];

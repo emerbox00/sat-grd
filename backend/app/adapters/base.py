@@ -133,7 +133,42 @@ class PlanetaryComputerAdapter(HttpProbeAdapter):
     url = "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-1-rtc"
 
 
-IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem", "earth_search", "planetary_computer"}
+class GlofasAdapter(HttpProbeAdapter):
+    code = "glofas"
+    url = "https://flood-api.open-meteo.com/v1/flood?latitude=10.96&longitude=-74.76&daily=river_discharge&forecast_days=1"
+
+
+class MarineAdapter(HttpProbeAdapter):
+    code = "open_meteo_marine"
+    url = "https://marine-api.open-meteo.com/v1/marine?latitude=11.0&longitude=-74.85&daily=wave_height_max&forecast_days=1&timezone=auto"
+
+
+class OverpassAdapter(HttpProbeAdapter):
+    code = "overpass"
+
+    @property
+    def url(self) -> str:  # type: ignore[override]
+        return settings.overpass_url.replace("/interpreter", "/status")
+
+
+class FirmsAdapter(Adapter):
+    code = "firms"
+
+    def health(self) -> Health:
+        if not settings.firms_map_key:
+            return Health("no_configurada", "Falta la clave gratuita FIRMS_MAP_KEY (firms.modaps.eosdis.nasa.gov/api/map_key/)")
+        url = f"https://firms.modaps.eosdis.nasa.gov/mapserver/mapkey_status/?MAP_KEY={settings.firms_map_key}"
+        try:
+            r = httpx.get(url, timeout=settings.external_timeout_s)
+        except httpx.HTTPError as exc:
+            return Health("desconectada", f"Sin respuesta de NASA FIRMS: {type(exc).__name__}")
+        if r.status_code >= 400:
+            return Health("error", f"NASA FIRMS respondió HTTP {r.status_code}")
+        return Health("conectada", "NASA FIRMS aceptó la clave")
+
+
+IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem", "earth_search", "planetary_computer",
+               "glofas", "open_meteo_marine", "overpass", "firms"}
 
 
 class NotConfiguredAdapter(Adapter):
@@ -160,4 +195,12 @@ def get_adapter(code: str) -> Adapter:
         return OpenMeteoAdapter()
     if code == "copernicus_dem":
         return CopernicusDemAdapter()
+    if code == "glofas":
+        return GlofasAdapter()
+    if code == "open_meteo_marine":
+        return MarineAdapter()
+    if code == "overpass":
+        return OverpassAdapter()
+    if code == "firms":
+        return FirmsAdapter()
     return NotConfiguredAdapter(code, "Integración prevista para fases posteriores; no hay conector implementado")

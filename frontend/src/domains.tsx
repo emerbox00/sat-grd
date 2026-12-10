@@ -22,7 +22,7 @@ export function DomainIcon({ domain, size = 16 }: { domain: string; size?: numbe
 export const DOMAIN_INFO: Record<string, { def: string; sigue: string }> = {
   infraestructura: {
     def: L("Puentes, vías, muros, presas y otras obras. Se vigila su estado y si se mueven.", "Bridges, roads, walls, dams and other built works. Their condition and any movement are tracked."),
-    sigue: L("En una obra se sigue cómo la encuentran las inspecciones, cuánto tiempo pasa entre una y otra, y si el terreno bajo ella se hunde.", "For a built work, SAT-GRD follows what inspections find, how long it has been since the last one, and whether the ground under it is sinking."),
+    sigue: L("En una obra se sigue cómo la encuentran las inspecciones y si el terreno bajo ella se mueve. También se vigila lo que puede dañarla desde afuera: la lluvia sobre el talud, la creciente bajo un puente y las grietas o socavaciones que reporta la gente.", "For a built work, SAT-GRD follows what inspections find and whether the ground under it moves. It also watches what can damage it from outside: rain on the slope, floods under a bridge, and the cracks or scour people report."),
   },
   geodinamica: {
     def: L("Laderas, taludes y suelos que se deslizan, se hunden o se agrietan.", "Hillsides, slopes and ground that slide, sink or crack."),
@@ -30,19 +30,19 @@ export const DOMAIN_INFO: Record<string, { def: string; sigue: string }> = {
   },
   hidrologia: {
     def: L("Orillas, playas, ríos, ciénagas y cuerpos de agua.", "Shorelines, beaches, rivers, wetlands and water bodies."),
-    sigue: L("En la costa o en un río se sigue dónde está la orilla y cuánta agua hay, comparado con el comienzo.", "On a coast or river, SAT-GRD follows where the shoreline is and how much water there is, compared with the start."),
+    sigue: L("En la costa o en un río se sigue dónde está la orilla y cuánta agua hay. Cada día se mira si el río va a crecer, si llueve más de lo habitual o si viene oleaje alto, y cuántas casas están en la ronda hídrica.", "On a coast or river, SAT-GRD follows where the shoreline is and how much water there is. Every day it checks whether the river will rise, whether more rain than usual is falling or high waves are coming, and how many houses are within the riparian strip."),
   },
   riesgos: {
     def: L("Zonas golpeadas por inundaciones, incendios, deslizamientos u otros eventos.", "Places hit by floods, fires, landslides or other events."),
-    sigue: L("Después de un evento se mide cuánta superficie quedó afectada y si esa mancha crece o se reduce.", "After an event, SAT-GRD measures how much ground was affected and whether that footprint grows or shrinks."),
+    sigue: L("Se mide cuánta superficie afecta un evento y si crece. Cada día se buscan focos de calor de los satélites y se cuenta cuánto lleva sin llover, que es lo que seca el combustible de los incendios.", "SAT-GRD measures how much ground an event affects and whether it grows. Every day it looks for satellite hotspots and counts how long it has gone without rain, which is what dries out wildfire fuel."),
   },
   agricultura: {
     def: L("Cultivos, potreros y cobertura vegetal.", "Crops, pastures and plant cover."),
-    sigue: L("En un cultivo se sigue qué tan verde está la vegetación y si cambia más de lo esperado para la época.", "On farmland, SAT-GRD follows how green the vegetation is and whether it changes more than expected for the season."),
+    sigue: L("En un cultivo se sigue qué tan verde está la vegetación y si el agua alcanza: el balance entre lluvia y evaporación de 90 días frente a los mismos meses de otros años, y la racha sin lluvia.", "On farmland, SAT-GRD follows how green the vegetation is and whether there is enough water: the 90-day balance between rain and evaporation against the same months of other years, and the dry spell."),
   },
   urbano: {
     def: L("Barrios y bordes de ciudad donde aparecen construcciones nuevas.", "Neighbourhoods and city edges where new buildings appear."),
-    sigue: L("En un borde urbano se mide cuánta superficie construida se ha sumado desde el comienzo.", "On an urban edge, SAT-GRD measures how much built-up surface has been added since the start."),
+    sigue: L("En un borde urbano se mide cuánto se ha construido y dónde: cuántas casas quedan en ladera empinada o en la ronda de un río, que es donde la ocupación se vuelve riesgo.", "On an urban edge, SAT-GRD measures how much has been built and where: how many houses sit on steep slopes or in a river's riparian strip, which is where settlement becomes risk."),
   },
   otro: {
     def: L("Cualquier lugar que no encaje en las demás categorías.", "Any place that does not fit the other categories."),
@@ -51,14 +51,14 @@ export const DOMAIN_INFO: Record<string, { def: string; sigue: string }> = {
 };
 
 /** Indicadores que se marcan solos en todas las áreas, y por dominio. */
-export const BASE_IND = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"];
+export const BASE_IND = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA", "EXP-EDIFICACIONES", "EXP-SERVICIOS", "EXP-VIAS"];
 export const DOMAIN_REC: Record<string, { ind: string[]; comp: string[] }> = {
-  infraestructura: { ind: ["GES-DIAS-INSPECCION", "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL"], comp: ["dem"] },
+  infraestructura: { ind: ["GES-DIAS-INSPECCION", "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "INF-SENALES-CAMPO", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "HID-CAUDAL-PRONOSTICO"], comp: [] },
   geodinamica: { ind: ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "GEO-SENALES-CAMPO"], comp: [] },
-  hidrologia: { ind: ["HID-DESPL-COSTA", "HID-TASA-COSTA", "HID-CAMBIO-SUP-AGUA"], comp: ["meteo"] },
-  riesgos: { ind: ["RIE-SUP-AFECTADA", "RIE-CAMBIO-SUP-AFECTADA"], comp: ["meteo", "dem"] },
-  agricultura: { ind: ["AGR-NDVI", "AGR-NDVI-DELTA"], comp: ["meteo"] },
-  urbano: { ind: ["URB-CAMBIO-SUP-EDIFICADA"], comp: [] },
+  hidrologia: { ind: ["HID-DESPL-COSTA", "HID-TASA-COSTA", "HID-CAMBIO-SUP-AGUA", "HID-CAUDAL-PRONOSTICO", "HID-LLUVIA-ACUM", "HID-OLEAJE", "EXP-EDIF-RONDA", "HID-SENALES-CAMPO"], comp: [] },
+  riesgos: { ind: ["RIE-SUP-AFECTADA", "RIE-CAMBIO-SUP-AFECTADA", "RIE-FOCOS-CALOR", "RIE-DIAS-SECOS", "RIE-SENALES-CAMPO"], comp: [] },
+  agricultura: { ind: ["AGR-NDVI", "AGR-NDVI-DELTA", "AGR-BALANCE-HIDRICO", "RIE-DIAS-SECOS", "AGR-SENALES-CAMPO"], comp: [] },
+  urbano: { ind: ["URB-CAMBIO-SUP-EDIFICADA", "URB-EDIF-LADERA", "EXP-EDIF-RONDA", "GEO-PENDIENTE", "URB-SENALES-CAMPO"], comp: [] },
   otro: { ind: [], comp: [] },
 };
 export const ALWAYS_SRC = ["manual"];
@@ -66,15 +66,20 @@ export const ALWAYS_SRC = ["manual"];
 export const SEASONAL = ["EST-ANOM-NDVI", "EST-ANOM-AGUA", "EST-ANOM-AGUA-RADAR", "EST-ANOM-SUELO"];
 
 export const IND_SOURCES: Record<string, string[]> = {
-  "GEN-SUPERFICIE": [], "GEN-LONGITUD": [], "CAL-DIAS-ULTIMA-OBS": [], "CAL-PROPORCION-VALIDA": [],
-  "GES-DIAS-INSPECCION": ["manual"], "INF-CONDICION-INSPECCION": ["manual"],
+  "GEN-SUPERFICIE": [], "GEN-LONGITUD": [], "CAL-DIAS-ULTIMA-OBS": [],
+  "CAL-PROPORCION-VALIDA": [], "GES-DIAS-INSPECCION": ["manual"], "INF-CONDICION-INSPECCION": ["manual"],
   "INF-DESPL-VERTICAL": ["gnss_topo", "sentinel1_insar"], "GEO-VEL-DESPL": ["gnss_topo", "sentinel1_insar"], "GEO-ACEL-DESPL": ["gnss_topo", "sentinel1_insar"],
   "HID-DESPL-COSTA": ["sentinel2"], "HID-TASA-COSTA": ["sentinel2"], "HID-CAMBIO-SUP-AGUA": ["sentinel2", "sentinel1_rtc"],
-  "RIE-SUP-AFECTADA": ["sentinel2", "manual"], "RIE-CAMBIO-SUP-AFECTADA": ["sentinel2", "manual"],
-  "AGR-NDVI": ["sentinel2"], "AGR-NDVI-DELTA": ["sentinel2"],
-  "URB-CAMBIO-SUP-EDIFICADA": ["sentinel2"],
-  "EST-ANOM-NDVI": ["sentinel2"], "EST-ANOM-AGUA": ["sentinel2"], "EST-ANOM-AGUA-RADAR": ["sentinel1_rtc"], "EST-ANOM-SUELO": ["sentinel2"],
+  "RIE-SUP-AFECTADA": ["sentinel2", "manual"], "RIE-CAMBIO-SUP-AFECTADA": ["sentinel2", "manual"], "AGR-NDVI": ["sentinel2"],
+  "AGR-NDVI-DELTA": ["sentinel2"], "URB-CAMBIO-SUP-EDIFICADA": ["sentinel2"], "EST-ANOM-NDVI": ["sentinel2"],
+  "EST-ANOM-AGUA": ["sentinel2"], "EST-ANOM-AGUA-RADAR": ["sentinel1_rtc"], "EST-ANOM-SUELO": ["sentinel2"],
   "GEO-PENDIENTE": ["dem"], "GEO-LLUVIA-ACUM": ["meteo"], "GEO-SENALES-CAMPO": ["manual"],
+  "EXP-EDIFICACIONES": ["osm"], "EXP-SERVICIOS": ["osm"], "EXP-VIAS": ["osm"],
+  "EXP-EDIF-RONDA": ["osm"], "URB-EDIF-LADERA": ["osm", "dem"], "HID-CAUDAL-PRONOSTICO": ["glofas"],
+  "HID-LLUVIA-ACUM": ["meteo"], "HID-OLEAJE": ["oleaje"], "RIE-FOCOS-CALOR": ["firms"],
+  "RIE-DIAS-SECOS": ["meteo"], "AGR-BALANCE-HIDRICO": ["meteo"], "HID-SENALES-CAMPO": ["manual"],
+  "RIE-SENALES-CAMPO": ["manual"], "AGR-SENALES-CAMPO": ["manual"], "URB-SENALES-CAMPO": ["manual"],
+  "INF-SENALES-CAMPO": ["manual"],
 };
 
 /** Qué mide cada indicador, en una línea y sin jerga. */
@@ -103,6 +108,22 @@ export const IND_PLAIN: Record<string, string> = {
   "GEO-PENDIENTE": L("Qué tan inclinado es el terreno. Si es casi plano, la lluvia sola no activa avisos de deslizamiento.", "How steep the ground is. If it is almost flat, rain alone does not trigger landslide warnings."),
   "GEO-LLUVIA-ACUM": L("Si la lluvia de los últimos 3, 7 o 30 días es más de lo que suele caer aquí. Es lo que más dispara deslizamientos.", "Whether the rain of the last 3, 7 or 30 days is more than usually falls here. It is the most common landslide trigger."),
   "GEO-SENALES-CAMPO": L("Grietas, árboles inclinados o agua que brota, marcados por la gente al tomar fotos.", "Cracks, leaning trees or seeping water, marked by people when taking photos."),
+  "EXP-EDIFICACIONES": L("Cuántas casas y construcciones hay dentro del área y a 100 m. Sale de OpenStreetMap.", "How many houses and buildings there are inside the area and within 100 m. From OpenStreetMap."),
+  "EXP-SERVICIOS": L("Escuelas, centros de salud, bomberos y otros servicios a 500 m o menos: pueden estar expuestos o servir de refugio.", "Schools, health centres, fire stations and other services within 500 m: they may be exposed or serve as shelter."),
+  "EXP-VIAS": L("Kilómetros de vía en el área: lo que se puede cortar y lo que sirve para evacuar.", "Kilometres of road in the area: what could be cut off and what serves for evacuation."),
+  "EXP-EDIF-RONDA": L("Construcciones a 30 m o menos de un río, quebrada o del mar: las primeras que se inundan o se socavan.", "Buildings within 30 m of a river, stream or the sea: the first to flood or be undermined."),
+  "URB-EDIF-LADERA": L("Construcciones sobre pendientes de 15° o más, las más expuestas a deslizamientos.", "Buildings on slopes of 15° or more, the most exposed to landslides."),
+  "HID-CAUDAL-PRONOSTICO": L("Si el río va a crecer en los próximos 7 días por encima de la crecida que tiene cada 2 años, cuando suele salirse del cauce.", "Whether the river will rise in the next 7 days above its 2-year flood, when it usually overflows."),
+  "HID-LLUVIA-ACUM": L("Si llueve más de lo que suele caer aquí en 3, 7 o 30 días: inunda calles, quebradas y ciénagas.", "Whether more rain than usual falls here in 3, 7 or 30 days: it floods streets, streams and wetlands."),
+  "HID-OLEAJE": L("Si se esperan olas más altas de lo habitual en esa costa en los próximos 7 días.", "Whether waves higher than usual are expected on that coast in the next 7 days."),
+  "HID-SENALES-CAMPO": L("Agua más alta, orillas socavadas, cauces tapados o agua en las casas, marcados por la gente.", "Higher water, undermined banks, blocked channels or water in homes, marked by people."),
+  "RIE-FOCOS-CALOR": L("Fuegos activos o quemas que los satélites detectaron a 2 km o menos en la última semana.", "Active fires or burns that satellites detected within 2 km in the last week."),
+  "RIE-DIAS-SECOS": L("Cuántos días seguidos lleva sin llover, comparado con lo que ya es una racha larga aquí.", "How many days in a row without rain, compared with what is already a long dry spell here."),
+  "RIE-SENALES-CAMPO": L("Humo, quemas, rastrojo seco o ceniza, marcados por la gente.", "Smoke, burning, dry stubble or ash, marked by people."),
+  "AGR-BALANCE-HIDRICO": L("Si en los últimos 90 días llovió menos de lo que las plantas y el suelo pierden, comparado con los mismos meses de otros años.", "Whether in the last 90 days less rain fell than plants and soil lose, compared with the same months of other years."),
+  "AGR-SENALES-CAMPO": L("Cultivos marchitos, pozos secos, suelo reseco, animales sin pasto o plagas, marcados por la gente.", "Withered crops, dry wells, parched soil, animals without pasture or pests, marked by people."),
+  "URB-SENALES-CAMPO": L("Construcciones nuevas en ladera, rellenos en cauces o cortes de talud, marcados por la gente.", "New buildings on slopes, fills in channels or slope cuts, marked by people."),
+  "INF-SENALES-CAMPO": L("Grietas, socavación, deformaciones o drenajes tapados en la obra, marcados por la gente.", "Cracks, scour, deformation or blocked drains in the structure, marked by people."),
 };
 
 /** Qué es cada fuente y su principal límite, dicho para quien no conoce los satélites. */
@@ -115,6 +136,10 @@ export const SRC_PLAIN: Record<string, { short: string; what: string }> = {
   meteo: { short: L("Clima y caudales", "Weather and river flow"), what: L("Lluvia, temperatura y caudales. No mide el área, pero ayuda a explicar por qué cambió.", "Rain, temperature and river flow. It does not measure the area, but helps explain why it changed.") },
   copernicus_stac: { short: L("Catálogo Copernicus", "Copernicus catalogue"), what: L("Dice qué imágenes existen del área y de qué fecha. No mide nada por sí solo.", "Lists which images exist for the area and their dates. It measures nothing on its own.") },
   nominatim: { short: L("Búsqueda de lugares", "Place search"), what: L("Encuentra lugares por su nombre. No produce mediciones.", "Finds places by name. It produces no measurements.") },
+  glofas: { short: L("GloFAS · caudal de ríos", "GloFAS · river flow"), what: L("Modelo de Copernicus que calcula y pronostica cuánta agua lleva cada río grande. No ve quebradas pequeñas ni crecientes de pocas horas.", "Copernicus model that computes and forecasts how much water each large river carries. It does not see small streams or flash floods.") },
+  oleaje: { short: L("Oleaje · Open-Meteo Marine", "Waves · Open-Meteo Marine"), what: L("Pronóstico de la altura de las olas y diez años de registro para saber qué es alto en esa costa. No sirve para navegar.", "Wave-height forecast and ten years of records to know what counts as high on that coast. Not for navigation.") },
+  firms: { short: L("NASA FIRMS · focos de calor", "NASA FIRMS · hotspots"), what: L("Satélites que detectan fuego activo varias veces al día, con píxeles de 375 m. Un foco puede ser incendio o quema; las nubes los ocultan.", "Satellites that detect active fire several times a day, with 375 m pixels. A hotspot may be a wildfire or a burn; clouds hide them.") },
+  osm: { short: L("OpenStreetMap · edificaciones y vías", "OpenStreetMap · buildings and roads"), what: L("El mapa colaborativo del mundo: casas, vías, ríos y servicios. Donde nadie ha mapeado faltan cosas, así que las cifras son un mínimo.", "The world's collaborative map: houses, roads, rivers and services. Where nobody has mapped, things are missing, so figures are a minimum.") },
   manual: { short: L("Fotos de campo y archivos", "Field photos and files"), what: L("Lo que la gente sube con CAPTURAR: fotos, inspecciones, levantamientos y documentos.", "What people upload with CAPTURE: photos, inspections, surveys and documents.") },
 };
 
@@ -158,12 +183,43 @@ export function DomainPicker({ value, onChange, label }: { value: string; onChan
   </div>;
 }
 
-/** Señales de deslizamiento que CAPTURAR pregunta en las áreas que siguen GEO-SENALES-CAMPO (mismos códigos que landslide.SIGNALS). */
-export const LANDSLIDE_SIGNALS: [string, string][] = [
-  ["grietas_suelo", L("Grietas nuevas en el suelo", "New cracks in the ground")],
-  ["grietas_obras", L("Grietas en muros, vías o andenes", "Cracks in walls, roads or sidewalks")],
-  ["inclinados", L("Árboles, postes o cercas inclinados", "Leaning trees, poles or fences")],
-  ["agua_brota", L("Agua que brota donde antes no salía", "Water seeping where it did not before")],
-  ["escalon", L("Hundimiento o escalón en el terreno", "Sunken ground or a step in the terrain")],
-  ["caida_material", L("Caída de piedras o tierra", "Falling rocks or soil")],
+/** Señales de campo que CAPTURAR pregunta según los indicadores de señales del área (mismos códigos que
+ *  hazards.SIGNAL_GROUPS en el backend). */
+export const SIGNAL_GROUPS: { ind: string; title: string; items: [string, string][] }[] = [
+  { ind: "GEO-SENALES-CAMPO", title: L("Deslizamiento", "Landslide"), items: [
+    ["grietas_suelo", L("Grietas nuevas en el suelo", "New cracks in the ground")],
+    ["grietas_obras", L("Grietas en muros, vías o andenes", "Cracks in walls, roads or sidewalks")],
+    ["inclinados", L("Árboles, postes o cercas inclinados", "Leaning trees, poles or fences")],
+    ["agua_brota", L("Agua que brota donde antes no salía", "Water seeping where it did not before")],
+    ["escalon", L("Hundimiento o escalón en el terreno", "Sunken ground or a step in the terrain")],
+    ["caida_material", L("Caída de piedras o tierra", "Falling rocks or soil")]] },
+  { ind: "HID-SENALES-CAMPO", title: L("Inundación o erosión", "Flooding or erosion"), items: [
+    ["agua_alta", L("El agua está más alta de lo normal", "The water is higher than normal")],
+    ["socavacion_orilla", L("La orilla se está socavando", "The bank is being undermined")],
+    ["cauce_obstruido", L("Cauce tapado por basura, palos o sedimento", "Channel blocked by rubbish, logs or sediment")],
+    ["agua_en_viviendas", L("Agua dentro de casas o calles", "Water inside homes or streets")],
+    ["erosion_costa", L("La playa o la costa retrocede", "The beach or coast is retreating")]] },
+  { ind: "RIE-SENALES-CAMPO", title: L("Incendio", "Wildfire"), items: [
+    ["humo", L("Humo o fuego visible", "Visible smoke or fire")],
+    ["quema", L("Quemas de basura o de potreros", "Burning of rubbish or pastures")],
+    ["material_seco", L("Pasto o rastrojo seco acumulado", "Accumulated dry grass or stubble")],
+    ["ceniza", L("Ceniza o terreno recién quemado", "Ash or recently burned ground")]] },
+  { ind: "AGR-SENALES-CAMPO", title: L("Sequía o cultivo", "Drought or crops"), items: [
+    ["cultivo_marchito", L("Cultivos marchitos o amarillos", "Withered or yellowing crops")],
+    ["fuente_seca", L("Pozos, jagüeyes o quebradas secas", "Dry wells, ponds or streams")],
+    ["suelo_reseco", L("Suelo reseco y agrietado por falta de agua", "Parched soil cracked from lack of water")],
+    ["animales_sin_pasto", L("Animales sin pasto o sin agua", "Animals without pasture or water")],
+    ["plaga", L("Plagas o enfermedades en el cultivo", "Pests or disease in the crop")]] },
+  { ind: "URB-SENALES-CAMPO", title: L("Ocupación de zonas de riesgo", "Settlement in risk zones"), items: [
+    ["construccion_ladera", L("Construcciones nuevas en ladera", "New buildings on slopes")],
+    ["relleno_cauce", L("Rellenos o construcciones en la orilla de un cauce", "Fills or buildings on a channel bank")],
+    ["corte_talud", L("Cortes de talud para construir", "Slope cuts for building")],
+    ["basura_cauce", L("Basuras o escombros en cauces", "Rubbish or debris in channels")],
+    ["vertimiento", L("Aguas negras vertidas al terreno o al cauce", "Sewage discharged onto the ground or channel")]] },
+  { ind: "INF-SENALES-CAMPO", title: L("Estado de la obra", "Condition of the structure"), items: [
+    ["grieta_estructura", L("Grietas en la estructura", "Cracks in the structure")],
+    ["socavacion_cimiento", L("Socavación en pilas, estribos o cimientos", "Scour at piers, abutments or foundations")],
+    ["deformacion", L("Deformaciones, hundimientos o desniveles", "Deformation, settlement or unevenness")],
+    ["acero_expuesto", L("Acero expuesto u oxidado", "Exposed or rusted steel")],
+    ["drenaje_tapado", L("Drenajes o alcantarillas tapados", "Blocked drains or culverts")]] },
 ];

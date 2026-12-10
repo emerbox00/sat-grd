@@ -121,6 +121,10 @@ class Area(Base):
     responsible: Mapped[str] = mapped_column(String(200), default="")
     purpose: Mapped[str] = mapped_column(Text, default="")
     petition: Mapped[str] = mapped_column(Text, default="")  # lo que la comunidad solicita (va en el expediente)
+    # Texto que una persona agrega al informe automático; va al expediente marcado como redacción humana.
+    report_note: Mapped[str] = mapped_column(Text, default="")
+    report_note_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    report_note_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     periodicity_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     monitoring_start: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     monitoring_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

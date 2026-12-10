@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { createRoot, Root } from "react-dom/client";
 import HelpButton from "../src/components/HelpPanel";
+import ReportView from "../src/components/ReportView";
 import { TimelineEnvCtx, TimelineView, type Coast } from "../src/components/Timeline";
 import { L } from "../src/i18n";
 import type { Alert, Area, Observation } from "../src/types";
@@ -113,6 +114,11 @@ function Vista({ doc, r, urls }: { doc: Expediente; r: Report; urls: Map<string,
       <Certainty ok={true} label={L("Vista gráfica y cifras", "Graphic view and figures")} detail={L("Dibujadas y calculadas en este navegador con los registros firmados; el análisis de la orilla y la ubicación de las imágenes vienen en la parte firmada del expediente.", "Drawn and computed in this browser from the signed records; the shoreline analysis and image placement come in the signed part of the case file.")} />
     </ul>
     {d.pres?.resumen && <Summary p={d.pres} />}
+    {d.pres?.informe && <div className="vista-report">
+      <h3>{L("Informe del área", "Area report")}</h3>
+      <p className="small">{L("Viene dentro de la parte firmada del expediente: si alguien cambiara una palabra, la firma dejaría de ser válida. Cada párrafo muestra los códigos de los indicadores de los que sale.", "It comes inside the signed part of the case file: if anyone changed a word, the signature would no longer be valid. Each paragraph shows the codes of the indicators it comes from.")}</p>
+      <ReportView r={{ ...d.pres.informe, redaccion_humana: d.pres.redaccion_humana ?? null }} />
+    </div>}
     {!d.pres && <p className="vista-warn">{L("Este expediente es de formato 1.0: no trae la parte firmada de presentación, así que la vista gráfica de la orilla y la ubicación de las imágenes pueden faltar.", "This case file uses format 1.0: it lacks the signed presentation part, so the shoreline graphic and image placement may be missing.")}</p>}
     <TimelineEnvCtx.Provider value={env}>
       <TimelineView a={d.area} all={d.obs} alerts={d.alerts} coast={d.coast} />

@@ -277,6 +277,33 @@ def render(db: Session, area: Area, doc: dict, ots_info: dict | None = None, slu
     st.append(P("Este resumen se calcula con los datos del propio expediente. «Antes» es lo medido en los primeros "
                 "años con datos del mismo sitio; no quiere decir que entonces el lugar estuviera bien.", S.small))
 
+    # Informe de cinco partes (reglas fijas sobre los datos; firmado con la presentación)
+    inf = pres.get("informe")
+    if inf:
+        st.append(Spacer(1, 8))
+        st.append(Paragraph(_esc(inf.get("titulo", "Informe del área")), S.h1))
+        st.append(P(f"Urgencia general: {inf.get('urgencia')}. {inf.get('metodo', '')}", S.small))
+        for sec in inf.get("secciones", []):
+            st.append(Paragraph(_esc(sec["titulo"]), S.h2))
+            if sec["id"] == "recomendaciones":
+                rows = [["Acción", "Urgencia y plazo", "Responsable", "Por qué"]]
+                for r in inf.get("recomendaciones", []):
+                    rows.append([P(r["accion"], S.cell), P(f"{r['urgencia'].capitalize()}, {r['plazo']}", S.cell),
+                                 P(r["responsable"], S.cell), P(r["porque"], S.cell)])
+                st.append(_table(rows, [0.38 * W, 0.17 * W, 0.2 * W, 0.25 * W]))
+                continue
+            for p in sec["parrafos"]:
+                ref = f" <font color='#6b7a86' size='6.5'>[{', '.join(p['indicadores'])}]</font>" if p.get("indicadores") else ""
+                st.append(Paragraph(_esc(p["texto"]) + ref, S.body))
+                st.append(Spacer(1, 2))
+        st.append(P(inf.get("advertencia", ""), S.small))
+    hum = pres.get("redaccion_humana")
+    if hum:
+        st.append(Paragraph("Nota de quien administra el área", S.h2))
+        st.append(P(hum["texto"], S.body))
+        st.append(P(f"Escrita por {hum.get('autor') or 'sin nombre'} el {_day(hum.get('fecha'))}. "
+                    f"{hum.get('nota', '')}", S.small))
+
     # ------------------------------------------------------------------ 2. identificación
     H(2, "Identificación del área")
     rows = [["Nombre", a["nombre"]], ["Código", a["codigo"]], ["Lugar", ident.get("lugar") or "—"],

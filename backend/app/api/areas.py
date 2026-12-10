@@ -122,17 +122,18 @@ def overlapping_areas(body: OverlapIn, user: User = Depends(current_user), db: S
 def post_area(body: AreaIn, user: User = Depends(writer), db: Session = Depends(get_db)):
     area = create_area(db, user, body)
     db.commit()
-    _prepare_landslide(area)
+    _prepare_data(area)
     return area_out(db, area, detail=True)
 
 
-def _prepare_landslide(area: Area) -> None:
-    """Si el área sigue pendiente o lluvia, se calculan enseguida en segundo plano (no en las pruebas)."""
+def _prepare_data(area: Area) -> None:
+    """Si el área usa datos diarios (lluvia, caudal, focos, exposición…), se consultan enseguida en segundo plano
+    (no en las pruebas)."""
     from ..config import settings
-    from ..services import landslide
+    from ..services import hazards
 
-    if settings.scheduler_enabled and set(area.indicators or []) & {landslide.IND_SLOPE, landslide.IND_RAIN}:
-        landslide.prepare_in_background(area.id)
+    if settings.scheduler_enabled and hazards.needs(area):
+        hazards.prepare_in_background(area.id)
 
 
 class ImportIn(BaseModel):
@@ -224,7 +225,7 @@ def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db:
     audit(db, user, "area", area.id, "editada", area_id=area.id, cambios=changes)
     run_analysis(db, area, "edicion_area", user.id)
     db.commit()
-    _prepare_landslide(area)
+    _prepare_data(area)
     return area_out(db, area, detail=True)
 
 

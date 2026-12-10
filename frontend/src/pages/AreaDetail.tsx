@@ -15,6 +15,7 @@ import { useAuth, useRefresh, useTime } from "../context";
 import { archiveArea, deleteArea, isOwner } from "../areaActions";
 import { useAsync } from "../hooks";
 import { DomainIcon, DomainPicker } from "../domains";
+import ReportView, { type Report } from "../components/ReportView";
 import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERATOR, ORIGIN, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
 import type { Alert, Area, Geometry, Indicator, IndicatorResult, Observation, Rule, VariableSeries } from "../types";
 
@@ -49,6 +50,7 @@ export default function AreaDetail() {
     </div>
     <Tabs initial={editing ? "ficha" : (a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
       { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <><ToolsSummary a={a} /><TimelineTab a={a} footer={<AreaTools a={a} expediente={<ExpedienteBar a={a} />} />} /></> },
+      { id: "informe", label: L("Informe", "Report"), content: () => <ReportTab a={a} cat={catIdx} /> },
       { id: "gente", label: L("Participantes", "Participants"), content: () => <Participants a={a} /> },
       { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} startEdit={editing} /> },
       { id: "obs", label: L("Registros", "Records"), content: () => <Observations a={a} onChange={area.reload} /> },
@@ -620,5 +622,34 @@ function LandslideCard({ results }: { results: IndicatorResult[] }) {
       {rain?.status === "ok" && <> {L(`Lluvia de los últimos días hasta el ${rain.details.hasta ?? "—"}.`, `Rain of recent days up to ${rain.details.hasta ?? "—"}.`)}</>}</p>}
     {fc != null && fc >= 1 && lvl !== "plano" && <p className="small">{L("Si se cumple el pronóstico de hoy y mañana, la lluvia de 3 días superaría lo que es alto aquí.", "If today's and tomorrow's forecast holds, 3-day rain would exceed what counts as high here.")}</p>}
     <p className="small muted">{L("No es un pronóstico de deslizamiento: combina pendiente, lluvia y lo que reporta la gente. Las alertas oficiales son del Servicio Geológico Colombiano, el IDEAM y la UNGRD.", "This is not a landslide forecast: it combines slope, rain and what people report. Official warnings come from the Colombian Geological Survey, IDEAM and UNGRD.")}</p>
+  </div>;
+}
+
+/** Informe de cinco partes armado por reglas con los datos del área, y la nota humana que lo acompaña. */
+function ReportTab({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
+  const { canWrite } = useAuth();
+  const notice = useNotice();
+  const rep = useAsync(() => api.get<Report>(`/areas/${a.id}/informe`), [a.id]);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const names = Object.fromEntries(Object.values(cat).map((i) => [i.code, i.name]));
+  const save = async () => {
+    setBusy(true);
+    try { await api.put(`/areas/${a.id}/informe/nota`, { texto: note ?? "" }); notice.ok(L("Nota guardada. Irá en el próximo expediente.", "Note saved. It will go into the next case file.")); setNote(null); rep.reload(); }
+    catch (e) { notice.err((e as Error).message); } finally { setBusy(false); }
+  };
+  if (rep.error) return <ErrorBox error={rep.error} onRetry={rep.reload} />;
+  if (!rep.data) return <Loading />;
+  const hum = rep.data.redaccion_humana;
+  return <div className="report-tab">
+    {notice.node}
+    <p className="small muted">{L("Este informe se arma con reglas fijas a partir de los indicadores, las observaciones, las alertas y la exposición del área. Cada párrafo muestra los códigos de los indicadores de los que sale. Es el mismo texto que va firmado dentro del expediente.", "This report is built with fixed rules from the area's indicators, observations, alerts and exposure. Each paragraph shows the codes of the indicators it comes from. It is the same text that goes signed inside the case file.")}</p>
+    <ReportView r={rep.data} names={names} />
+    {canWrite && <Card title={L("Nota propia para el expediente", "Your own note for the case file")}>
+      <p className="small muted">{L("Agregue lo que los datos no dicen: lo que pidió la comunidad, lo que vio en la visita, a quién se avisó. Va al expediente separada del informe automático y con su nombre.", "Add what the data does not say: what the community asked for, what you saw on the visit, who was notified. It goes into the case file apart from the automatic report and with your name.")}</p>
+      <textarea rows={4} maxLength={6000} value={note ?? hum?.texto ?? ""} onChange={(e) => setNote(e.target.value)} aria-label={L("Nota propia", "Your note")} style={{ width: "100%" }} />
+      <div className="row gap"><button className="btn primary sm" disabled={busy || note === null} onClick={save}>{busy ? L("Guardando…", "Saving…") : L("Guardar nota", "Save note")}</button>
+        {note !== null && <button className="btn sm" onClick={() => setNote(null)}>{L("Descartar cambios", "Discard changes")}</button>}</div>
+    </Card>}
   </div>;
 }

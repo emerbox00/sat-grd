@@ -43,3 +43,6 @@ services:
       # Mismo valor que el secreto CRON_TOKEN del repositorio (flujo .github/workflows/programador.yml).
       - key: CRON_TOKEN
         sync: false
+      # Clave gratuita de NASA FIRMS para los focos de calor (firms.modaps.eosdis.nasa.gov/api/map_key/).
+      - key: FIRMS_MAP_KEY
+        sync: false

@@ -194,7 +194,7 @@ def test_expediente_presentacion_firmada(client, analyst, make_area):
     a = make_area(domain="riesgos", name="Presentación firmada")
     capture(client, analyst, a["id"])
     doc = client.get(f"/api/areas/{a['id']}/expediente.json", headers=analyst).json()
-    assert doc["version_formato"] == "1.4" and "presentacion:" in doc["firma"]["mensaje"]
+    assert doc["version_formato"] == "1.5" and "presentacion:" in doc["firma"]["mensaje"]
     pres = json.loads(doc["presentacion"])
     assert set(pres) >= {"imagenes", "linea_costa", "alertas", "validas"}
     assert exp.verify_dict(doc)["firma_ok"]

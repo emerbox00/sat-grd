@@ -1,25 +1,26 @@
 {
   "nota": "Qué se recomienda medir en cada dominio y de qué fuentes sale cada indicador. Lo usan el formulario de Nueva área (frontend/src/domains.tsx, que trae los textos) y default_indicators_for. Un test comprueba que ambos lados coinciden.",
-  "base": ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"],
+  "base": ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA", "EXP-EDIFICACIONES", "EXP-SERVICIOS", "EXP-VIAS"],
   "dominios": {
-    "infraestructura": {"indicadores": ["GES-DIAS-INSPECCION", "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL"], "complementarias": ["dem"]},
+    "infraestructura": {"indicadores": ["GES-DIAS-INSPECCION", "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "INF-SENALES-CAMPO", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "HID-CAUDAL-PRONOSTICO"], "complementarias": []},
     "geodinamica": {"indicadores": ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "GEO-SENALES-CAMPO"], "complementarias": []},
-    "hidrologia": {"indicadores": ["HID-DESPL-COSTA", "HID-TASA-COSTA", "HID-CAMBIO-SUP-AGUA"], "complementarias": ["meteo"]},
-    "riesgos": {"indicadores": ["RIE-SUP-AFECTADA", "RIE-CAMBIO-SUP-AFECTADA"], "complementarias": ["meteo", "dem"]},
-    "agricultura": {"indicadores": ["AGR-NDVI", "AGR-NDVI-DELTA"], "complementarias": ["meteo"]},
-    "urbano": {"indicadores": ["URB-CAMBIO-SUP-EDIFICADA"], "complementarias": []},
+    "hidrologia": {"indicadores": ["HID-DESPL-COSTA", "HID-TASA-COSTA", "HID-CAMBIO-SUP-AGUA", "HID-CAUDAL-PRONOSTICO", "HID-LLUVIA-ACUM", "HID-OLEAJE", "EXP-EDIF-RONDA", "HID-SENALES-CAMPO"], "complementarias": []},
+    "riesgos": {"indicadores": ["RIE-SUP-AFECTADA", "RIE-CAMBIO-SUP-AFECTADA", "RIE-FOCOS-CALOR", "RIE-DIAS-SECOS", "RIE-SENALES-CAMPO"], "complementarias": []},
+    "agricultura": {"indicadores": ["AGR-NDVI", "AGR-NDVI-DELTA", "AGR-BALANCE-HIDRICO", "RIE-DIAS-SECOS", "AGR-SENALES-CAMPO"], "complementarias": []},
+    "urbano": {"indicadores": ["URB-CAMBIO-SUP-EDIFICADA", "URB-EDIF-LADERA", "EXP-EDIF-RONDA", "GEO-PENDIENTE", "URB-SENALES-CAMPO"], "complementarias": []},
     "otro": {"indicadores": [], "complementarias": []}
   },
   "siempre": ["manual"],
   "fuentes_por_indicador": {
     "GEN-SUPERFICIE": [], "GEN-LONGITUD": [], "CAL-DIAS-ULTIMA-OBS": [], "CAL-PROPORCION-VALIDA": [],
-    "GES-DIAS-INSPECCION": ["manual"], "INF-CONDICION-INSPECCION": ["manual"],
-    "INF-DESPL-VERTICAL": ["gnss_topo", "sentinel1_insar"], "GEO-VEL-DESPL": ["gnss_topo", "sentinel1_insar"], "GEO-ACEL-DESPL": ["gnss_topo", "sentinel1_insar"],
-    "HID-DESPL-COSTA": ["sentinel2"], "HID-TASA-COSTA": ["sentinel2"], "HID-CAMBIO-SUP-AGUA": ["sentinel2", "sentinel1_rtc"],
-    "RIE-SUP-AFECTADA": ["sentinel2", "manual"], "RIE-CAMBIO-SUP-AFECTADA": ["sentinel2", "manual"],
-    "AGR-NDVI": ["sentinel2"], "AGR-NDVI-DELTA": ["sentinel2"],
-    "URB-CAMBIO-SUP-EDIFICADA": ["sentinel2"],
-    "EST-ANOM-NDVI": ["sentinel2"], "EST-ANOM-AGUA": ["sentinel2"], "EST-ANOM-AGUA-RADAR": ["sentinel1_rtc"], "EST-ANOM-SUELO": ["sentinel2"],
-    "GEO-PENDIENTE": ["dem"], "GEO-LLUVIA-ACUM": ["meteo"], "GEO-SENALES-CAMPO": ["manual"]
+    "GES-DIAS-INSPECCION": ["manual"], "INF-CONDICION-INSPECCION": ["manual"], "INF-DESPL-VERTICAL": ["gnss_topo", "sentinel1_insar"], "GEO-VEL-DESPL": ["gnss_topo", "sentinel1_insar"],
+    "GEO-ACEL-DESPL": ["gnss_topo", "sentinel1_insar"], "HID-DESPL-COSTA": ["sentinel2"], "HID-TASA-COSTA": ["sentinel2"], "HID-CAMBIO-SUP-AGUA": ["sentinel2", "sentinel1_rtc"],
+    "RIE-SUP-AFECTADA": ["sentinel2", "manual"], "RIE-CAMBIO-SUP-AFECTADA": ["sentinel2", "manual"], "AGR-NDVI": ["sentinel2"], "AGR-NDVI-DELTA": ["sentinel2"],
+    "URB-CAMBIO-SUP-EDIFICADA": ["sentinel2"], "EST-ANOM-NDVI": ["sentinel2"], "EST-ANOM-AGUA": ["sentinel2"], "EST-ANOM-AGUA-RADAR": ["sentinel1_rtc"],
+    "EST-ANOM-SUELO": ["sentinel2"], "GEO-PENDIENTE": ["dem"], "GEO-LLUVIA-ACUM": ["meteo"], "GEO-SENALES-CAMPO": ["manual"],
+    "EXP-EDIFICACIONES": ["osm"], "EXP-SERVICIOS": ["osm"], "EXP-VIAS": ["osm"], "EXP-EDIF-RONDA": ["osm"],
+    "URB-EDIF-LADERA": ["osm", "dem"], "HID-CAUDAL-PRONOSTICO": ["glofas"], "HID-LLUVIA-ACUM": ["meteo"], "HID-OLEAJE": ["oleaje"],
+    "RIE-FOCOS-CALOR": ["firms"], "RIE-DIAS-SECOS": ["meteo"], "AGR-BALANCE-HIDRICO": ["meteo"], "HID-SENALES-CAMPO": ["manual"],
+    "RIE-SENALES-CAMPO": ["manual"], "AGR-SENALES-CAMPO": ["manual"], "URB-SENALES-CAMPO": ["manual"], "INF-SENALES-CAMPO": ["manual"]
   }
 }

@@ -125,6 +125,30 @@ export const GUIDE: GuideSection[] = [
           "It is not a forecast. It helps decide where to look first. Official warnings come from the Colombian Geological Survey, IDEAM and UNGRD. The rain threshold is provisional until it is calibrated with landslides recorded in the area."),
       },
       {
+        id: "dominios-riesgo", h: L("Lo que vigila cada dominio", "What each domain watches"),
+        p: [
+          L("Cada dominio junta lo que se ve desde el satélite, lo que dicen las fuentes abiertas y lo que reporta la gente, y lo compara con lo habitual en ese mismo lugar.",
+            "Each domain brings together what satellites see, what open sources say and what people report, and compares it with what is usual at that same place."),
+          L("Hidrología y costas: el caudal pronosticado del río frente a la crecida que tiene cada 2 años (GloFAS), la lluvia de 3, 7 y 30 días, el oleaje de los próximos 7 días y las casas a 30 m o menos de un cauce o del mar. Riesgos naturales: los focos de calor de los satélites VIIRS (NASA FIRMS) a 2 km o menos y la racha sin lluvia. Agricultura: el balance entre lluvia y evaporación de 90 días frente a los mismos meses de otros años. Crecimiento urbano: cuántas casas quedan en ladera empinada o en la ronda de un río. Infraestructura: la lluvia, la creciente y las señales de deterioro que pueden afectar la obra.",
+            "Hydrology and coasts: the forecast river flow against its 2-year flood (GloFAS), 3-, 7- and 30-day rain, waves for the next 7 days and houses within 30 m of a channel or the sea. Natural hazards: VIIRS satellite hotspots (NASA FIRMS) within 2 km and the dry spell. Agriculture: the 90-day balance between rain and evaporation against the same months of other years. Urban growth: how many houses sit on steep slopes or in a river's riparian strip. Infrastructure: the rain, floods and signs of deterioration that can affect the structure."),
+          L("Todas las áreas cuentan además edificaciones, vías y servicios esenciales cercanos según OpenStreetMap, para saber quiénes y qué están expuestos. Estos datos se consultan solos: los diarios una vez al día y la exposición una vez al mes.",
+            "Every area also counts nearby buildings, roads and essential services from OpenStreetMap, to know who and what is exposed. These data are fetched automatically: daily ones once a day and exposure once a month."),
+        ],
+        tip: L("Los focos de calor necesitan una clave gratuita de NASA FIRMS (FIRMS_MAP_KEY) configurada en el servidor. Sin ella, ese indicador lo indica y los demás siguen funcionando.",
+          "Hotspots need a free NASA FIRMS key (FIRMS_MAP_KEY) set on the server. Without it, that indicator says so and the rest keep working."),
+      },
+      {
+        id: "informe", h: L("El informe del área", "The area report"),
+        p: [
+          L("La pestaña «Informe» de cada área cuenta en cinco partes lo que muestran los datos: qué se observa hoy, cómo ha cambiado, qué puede pasar, quiénes y qué están expuestos, y qué se recomienda, con plazo, nivel de urgencia y responsable.",
+            "Each area's “Report” tab tells in five parts what the data show: what is observed today, how it has changed, what could happen, who and what is exposed, and what is recommended, with a deadline, urgency level and who is responsible."),
+          L("No lo escribe una inteligencia artificial: lo arman reglas fijas a partir de los indicadores, y cada párrafo muestra los códigos de los indicadores de los que sale. El mismo texto va firmado dentro del expediente y en el PDF, y el verificador lo muestra. Quien administra el área puede agregar una nota propia, que va aparte y con su nombre.",
+            "It is not written by artificial intelligence: fixed rules build it from the indicators, and each paragraph shows the codes of the indicators it comes from. The same text goes signed inside the case file and the PDF, and the verifier shows it. Whoever manages the area can add their own note, which goes separately and with their name."),
+        ],
+        tip: L("Las recomendaciones nombran a quién le toca actuar (por ejemplo el Consejo Municipal de Gestión del Riesgo de Desastres) para que el expediente sirva de base a un plan de acción.",
+          "Recommendations name who should act (for example the Municipal Disaster Risk Management Council) so that the case file can ground an action plan."),
+      },
+      {
         id: "editar-area", h: L("Editar, archivar o eliminar un área", "Edit, archive or delete an area"),
         p: [
           L("En la lista de Áreas monitoreadas, el botón «Editar» de cada fila abre la ficha técnica del área lista para editar (también se llega con «Editar metadatos» en la pestaña «Ficha técnica»). Allí se puede cambiar el nombre, el dominio y los demás datos. Si cambia el dominio, el área suma los indicadores del nuevo y conserva los que ya tenía, para no perder lo medido. El cambio queda en el historial con su nombre.",
@@ -337,7 +361,7 @@ export const PAGE_HELP: PageHelp[] = [
     terms: ["area", "sentinel"] },
   { path: /^\/areas\/[^/]+/, title: L("Un área", "An area"), guide: "linea",
     what: L("Todo lo que se sabe de un lugar. La línea de tiempo pone lado a lado la imagen de satélite, la vista gráfica, las fotos de campo y las cifras de cada fecha.", "Everything known about a place. The timeline puts side by side the satellite image, the graphic view, the field photos and the figures for each date."),
-    steps: [L("Mueva el cursor de la línea de tiempo para cambiar de fecha.", "Move the timeline cursor to change the date."), L("Si el área está vacía, pida el análisis del pasado en el recuadro «Analizar el pasado».", "If the area is empty, request the analysis of the past in the “Analyze the past” box."), L("Abajo están el expediente, el aviso mensual, el timelapse y los sellos.", "Further down are the case file, the monthly notice, the timelapse and the seals.")],
+    steps: [L("Mueva el cursor de la línea de tiempo para cambiar de fecha.", "Move the timeline cursor to change the date."), L("Si el área está vacía, pida el análisis del pasado en el recuadro «Analizar el pasado».", "If the area is empty, request the analysis of the past in the “Analyze the past” box."), L("La pestaña «Informe» cuenta en cinco partes qué pasa, qué puede pasar y qué se recomienda.", "The “Report” tab explains in five parts what is happening, what could happen and what is recommended."), L("Abajo están el expediente, el aviso mensual, el timelapse y los sellos.", "Further down are the case file, the monthly notice, the timelapse and the seals.")],
     terms: ["sentinel", "ndvi", "incertidumbre", "referencia", "inusual", "expediente", "firma", "sello"] },
   { path: /^\/areas/, title: L("Áreas monitoreadas", "Monitored areas"), guide: "crear-area",
     what: L("La lista de lugares que se siguen. Cada área tiene su línea de tiempo, sus alertas y su expediente.", "The list of places being followed. Each area has its own timeline, alerts and case file."),

@@ -50,6 +50,9 @@ class Settings:
     nominatim_user_agent: str = field(
         default_factory=lambda: _ascii(os.getenv("NOMINATIM_USER_AGENT", "SAT-GRD/0.1 (configure-un-contacto@ejemplo.org)"))
     )
+    # Focos de calor de NASA FIRMS: la clave es gratuita (firms.modaps.eosdis.nasa.gov/api/map_key/).
+    firms_map_key: str | None = field(default_factory=lambda: os.getenv("FIRMS_MAP_KEY") or None)
+    overpass_url: str = field(default_factory=lambda: os.getenv("OVERPASS_URL", "https://overpass-api.de/api/interpreter"))
     copernicus_stac_url: str = field(
         default_factory=lambda: os.getenv("COPERNICUS_STAC_URL", "https://stac.dataspace.copernicus.eu/v1")
     )

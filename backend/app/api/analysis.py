@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -182,3 +183,36 @@ def delete_rule(rule_id: str, user: User = Depends(writer), db: Session = Depend
     rule.enabled = False  # se desactiva para conservar la trazabilidad de alertas previas
     audit(db, user, "regla", rule.id, "desactivada", area_id=area.id)
     db.commit()
+
+
+@router.get("/areas/{area_id}/informe")
+def report(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Informe de cinco partes armado por reglas a partir de los datos del área (el mismo que va al expediente)."""
+    from ..services import narrative
+
+    area = get_area(db, user, area_id)
+    out = narrative.build(db, area)
+    out["redaccion_humana"] = ({"texto": area.report_note, "autor": area.report_note_by,
+                                "fecha": area.report_note_at.isoformat() + "Z" if area.report_note_at else None}
+                               if area.report_note else None)
+    return out
+
+
+class NoteIn(BaseModel):
+    texto: str = Field(default="", max_length=6000)
+
+
+@router.put("/areas/{area_id}/informe/nota")
+def report_note(area_id: str, body: NoteIn, user: User = Depends(writer), db: Session = Depends(get_db)):
+    """Texto propio que acompaña al informe automático. Va al expediente marcado como redacción humana."""
+    from ..models import utcnow
+
+    area = get_area(db, user, area_id)
+    before = area.report_note
+    area.report_note = body.texto.strip()
+    area.report_note_by = user.name if area.report_note else None
+    area.report_note_at = utcnow() if area.report_note else None
+    audit(db, user, "area", area.id, "nota_informe", area_id=area.id, antes=before[:300], despues=area.report_note[:300])
+    db.commit()
+    return {"texto": area.report_note, "autor": area.report_note_by,
+            "fecha": area.report_note_at.isoformat() + "Z" if area.report_note_at else None}

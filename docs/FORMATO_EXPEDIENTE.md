@@ -1,4 +1,4 @@
-# Formato del expediente verificable (versión 1.4)
+# Formato del expediente verificable (versión 1.5)
 
 Este documento describe el formato con suficiente detalle para que cualquiera escriba su propio verificador sin usar el código de SAT-GRD. Se publica bajo CC BY 4.0 (ver `docs/LICENSE-CC-BY-4.0.txt`).
 
@@ -192,3 +192,15 @@ Cada inspección pedida desde una alerta, con `codigo`, `alerta`, `estado`, `res
 
 - `presentacion.linea_costa.series[].perfil_m`: distancia de cada perfil a la línea base, en metros, con `null` donde la orilla no se pudo medir. Con ella VERIFICAR, OBSERVAR y el PDF dibujan la posición de la orilla año por año (mediana de las fechas de cada año en cada perfil).
 - Los expedientes 1.3 siguen verificándose igual; solo no muestran la gráfica de la orilla por perfiles.
+
+## Versión 1.5 (diciembre de 2026): informe de cinco partes
+
+La presentación firmada trae `informe`, un texto armado por reglas fijas (sin redacción automática libre) a partir de los indicadores, observaciones, alertas y exposición del área:
+
+- `secciones`: cinco partes en este orden, cada una con `id`, `titulo` y `parrafos`: `hoy` (qué se observa hoy), `cambio` (cómo ha cambiado), `escenarios` (qué puede pasar), `expuestos` (quiénes y qué están expuestos) y `recomendaciones` (qué se recomienda). Cada párrafo lleva `texto`, `indicadores` (los códigos de los que sale) y `fuentes`.
+- `recomendaciones`: lista ordenada por urgencia, cada una con `accion`, `urgencia` (`inmediata`, `prioritaria`, `programada` o `seguimiento`), `plazo`, `responsable`, `porque` e `indicadores`.
+- `titulo`, `urgencia` (la mayor de las recomendaciones), `amenaza`, `metodo`, `version`, `generado` y `advertencia`.
+
+`redaccion_humana`, si existe, es el texto que una persona agregó al informe, con `autor` y `fecha`. Va aparte para que nunca se confunda con lo que sale de los datos. Ambos quedan cubiertos por la firma, como el resto de la presentación. El PDF los imprime en la sección 1 y el verificador los muestra debajo del resumen.
+
+Las observaciones calculadas por el sistema a diario (lluvia, caudal, oleaje, racha seca, balance de agua, focos de calor) y la exposición mensual de OpenStreetMap entran a la cadena como cualquier otra observación, con `origen: "sistema"` y sus `detalles`. Las señales de campo de todos los dominios se guardan con la variable `senales_campo` y los grupos a los que pertenecen.

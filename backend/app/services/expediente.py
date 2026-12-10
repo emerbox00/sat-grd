@@ -14,7 +14,7 @@ from ..models import Area, Evidence, Observation
 from . import ledger, signing, storage
 
 FORMAT = "satgrd-expediente"
-FORMAT_VERSION = "1.4"
+FORMAT_VERSION = "1.5"
 
 LIMITS = [
     "Un hash SHA-256 que coincide demuestra que el archivo es idéntico, bit a bit, al que se registró. "
@@ -82,8 +82,16 @@ def presentation(db: Session, area: Area, timelapse: dict | None = None) -> dict
     part = dossier.participation(list(obs))
     metrics = geo.geodesic_metrics(geo.parse_geometry(area.geometry))
     c = geo.parse_geometry(area.geometry).centroid
+    from . import narrative
+
+    resumen = dossier.summary(area, list(obs), coast, list(alerts), place, part, expo)
     return {
-        "resumen": dossier.summary(area, list(obs), coast, list(alerts), place, part, expo),
+        "resumen": resumen,
+        "informe": narrative.build(db, area, coast, resumen["comparaciones"], with_coast=False),
+        "redaccion_humana": ({"texto": area.report_note, "autor": area.report_note_by,
+                              "fecha": ledger.iso(area.report_note_at),
+                              "nota": "Escrito por una persona. No sale de las reglas del sistema."}
+                             if area.report_note else None),
         "identificacion": {"lugar": place, "pais": area.country or None, "localizacion_administrativa": area.admin_location or None,
                            "centro": {"lat": round(c.y, 6), "lon": round(c.x, 6)},
                            "superficie_ha": round(metrics["area_m2"] / 10000, 2) if metrics["area_m2"] else None,

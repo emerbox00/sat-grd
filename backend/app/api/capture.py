@@ -94,10 +94,10 @@ async def receive_capture(
     db: Session = Depends(get_db),
 ):
     area = get_area(db, user, area_id)
-    from ..services import landslide
+    from ..services import hazards
     sig = [s for s in signals.split(",") if s]
-    if any(s not in landslide.SIGNALS for s in sig):
-        raise HTTPException(422, "Señal de deslizamiento no reconocida")
+    if any(s not in hazards.SIGNALS for s in sig):
+        raise HTTPException(422, "Señal de campo no reconocida")
     insp = None
     if inspection_id:
         from ..models import Inspection
@@ -167,7 +167,7 @@ async def receive_capture(
         ledger.record_evidence(db, ev)
         audit(db, user, "captura", obs.id, "recibida", area_id=area.id, hash_coincide=ev.hash_match, marcas=flags)
         if sig:
-            landslide.record_signals(db, area, user, obs, sig)
+            hazards.record_signals(db, area, user, obs, sig)
         inspection = None
         if insp is not None:
             from ..services import inspections as insp_svc

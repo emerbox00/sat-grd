@@ -364,16 +364,35 @@ def alg_seasonal_anomaly(ctx: Ctx, ind: dict) -> Result:
     )
 
 
-# ---------------------------------------------------------------- deslizamiento (remoción en masa)
+# ---------------------------------------------------------------- datos diarios y señales (todos los dominios)
+
+SIGNAL_VARS = ("senales_campo", "senales_deslizamiento")
+
+
+def _latest_any(ctx: Ctx, variable: str) -> Observation | None:
+    """La observación más reciente de la variable, tenga valor o no (un «no aplica» se guarda sin valor)."""
+    s = [o for o in ctx.valid if o.variable == variable]
+    return s[-1] if s else None
+
 
 def _slope_obs(ctx: Ctx) -> Observation | None:
     s = ctx.series("pendiente_grados")
     return s[-1] if s else None
 
 
-def _signal_obs(ctx: Ctx, days: int) -> list[Observation]:
+def _signal_obs(ctx: Ctx, days: int, group: str | None = None) -> list[tuple[Observation, list[str]]]:
+    from .hazards import SIGNAL_GROUP_OF
+
     since = ctx.now - timedelta(days=days)
-    return [o for o in ctx.series("senales_deslizamiento") if o.acquisition_date >= since]
+    out = []
+    for o in ctx.valid:
+        if o.variable not in SIGNAL_VARS or o.acquisition_date < since:
+            continue
+        codes = [c for c in (o.details or {}).get("senales", [])
+                 if group is None or SIGNAL_GROUP_OF.get(c, "deslizamiento") == group]
+        if codes:
+            out.append((o, codes))
+    return out
 
 
 def alg_slope(ctx: Ctx, ind: dict) -> Result:
@@ -381,7 +400,7 @@ def alg_slope(ctx: Ctx, ind: dict) -> Result:
     if o is None:
         return insufficient("La pendiente se calcula con el modelo de elevación poco después de guardar el área; "
                             "todavía no hay dato.")
-    d = dict(o.details or {})
+    d = {k: v for k, v in (o.details or {}).items() if k != "malla"}
     d["resumen"] = (f"Pendiente media {o.value:g}°, máxima {d.get('max_grados')}°. "
                     + ("El terreno tiene ladera suficiente para que la lluvia pueda desestabilizarlo."
                        if d.get("aplica", True) else
@@ -390,50 +409,86 @@ def alg_slope(ctx: Ctx, ind: dict) -> Result:
     return Result("ok", o.value, "°", measured_at=o.acquisition_date, inputs=[o.id], details=d)
 
 
+def _daily_result(ctx: Ctx, ind: dict, o: Observation | None, wait: str) -> Result:
+    if o is None:
+        return insufficient(wait)
+    d = dict(o.details or {})
+    if d.get("aplica") is False:
+        return Result("no_aplica", details={"motivo": o.method, **{k: v for k, v in d.items() if k != "aplica"}},
+                      inputs=[o.id], measured_at=o.acquisition_date)
+    if o.value is None:
+        return insufficient(o.method or wait)
+    d["resumen"] = o.method
+    age = (ctx.now - o.acquisition_date).days
+    if age > int(ind.get("params", {}).get("max_age_days", 3)):
+        d["aviso"] = f"El último dato tiene {age} días."
+    return Result("ok", o.value, ind["unit"], measured_at=o.acquisition_date, inputs=[o.id], nature=o.nature, details=d)
+
+
+def alg_daily_obs(ctx: Ctx, ind: dict) -> Result:
+    """Último dato diario de una fuente externa (lluvia, caudal, oleaje, focos, balance…)."""
+    return _daily_result(ctx, ind, _latest_any(ctx, ind["variable"]), ind.get("params", {}).get(
+        "espera", "Este dato se consulta una vez al día; todavía no hay dato para esta área."))
+
+
 def alg_rain_index(ctx: Ctx, ind: dict) -> Result:
-    s = ctx.series("lluvia_indice")
+    """Lluvia para deslizamientos: en terreno casi plano y sin señales de campo de deslizamiento, no aplica."""
     slope = _slope_obs(ctx)
     flat = slope is not None and not (slope.details or {}).get("aplica", True)
-    signals = _signal_obs(ctx, 90)
+    signals = _signal_obs(ctx, 90, "deslizamiento")
     if flat and not signals:
         return Result("no_aplica", details={
             "motivo": "El modelo de elevación muestra un terreno casi plano. Si en el sitio hay un talud o una ladera "
                       "que el modelo de 90 m no alcanza a ver, marque una señal en CAPTURAR y el indicador se activa.",
             "pendiente_max_grados": (slope.details or {}).get("max_grados")})
-    if not s:
-        return insufficient("La lluvia se consulta una vez al día; todavía no hay dato para esta área.")
-    o = s[-1]
+    r = _daily_result(ctx, ind, _latest_any(ctx, "lluvia_indice"),
+                      "La lluvia se consulta una vez al día; todavía no hay dato para esta área.")
+    if flat and r.status == "ok":
+        r.details["nota"] = "Terreno casi plano según el modelo, pero hay señales de campo recientes: se sigue la lluvia."
+    return r
+
+
+def alg_exposure(ctx: Ctx, ind: dict) -> Result:
+    """Un dato de la exposición (OpenStreetMap): edificaciones, servicios, vías, ronda o ladera."""
+    o = _latest_any(ctx, "exposicion")
+    if o is None:
+        return insufficient("La exposición se consulta en OpenStreetMap poco después de guardar el área y una vez al mes.")
     d = dict(o.details or {})
+    campo = ind["params"]["campo"]
+    v = d.get(campo)
+    if v is None:
+        motivo = ("El área es demasiado grande para contar edificaciones una por una." if not d.get("detalle") else
+                  "Hace falta la pendiente del terreno para cruzarla con las edificaciones." if campo == "edificaciones_ladera"
+                  else "OpenStreetMap no dio este dato para el área.")
+        return insufficient(motivo)
     d["resumen"] = o.method
-    if flat:
-        d["nota"] = "Terreno casi plano según el modelo, pero hay señales de campo recientes: se sigue la lluvia."
-    age = (ctx.now - o.acquisition_date).days
-    if age > 3:
-        d["aviso"] = f"El último dato de lluvia tiene {age} días."
-    return Result("ok", o.value, "× umbral", measured_at=o.acquisition_date, inputs=[o.id], nature="estimacion", details=d)
+    return Result("ok", float(v), ind["unit"], measured_at=o.acquisition_date, inputs=[o.id],
+                  nature="observacion_original", details=d)
 
 
 def alg_field_signals(ctx: Ctx, ind: dict) -> Result:
-    days = int(ind.get("params", {}).get("days", 30))
-    recent = _signal_obs(ctx, days)
+    from .hazards import SIGNAL_GROUPS
+
+    p = ind.get("params", {})
+    days, group = int(p.get("days", 30)), p.get("grupo", "deslizamiento")
+    recent = _signal_obs(ctx, days, group)
     photos = ctx.series("foto_campo", numeric=False)
-    if not recent and not photos and not ctx.series("senales_deslizamiento"):
-        return insufficient("Todavía no hay fotos de campo en esta área. Al fotografiarla, CAPTURAR pregunta por señales "
-                            "como grietas o árboles inclinados.")
+    if not recent and not photos:
+        return insufficient("Todavía no hay fotos de campo en esta área. Al fotografiarla, CAPTURAR pregunta por las "
+                            "señales de este dominio.")
+    names = SIGNAL_GROUPS.get(group, {})
     seen: dict[str, dict] = {}
-    for o in recent:
-        for c in (o.details or {}).get("senales", []):
-            x = seen.setdefault(c, {"senal": c, "veces": 0, "ultima": None})
+    for o, codes in recent:
+        for c in codes:
+            x = seen.setdefault(c, {"senal": c, "nombre": names.get(c, c), "veces": 0, "ultima": None})
             x["veces"] += 1
             x["ultima"] = o.acquisition_date.isoformat()
-    from .landslide import SIGNALS
-    lista = [{**x, "nombre": SIGNALS.get(x["senal"], x["senal"])} for x in seen.values()]
-    resumen = ("Sin señales marcadas en los últimos " + str(days) + " días." if not lista else
-               "Señales en los últimos " + str(days) + " días: " + "; ".join(f"{x['nombre']} ({x['veces']})" for x in lista) + ".")
-    return Result("ok", float(len(lista)), "señales", measured_at=recent[-1].acquisition_date if recent else ctx.now,
-                  inputs=[o.id for o in recent], nature="observacion_original",
-                  details={"senales": lista, "ventana_dias": days, "resumen": resumen})
-
+    lista = list(seen.values())
+    resumen = (f"Sin señales marcadas en los últimos {days} días." if not lista else
+               f"Señales en los últimos {days} días: " + "; ".join(f"{x['nombre']} ({x['veces']})" for x in lista) + ".")
+    return Result("ok", float(len(lista)), "señales", measured_at=recent[-1][0].acquisition_date if recent else ctx.now,
+                  inputs=[o.id for o, _ in recent], nature="observacion_original",
+                  details={"senales": lista, "grupo": group, "ventana_dias": days, "resumen": resumen})
 
 ALGORITHMS: dict[str, Callable[[Ctx, dict], Result]] = {
     "area_geometry": alg_area_geometry,
@@ -453,6 +508,8 @@ ALGORITHMS: dict[str, Callable[[Ctx, dict], Result]] = {
     "slope": alg_slope,
     "rain_index": alg_rain_index,
     "field_signals": alg_field_signals,
+    "daily_obs": alg_daily_obs,
+    "exposure": alg_exposure,
 }
 
 

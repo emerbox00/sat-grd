@@ -107,3 +107,11 @@ def line_displacement(reference: BaseGeometry, current: BaseGeometry, crs: str, 
     mean = sum(dists) / n
     var = sum((d - mean) ** 2 for d in dists) / max(n - 1, 1)
     return {"mean_m": mean, "max_m": max(dists), "std_m": var**0.5, "samples": n}
+
+
+def reproject(fn, geom):
+    """Reproyecta una geometría completa de una vez con un transformador de pyproj (fn acepta arreglos)."""
+    import numpy as np
+    import shapely
+
+    return shapely.transform(geom, lambda xy: np.column_stack(fn(xy[:, 0], xy[:, 1])))

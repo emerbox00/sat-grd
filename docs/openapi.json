@@ -2127,6 +2127,108 @@
     }
    }
   },
+  "/api/areas/{area_id}/informe": {
+   "get": {
+    "tags": [
+     "análisis"
+    ],
+    "summary": "Report",
+    "description": "Informe de cinco partes armado por reglas a partir de los datos del área (el mismo que va al expediente).",
+    "operationId": "report_api_areas__area_id__informe_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/informe/nota": {
+   "put": {
+    "tags": [
+     "análisis"
+    ],
+    "summary": "Report Note",
+    "description": "Texto propio que acompaña al informe automático. Va al expediente marcado como redacción humana.",
+    "operationId": "report_note_api_areas__area_id__informe_nota_put",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/alerts": {
    "get": {
     "tags": [
@@ -6605,6 +6707,18 @@
      "activo"
     ],
     "title": "MonthlyIn"
+   },
+   "NoteIn": {
+    "properties": {
+     "texto": {
+      "type": "string",
+      "maxLength": 6000,
+      "title": "Texto",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "NoteIn"
    },
    "ObservationIn": {
     "properties": {

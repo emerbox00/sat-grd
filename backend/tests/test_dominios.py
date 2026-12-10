@@ -24,6 +24,7 @@ def test_dominios_coherentes():
 
 
 def test_default_indicators_sigue_dominios():
-    assert default_indicators_for("hidrologia")[:4] == load_domains()["base"]
+    base = load_domains()["base"]
+    assert default_indicators_for("hidrologia")[:len(base)] == base
     assert "HID-DESPL-COSTA" in default_indicators_for("hidrologia")
     assert default_indicators_for("otro") == load_domains()["base"]

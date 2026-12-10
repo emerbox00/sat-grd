@@ -9,13 +9,13 @@ import InstallButton from "../components/InstallButton";
 import { LangSwitch, ModuleSwitch } from "../components/ModuleEntry";
 import { L, LOC } from "../i18n";
 import { Capture as Cap, queue, syncPending } from "../capture/queue";
-import { LANDSLIDE_SIGNALS } from "../domains";
+import { SIGNAL_GROUPS } from "../domains";
 import { newUuid, recordHash } from "../capture/record";
 import { useAuth } from "../context";
 import { sha256Hex } from "../verify/core";
 import type { Area, Inspection } from "../types";
 
-type AreaLite = { id: string; code: string; name: string; is_simulated: boolean; signals?: boolean };
+type AreaLite = { id: string; code: string; name: string; is_simulated: boolean; signals?: boolean | string[] };
 type InspLite = Pick<Inspection, "id" | "code" | "area_id" | "area_name" | "area_code" | "alert_title" | "instructions" | "lat" | "lon" | "radius_m" | "due_date" | "status" | "assignee_name">;
 const meters = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
   const r = 6371008.8, p1 = (a.lat * Math.PI) / 180, p2 = (b.lat * Math.PI) / 180, dp = p2 - p1, dl = ((b.lon - a.lon) * Math.PI) / 180;
@@ -87,7 +87,7 @@ export default function CapturePage() {
       setAreaId((await queue.getKV<string>("lastArea")) ?? cached[0]?.id ?? NEW_SITE);
       if (navigator.onLine) {
         try {
-          const fresh = (await api.get<Area[]>("/areas")).map((a) => ({ id: a.id, code: a.code, name: a.name, is_simulated: a.is_simulated, signals: (a.indicators ?? []).includes("GEO-SENALES-CAMPO") }));
+          const fresh = (await api.get<Area[]>("/areas")).map((a) => ({ id: a.id, code: a.code, name: a.name, is_simulated: a.is_simulated, signals: (a.indicators ?? []).filter((c) => c.endsWith("-SENALES-CAMPO")) }));
           setAreas(fresh); await queue.setKV("areas", fresh);
           setAreaId((cur) => (cur === NEW_SITE || fresh.some((a) => a.id === cur) ? cur : fresh[0]?.id ?? NEW_SITE));
         } catch { /* se usan las áreas guardadas */ }
@@ -117,9 +117,13 @@ export default function CapturePage() {
 
   // En las áreas que siguen deslizamientos se pregunta por señales. Lo marcado también va en la nota,
   // que el teléfono firma, para que la declaración quede dentro del registro verificable.
-  const askSigs = areaId !== NEW_SITE && !!areas.find((a) => a.id === areaId)?.signals;
+  const sel = areaId !== NEW_SITE ? areas.find((a) => a.id === areaId)?.signals : undefined;
+  // Las áreas guardadas antes en el teléfono traían «true» para deslizamiento.
+  const groups = SIGNAL_GROUPS.filter((g) => (Array.isArray(sel) ? sel.includes(g.ind) : sel === true && g.ind === "GEO-SENALES-CAMPO"));
+  const askSigs = groups.length > 0;
   const fullNote = () => {
-    const line = askSigs && sigs.length ? L("Señales: ", "Signs: ") + LANDSLIDE_SIGNALS.filter(([c]) => sigs.includes(c)).map(([, t]) => t).join("; ") + "." : "";
+    const all = groups.flatMap((g) => g.items);
+    const line = askSigs && sigs.length ? L("Señales: ", "Signs: ") + all.filter(([c]) => sigs.includes(c)).map(([, t]) => t).join("; ") + "." : "";
     return [note.trim(), line].filter(Boolean).join(" · ").slice(0, 500);
   };
   const save = async () => {
@@ -131,7 +135,7 @@ export default function CapturePage() {
       const insp = !isNew ? insps.find((i) => i.id === inspId && i.area_id === areaId) : undefined;
       const base = { client_uuid: newUuid(), area_id: isNew ? "" : areaId, captured_at: photo.at, lat: pos.lat.toFixed(7), lon: pos.lon.toFixed(7),
         accuracy: pos.acc.toFixed(1), photo_sha256: photo.sha, note: fullNote(), relation };
-      const c: Cap = { ...base, distance, signals: askSigs ? sigs.join(",") : "", area_name: area.name, inspection_id: insp?.id, inspection_code: insp?.code, record_hash: await recordHash(base), photo: photo.file,
+      const c: Cap = { ...base, distance, signals: groups.flatMap((g) => g.items.map(([c]) => c)).filter((c) => sigs.includes(c)).join(","), area_name: area.name, inspection_id: insp?.id, inspection_code: insp?.code, record_hash: await recordHash(base), photo: photo.file,
         photo_name: photo.file.name || "captura.jpg", photo_type: photo.file.type || "image/jpeg",
         device_info: `${navigator.userAgent.slice(0, 200)} · ${L("foto modificada", "photo modified")} ${new Date(photo.file.lastModified).toISOString()} · gps ${new Date(pos.at).toISOString()}`,
         status: "pendiente" };
@@ -181,7 +185,7 @@ export default function CapturePage() {
     </section>}
 
     <label className="field"><span>{L("Área", "Area")}</span>
-      <select value={areaId} onChange={(e) => { setAreaId(e.target.value); setInspId(""); queue.setKV("lastArea", e.target.value); }} aria-label={L("Área", "Area")}>
+      <select value={areaId} onChange={(e) => { setAreaId(e.target.value); setInspId(""); setSigs([]); queue.setKV("lastArea", e.target.value); }} aria-label={L("Área", "Area")}>
         <option value={NEW_SITE}>{L("＋ Sitio nuevo (todavía sin área)", "＋ New site (no area yet)")}</option>
         {areas.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
       </select>
@@ -204,10 +208,10 @@ export default function CapturePage() {
     <fieldset className="cap-dist"><legend>{L("¿A qué distancia está de lo que fotografía?", "How far are you from what you are photographing?")}</legend>
       {DIST.map(([v, es, en]) => <label key={v} className={distance === v ? "on" : ""}><input type="radio" name="dist" value={v} checked={distance === v} onChange={() => setDistance(v)} />{L(es, en)}</label>)}
     </fieldset>
-    {askSigs && <p className="small muted">{L("Esta área sigue posibles deslizamientos. Marque solo lo que ve ahora; si no ve nada, no marque nada.", "This area is watched for possible landslides. Tick only what you see now; if you see nothing, leave them blank.")}</p>}
-    {askSigs && <fieldset className="cap-dist cap-sig"><legend>{L("¿Ve alguna de estas señales?", "Do you see any of these signs?")}</legend>
-      {LANDSLIDE_SIGNALS.map(([v, t]) => <label key={v} className={sigs.includes(v) ? "on" : ""}><input type="checkbox" checked={sigs.includes(v)} onChange={(e) => setSigs(e.target.checked ? [...sigs, v] : sigs.filter((x) => x !== v))} />{t}</label>)}
-    </fieldset>}
+    {askSigs && <p className="small muted">{L("¿Ve alguna de estas señales? Marque solo lo que ve ahora; si no ve nada, no marque nada. Ayudan a avisar a tiempo.", "Do you see any of these signs? Tick only what you see now; if you see nothing, leave them blank. They help warn in time.")}</p>}
+    {groups.map((g) => <fieldset key={g.ind} className="cap-dist cap-sig"><legend>{g.title}</legend>
+      {g.items.map(([v, t]) => <label key={v} className={sigs.includes(v) ? "on" : ""}><input type="checkbox" checked={sigs.includes(v)} onChange={(e) => setSigs(e.target.checked ? [...sigs, v] : sigs.filter((x) => x !== v))} />{t}</label>)}
+    </fieldset>)}
     {areaId === NEW_SITE && <p className="small muted">{L("La foto llegará a OBSERVAR como sitio nuevo. Allí se crea el área a partir de su ubicación, o se agrega a un área cercana.", "The photo will reach OBSERVE as a new site. There the area is created from its location, or it is added to a nearby area.")}</p>}
     <label className="field"><span>{L("Nota corta", "Short note")} ({note.length}/500)</span>
       <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("Qué se ve, dónde exactamente, desde cuándo", "What you see, where exactly, since when")} />

@@ -87,3 +87,6 @@ tr.old td { color: var(--muted); }
 .vs-req p { margin: 0; font-size: 1rem; line-height: 1.55; }
 .v-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .v-head h2 { margin: 0; }
+.vista-report { margin: 18px 0; }
+.vista-report h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin: 0 0 4px; }
+.vista-report .small { font-size: .82rem; color: var(--ink2); margin: 0 0 10px; }
