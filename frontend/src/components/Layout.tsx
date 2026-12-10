@@ -2,9 +2,9 @@ import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
-import { LEVEL } from "../labels";
+import { DOMAIN, LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
-import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, BookOpen, type LucideIcon } from "lucide-react";
+import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, BookOpen, Waves, CloudLightning, Shapes, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
 import { L, lang } from "../i18n";
 import Logo from "./Logo";
@@ -21,10 +21,14 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     { to: "/areas", label: L("Áreas monitoreadas", "Monitored areas"), icon: SquareStack },
   ] },
   { group: L("Dominios", "Domains"), items: [
-    { to: "/areas?domain=infraestructura", label: L("Infraestructuras", "Infrastructure"), icon: Waypoints, tone: "infra" },
-    { to: "/areas?domain=riesgos", label: L("Territorio y riesgos", "Territory and hazards"), icon: Mountain, tone: "riesgos" },
-    { to: "/areas?domain=agricultura", label: L("Agricultura y ganadería", "Agriculture and livestock"), icon: Sprout, tone: "agri" },
-    { to: "/areas?domain=urbano", label: L("Ciudades", "Cities"), icon: Building2, tone: "urbano" },
+    // Los mismos dominios, en el mismo orden y con los mismos nombres, que el selector de Áreas y el de Nueva área (labels.ts).
+    { to: "/areas?domain=infraestructura", label: DOMAIN.infraestructura, icon: Waypoints, tone: "infraestructura" },
+    { to: "/areas?domain=geodinamica", label: DOMAIN.geodinamica, icon: Mountain, tone: "geodinamica" },
+    { to: "/areas?domain=hidrologia", label: DOMAIN.hidrologia, icon: Waves, tone: "hidrologia" },
+    { to: "/areas?domain=riesgos", label: DOMAIN.riesgos, icon: CloudLightning, tone: "riesgos" },
+    { to: "/areas?domain=agricultura", label: DOMAIN.agricultura, icon: Sprout, tone: "agricultura" },
+    { to: "/areas?domain=urbano", label: DOMAIN.urbano, icon: Building2, tone: "urbano" },
+    { to: "/areas?domain=otro", label: DOMAIN.otro, icon: Shapes, tone: "otro" },
   ] },
   { group: L("Operación", "Operations"), items: [
     { to: "/captura", label: L("Capturar en campo", "Capture in the field"), icon: Camera },

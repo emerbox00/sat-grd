@@ -87,7 +87,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .nav-group { display: flex; flex-direction: column; gap: 1px; margin-bottom: 6px; }
 .nav-h { padding: 12px 10px 5px; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); opacity: .8; }
 .sidebar .ico { flex: none; opacity: .85; }
-.tone-infra, .tone-infraestructura { color: var(--d-infra); } .tone-riesgos { color: var(--d-riesgos); } .tone-agri, .tone-agricultura { color: var(--d-agri); } .tone-urbano { color: var(--d-urbano); } .tone-hidrologia { color: var(--d-hidro); } .tone-geodinamica { color: var(--d-geo); }
+.tone-infra, .tone-infraestructura { color: var(--d-infra); } .tone-riesgos { color: var(--d-riesgos); } .tone-agri, .tone-agricultura { color: var(--d-agri); } .tone-urbano { color: var(--d-urbano); } .tone-hidrologia { color: var(--d-hidro); } .tone-geodinamica { color: var(--d-geo); } .tone-otro { color: var(--d-otro); }
 .sidebar a { color: var(--nav-ink); padding: 8px 10px; border-radius: 6px; display: flex; gap: 11px; align-items: center; font-size: .88rem; border-right: 2px solid transparent; transition: background .15s, color .15s; }
 .sidebar a span { width: 18px; text-align: center; opacity: .75; }
 .sidebar a:hover { background: var(--side2); text-decoration: none; color: var(--ink); }

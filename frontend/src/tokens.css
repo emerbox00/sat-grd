@@ -10,7 +10,7 @@
   --info: #60a5fa; --prev: #f59e0b; --high: #f87171; --crit: #e11d48; --ok: #34d399; --sim: #facc15; --warn: #facc15;
   --brand-strong: #22d3ee; --brand-soft: rgba(34, 211, 238, .09); --glow: rgba(34, 211, 238, .55);
   --topbar: rgba(8, 13, 18, .94); --overlay: rgba(14, 22, 30, .88); --nav-ink: #9fb0bf; --card-shadow: 0 1px 0 rgba(255, 255, 255, .02) inset;
-  --d-infra: #a78bfa; --d-riesgos: #f87171; --d-agri: #4ade80; --d-urbano: #94a3b8; --d-hidro: #22d3ee; --d-geo: #fb923c;
+  --d-infra: #a78bfa; --d-riesgos: #f87171; --d-agri: #4ade80; --d-urbano: #94a3b8; --d-hidro: #22d3ee; --d-geo: #fb923c; --d-otro: #facc15;
   --logo-l1: #22d3ee; --logo-l2: #1b8fa6; --logo-l3: #0f5566; --logo-axis: #e6edf3; --logo-cut: #0b1117;
   --mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   font-family: "Inter", "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px;
@@ -28,7 +28,7 @@
   --side: #f7f9fb; --side2: #e9eef3; --topbar: rgba(255, 255, 255, .92); --overlay: rgba(255, 255, 255, .92); --nav-ink: #3e4d5a;
   --info: #1d4ed8; --prev: #b45309; --high: #b91c1c; --crit: #9f1239; --ok: #047857; --sim: #a16207; --warn: #a16207;
   --logo-l1: #0891b2; --logo-l2: #5fb6c9; --logo-l3: #b9dde6; --logo-axis: #0f1a24; --logo-cut: #ffffff;
-  --d-infra: #6d28d9; --d-riesgos: #b91c1c; --d-agri: #15803d; --d-urbano: #475569; --d-hidro: #0e7490; --d-geo: #c2410c;
+  --d-infra: #6d28d9; --d-riesgos: #b91c1c; --d-agri: #15803d; --d-urbano: #475569; --d-hidro: #0e7490; --d-geo: #c2410c; --d-otro: #a16207;
   --card-shadow: 0 1px 2px rgba(15, 26, 36, .06), 0 1px 0 rgba(255, 255, 255, .6) inset;
 }
 
