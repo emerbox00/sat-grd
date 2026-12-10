@@ -224,3 +224,10 @@ Seis funciones nuevas, elegidas después de comparar SAT-GRD con Copernicus Brow
 
 - En el servidor público todas las áreas de ejemplo (simuladas) se archivan al arrancar, aunque tengan fotos reales; ya no se restauran solas. Si la administración restaura una a mano, se respeta.
 - La migración 0012 archivó una sola vez las áreas de ejemplo, «Prueba de persistencia (borrar)», «Arroyo de la 84, Barranquilla (ejemplo)» (AR-EC9913E2) y «Puente Pumarejo (ejemplo)» (AR-7A354205), con su registro en la bitácora. No se borró nada: están en «Áreas archivadas».
+
+## Buscador, fondo del mapa y campana (10 de diciembre de 2026)
+
+- Buscador con selector: Todo, Áreas, Lugares, Coordenadas y Alertas, cada uno con su ejemplo. Áreas y alertas aparecen mientras se escribe; los lugares (Nominatim) al pulsar «Buscar». Las coordenadas se reconocen en decimales y en grados, minutos y segundos (`frontend/src/coords.ts`, con pruebas). `GET /api/alerts` acepta `q` (código, título o área) y `limit`.
+- Todos los mapas (mapa global, nueva área, ficha) tienen «Mapa base», «Mapa satélite» (Sentinel-2 cloudless 2024 de EOX, CC BY-NC-SA) y «Etiquetas». La elección se recuerda en el navegador.
+- Las etiquetas pasan de CARTO, que ahora exige clave y mostraba «API KEY REQUIRED», a las capas de referencia de Esri (lugares y límites, y vías), también en la vista de cada área.
+- Campana: contador blanco sobre rojo con borde, legible en los dos temas; globo al pasar el cursor; el panel ya no se cierra al mover el mouse y muestra nivel, título, área y fecha.

@@ -1,14 +1,15 @@
-import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
-import { DOMAIN, LEVEL } from "../labels";
-import type { Alert, Area, Summary } from "../types";
-import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, BookOpen, Waves, CloudLightning, Shapes, ArrowRight, type LucideIcon } from "lucide-react";
+import { DOMAIN, LEVEL, fmtDate } from "../labels";
+import type { Alert, Summary } from "../types";
+import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, BookOpen, Waves, CloudLightning, Shapes, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
 import { L, lang } from "../i18n";
 import Logo from "./Logo";
 import HelpButton from "./HelpPanel";
+import GlobalSearch from "./GlobalSearch";
 import { LangSwitch, ModuleSwitch } from "./ModuleEntry";
 import { LevelBadge } from "./ui";
 import { roleName } from "../pages/Account";
@@ -62,12 +63,19 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { from, to, setRange } = useTime();
   const { tick } = useRefresh();
   const nav = useNavigate();
-  const [q, setQ] = useState("");
-  const [results, setResults] = useState<{ areas: Area[]; places: { name: string; lat: number; lon: number }[]; error?: string } | null>(null);
   const [notif, setNotif] = useState<Alert[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loose, setLoose] = useState(0);
   const [openN, setOpenN] = useState(false);
+  const notifBox = useRef<HTMLDivElement>(null);
+  // El panel de la campana se cierra al elegir, al tocar fuera o con Esc; no al mover el mouse.
+  useEffect(() => {
+    if (!openN) return;
+    const out = (e: PointerEvent) => { if (!notifBox.current?.contains(e.target as Node)) setOpenN(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenN(false); };
+    document.addEventListener("pointerdown", out); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
+  }, [openN]);
   const [menu, setMenu] = useState(false);
   const [theme, setTheme] = useTheme();
 
@@ -78,27 +86,6 @@ export default function Layout({ children }: { children: ReactNode }) {
     if (isAdmin) api.get<{ active: boolean; pending_roles: string[] }[]>("/users").then((u) => setPendingPeople(u.filter((x) => x.active && x.pending_roles.length).length)).catch(() => setPendingPeople(0));
   }, [tick, isAdmin]);
 
-  const [searching, setSearching] = useState(false);
-  const searchBox = useRef<HTMLFormElement>(null);
-  const search = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!q.trim()) return;
-    setSearching(true);
-    const areas = await api.get<Area[]>(`/areas?q=${encodeURIComponent(q)}`).catch(() => []);
-    try {
-      const places = await api.get<{ name: string; lat: number; lon: number }[]>(`/geocode?q=${encodeURIComponent(q)}`);
-      setResults({ areas, places });
-    } catch (err) { setResults({ areas, places: [], error: (err as Error).message }); }
-    finally { setSearching(false); }
-  };
-  // La lista de resultados se cierra al elegir, al tocar fuera o con Esc; no al mover el mouse.
-  useEffect(() => {
-    if (!results) return;
-    const out = (e: PointerEvent) => { if (!searchBox.current?.contains(e.target as Node)) setResults(null); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setResults(null); };
-    document.addEventListener("pointerdown", out); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
-  }, [results]);
 
   return <div className={`shell ${menu ? "menu-open" : ""}`}>
     <div className="status-strip" role="status">
@@ -114,17 +101,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <Link to="/" className="brand" aria-label={L("SAT-GRD, inicio", "SAT-GRD, home")}><Logo size={32} /></Link>
       {/* El nombre de la organización solo se muestra si es otro distinto del sistema; no hay varias entre las cuales elegir. */}
       {org && org.replace(/[\s·-]/g, "").toUpperCase() !== "SATGRD" && <span className="org" title={L("Organización", "Organization")}>{org}</span>}
-      <form ref={searchBox} className="search" onSubmit={search} role="search">
-        <Search size={15} className="search-ico" aria-hidden />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("Buscar área, lugar o «lat, lon»", "Search area, place or “lat, lon”")} aria-label={L("Búsqueda global", "Global search")} />
-        <button type="submit" className="search-go" disabled={searching} aria-label={L("Buscar", "Search")}><span className="search-go-t">{searching ? L("Buscando…", "Searching…") : L("Buscar", "Search")}</span><ArrowRight size={16} className="search-go-i" aria-hidden /></button>
-        {results && <div className="dropdown">
-          {results.areas.length > 0 && <><h4>{L("Áreas", "Areas")}</h4>{results.areas.slice(0, 6).map((a) => <button type="button" key={a.id} onClick={() => { setResults(null); nav(`/areas/${a.id}`); }}>{a.code} · {a.name}</button>)}</>}
-          <h4>{L("Lugares", "Places")}</h4>
-          {results.error ? <p className="muted small">{results.error}</p> : results.places.length === 0 ? <p className="muted small">{L("Sin resultados", "No results")}</p> :
-            results.places.map((p, i) => <button type="button" key={i} onClick={() => { setResults(null); nav(`/mapa?lat=${p.lat}&lon=${p.lon}`); }}>{p.name}</button>)}
-        </div>}
-      </form>
+      <GlobalSearch />
       <div className="timesel" title={L("Ventana temporal global: filtra series y alertas", "Global time window: filters series and alerts")}>
         <input type="date" value={from} onChange={(e) => setRange(e.target.value, to)} aria-label={L("Desde", "From")} />
         <span>→</span>
@@ -132,13 +109,18 @@ export default function Layout({ children }: { children: ReactNode }) {
         {(from || to) && <button className="btn sm" onClick={() => setRange("", "")}>{L("Todo", "All")}</button>}
       </div>
       <HelpButton path={pathname} />
-      <div className="notif">
-        <button className="btn ghost icon" onClick={() => setOpenN(!openN)} aria-label={`${notif.length} ${L("alertas nuevas", "new alerts")}`}><Bell size={18} />{notif.length > 0 && <span className="count">{notif.length}</span>}</button>
-        {openN && <div className="dropdown right" onMouseLeave={() => setOpenN(false)}>
-          <h4>{L("Alertas nuevas sin revisar", "New alerts not yet reviewed")}</h4>
-          {notif.length === 0 ? <p className="muted small">{L("No hay alertas nuevas.", "No new alerts.")}</p> : notif.slice(0, 8).map((a) =>
-            <button key={a.id} onClick={() => { setOpenN(false); nav(`/alertas/${a.id}`); }}><LevelBadge level={a.level} /> {a.title}</button>)}
-          <Link to="/alertas" onClick={() => setOpenN(false)} className="small">{L("Ver todas", "See all")}</Link>
+      <div className="notif" ref={notifBox}>
+        <button className={`notif-btn tip${notif.length ? " has" : ""}`} onClick={() => setOpenN(!openN)} aria-expanded={openN} aria-haspopup="true"
+          data-tip={notif.length ? L(`${notif.length} ${notif.length === 1 ? "alerta nueva" : "alertas nuevas"} sin revisar`, `${notif.length} new ${notif.length === 1 ? "alert" : "alerts"} not yet reviewed`) : L("Sin alertas nuevas", "No new alerts")}
+          aria-label={notif.length ? L(`${notif.length} alertas nuevas sin revisar`, `${notif.length} new alerts not yet reviewed`) : L("Sin alertas nuevas", "No new alerts")}>
+          <Bell size={19} aria-hidden />{notif.length > 0 && <span className="notif-count" aria-hidden>{notif.length > 99 ? "99+" : notif.length}</span>}
+        </button>
+        {openN && <div className="dropdown right notif-panel" role="dialog" aria-label={L("Alertas nuevas sin revisar", "New alerts not yet reviewed")}>
+          <h4>{L("Alertas nuevas sin revisar", "New alerts not yet reviewed")}{notif.length > 0 && <span className="notif-n">{notif.length}</span>}</h4>
+          {notif.length === 0 ? <p className="muted small">{L("No hay alertas nuevas. Cuando una cifra pase su umbral, aparecerá aquí.", "No new alerts. When a figure crosses its threshold, it will show up here.")}</p> : notif.slice(0, 8).map((a) =>
+            <button key={a.id} className="notif-item" onClick={() => { setOpenN(false); nav(`/alertas/${a.id}`); }}>
+              <LevelBadge level={a.level} /><span><b>{a.title}</b><small>{a.area_name}{a.area_name ? " · " : ""}{fmtDate(a.created_at)}</small></span></button>)}
+          <Link to="/alertas" onClick={() => setOpenN(false)} className="notif-all">{L("Ver todas las alertas", "See all alerts")} →</Link>
         </div>}
       </div>
       <button className="btn ghost icon" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}

@@ -12,6 +12,14 @@ export interface ImageOverlay { id: string; url: string; bounds: number[]; opaci
 
 const TILES = (import.meta.env.VITE_BASEMAP_TILES as string | undefined) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIB = (import.meta.env.VITE_BASEMAP_ATTRIBUTION as string | undefined) || "© colaboradores de OpenStreetMap";
+// Mapa satélite: mosaico anual sin nubes de Sentinel-2 (EOX), el mismo satélite que usa SAT-GRD.
+const SAT_TILES = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg";
+const SAT_ATTRIB = '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu</a> de EOX IT Services GmbH (contiene datos modificados de Copernicus Sentinel 2024)';
+// Etiquetas sin clave de acceso: capas de referencia de Esri (vías; nombres de lugares y límites), transparentes.
+const ROAD_TILES = ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"];
+const LABEL_TILES = ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"];
+const LABEL_ATTRIB = "Etiquetas © Esri y sus proveedores";
+export type MapBase = "base" | "sat";
 export const DOMAIN_COLOR: Record<string, string> = {
   infraestructura: "#a78bfa", geodinamica: "#fb923c", hidrologia: "#22d3ee", riesgos: "#f87171",
   agricultura: "#4ade80", urbano: "#94a3b8", otro: "#facc15",
@@ -47,7 +55,9 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
-  const [base, setBase] = useState(true);
+  // Fondo del mapa: «Mapa base» (OpenStreetMap) o «Mapa satélite» (Sentinel-2), con etiquetas opcionales encima.
+  const [base, setBase] = useState<MapBase>(() => (localStorage.getItem("satgrd.mapa") === "sat" ? "sat" : "base"));
+  const [labels, setLabels] = useState(() => localStorage.getItem("satgrd.etiquetas") === "1");
   const [theme] = useTheme();
   const [pts, setPts] = useState<[number, number][]>([]);
   const ptsRef = useRef(pts); ptsRef.current = pts;
@@ -63,8 +73,16 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
         container: el.current, center: [-74.8, 10.95], zoom: 2, attributionControl: false,
         style: {
           version: 8,
-          sources: { base: { type: "raster", tiles: [TILES], tileSize: 256, attribution: ATTRIB, maxzoom: 19 } },
-          layers: [{ id: "bg", type: "background", paint: { "background-color": theme === "dark" ? "#0b1117" : "#e9edf1" } }, { id: "base", type: "raster", source: "base", paint: theme === "dark" ? DARK_BASE : LIGHT_BASE }],
+          sources: {
+            base: { type: "raster", tiles: [TILES], tileSize: 256, attribution: ATTRIB, maxzoom: 19 },
+            sat: { type: "raster", tiles: [SAT_TILES], tileSize: 256, attribution: SAT_ATTRIB, maxzoom: 17 },
+            roads: { type: "raster", tiles: ROAD_TILES, tileSize: 256, maxzoom: 19 },
+            labels: { type: "raster", tiles: LABEL_TILES, tileSize: 256, attribution: LABEL_ATTRIB, maxzoom: 19 },
+          },
+          layers: [{ id: "bg", type: "background", paint: { "background-color": theme === "dark" ? "#0b1117" : "#e9edf1" } }, { id: "base", type: "raster", source: "base", paint: theme === "dark" ? DARK_BASE : LIGHT_BASE },
+            { id: "sat", type: "raster", source: "sat", layout: { visibility: "none" } },
+            { id: "roads", type: "raster", source: "roads", layout: { visibility: "none" } },
+            { id: "labels", type: "raster", source: "labels", layout: { visibility: "none" } }],
         },
       });
     } catch (e) {
@@ -171,8 +189,11 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
   }, [flyTo, ready]);
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
-    m.setLayoutProperty("base", "visibility", base ? "visible" : "none");
-  }, [base, ready]);
+    try { localStorage.setItem("satgrd.mapa", base); localStorage.setItem("satgrd.etiquetas", labels ? "1" : "0"); } catch { /* sin almacenamiento */ }
+    m.setLayoutProperty("base", "visibility", base === "base" ? "visible" : "none");
+    m.setLayoutProperty("sat", "visibility", base === "sat" ? "visible" : "none");
+    for (const id of ["roads", "labels"]) m.setLayoutProperty(id, "visibility", base === "sat" && labels ? "visible" : "none");
+  }, [base, labels, ready]);
 
   useEffect(() => {
     const m = map.current;
@@ -195,7 +216,11 @@ export default function MapView({ areas = [], alerts = [], overlays = [], images
   return <div className="map-wrap" style={{ height }}>
     {failed ? <div className="map-fail">{failed}</div> : <div ref={el} className="map" data-testid="map" onDoubleClick={finish} />}
     <div className="map-tools">
-      <label className="chk"><input type="checkbox" checked={base} onChange={(e) => setBase(e.target.checked)} /> {L("Mapa base", "Base map")}</label>
+      <div className="map-base" role="group" aria-label={L("Fondo del mapa", "Map background")}>
+        <button type="button" aria-pressed={base === "base"} onClick={() => setBase("base")}>{L("Mapa base", "Base map")}</button>
+        <button type="button" aria-pressed={base === "sat"} onClick={() => setBase("sat")}>{L("Mapa satélite", "Satellite map")}</button>
+        <button type="button" aria-pressed={base === "sat" && labels} disabled={base !== "sat"} title={base !== "sat" ? L("El mapa base ya trae sus etiquetas", "The base map already has its labels") : L("Nombres de lugares y calles sobre el satélite", "Place and street names over the satellite")} onClick={() => setLabels(!labels)}>{L("Etiquetas", "Labels")}</button>
+      </div>
       {draw?.mode && <span className="draw-hint">
         {draw.mode === "point" && L("Haga clic para ubicar el punto", "Click to place the point")}
         {draw.mode === "rectangle" && L(`Clic en dos esquinas opuestas (${pts.length}/2)`, `Click two opposite corners (${pts.length}/2)`)}

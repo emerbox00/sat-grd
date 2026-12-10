@@ -5,9 +5,11 @@ import { L } from "../i18n";
  *  queda alineada con la imagen y con las líneas dibujadas encima. Solo se piden las teselas que se ven. */
 
 export const BASE_TILES = (import.meta.env.VITE_BASEMAP_TILES as string | undefined) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-export const LABEL_TILES = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}.png";
+// Etiquetas sin clave de acceso: capas de referencia de Esri (nombres de lugares y límites, y vías), transparentes.
+export const LABEL_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+export const ROAD_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}";
 export const BASE_ATTRIB = (import.meta.env.VITE_BASEMAP_ATTRIBUTION as string | undefined) || L("© colaboradores de OpenStreetMap", "© OpenStreetMap contributors");
-export const LABEL_ATTRIB = L("Etiquetas © OpenStreetMap, © CARTO", "Labels © OpenStreetMap, © CARTO");
+export const LABEL_ATTRIB = L("Etiquetas © Esri y sus proveedores", "Labels © Esri and its providers");
 
 const lon2x = (lon: number, z: number) => ((lon + 180) / 360) * 2 ** z;
 const lat2y = (lat: number, z: number) => {

@@ -77,3 +77,14 @@ def test_cambiar_el_dominio_suma_sus_indicadores_y_queda_en_la_bitacora(client, 
     with SessionLocal() as db:
         log = db.query(AuditLog).filter_by(entity_id=a["id"], action="editada").one()
         assert log.details["cambios"]["domain"] == {"antes": "otro", "despues": "agricultura"}
+
+
+def test_buscar_alertas_por_codigo_titulo_o_area(client, analyst):
+    todas = client.get("/api/alerts", headers=analyst).json()
+    if not todas:
+        return
+    a = todas[0]
+    for q in (a["code"], a["title"][:8], (a.get("area_name") or "")[:6]):
+        if q:
+            r = client.get("/api/alerts", params={"q": q, "limit": 5}, headers=analyst).json()
+            assert any(x["id"] == a["id"] for x in r) and len(r) <= 5

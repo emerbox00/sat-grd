@@ -87,6 +87,15 @@ export const GUIDE: GuideSection[] = [
       "OBSERVE has a menu on the left. Areas holds the places being followed, Alerts what needs review and the Map everything together. Most of the work happens inside an area."),
     steps: [
       {
+        id: "buscar", h: L("Buscar", "Search"),
+        p: [
+          L("El buscador de arriba tiene un selector con cinco maneras de buscar, y la caja muestra un ejemplo de cada una. «Áreas» busca por nombre o código (AR-…). «Lugares» busca municipios, playas, ríos o direcciones en el mapa del mundo. «Coordenadas» acepta decimales, como 11.2452, -73.5551, o grados, minutos y segundos, como 11°14'43\" N 73°33'18\" O. «Alertas» busca por código (AL-…), por título o por el nombre del área. «Todo» busca en todo a la vez.",
+            "The search box at the top has a selector with five ways to search, and the box shows an example of each. “Areas” searches by name or code (AR-…). “Places” looks up towns, beaches, rivers or addresses on the world map. “Coordinates” accepts decimals, such as 11.2452, -73.5551, or degrees, minutes and seconds, such as 11°14'43\" N 73°33'18\" W. “Alerts” searches by code (AL-…), title or area name. “All” searches everything at once."),
+          L("Las áreas y las alertas aparecen mientras escribe. Los lugares del mapa se consultan al pulsar «Buscar» o Enter. Si escribe unas coordenadas, el primer resultado lleva el mapa a ese punto.",
+            "Areas and alerts appear as you type. Places on the map are looked up when you press “Search” or Enter. If you type coordinates, the first result takes the map to that point."),
+        ],
+      },
+      {
         id: "crear-area", h: L("Crear un área", "Create an area"), img: "area-nueva",
         alt: L("Formulario de área nueva con el mapa y el polígono dibujado", "New area form with the map and the drawn polygon"),
         p: [
@@ -303,7 +312,7 @@ export const PAGE_HELP: PageHelp[] = [
     terms: ["area", "umbral"] },
   { path: /^\/mapa/, title: L("Mapa global", "Global map"), guide: "observar",
     what: L("Todas las áreas y alertas sobre un mismo mapa. Sirve para ver qué está pasando cerca de qué.", "All areas and alerts on one map. It shows what is happening near what."),
-    steps: [L("Toque un área o una alerta para abrirla.", "Tap an area or an alert to open it."), L("Con el buscador de arriba puede ir a un lugar por su nombre o por coordenadas.", "With the search box at the top you can go to a place by name or coordinates.")],
+    steps: [L("Toque un área o una alerta para abrirla.", "Tap an area or an alert to open it."), L("Arriba a la izquierda del mapa elija «Mapa base» (calles y nombres) o «Mapa satélite» (mosaico Sentinel-2 sin nubes); con el satélite puede sumar «Etiquetas».", "At the top left of the map choose “Base map” (streets and names) or “Satellite map” (cloud-free Sentinel-2 mosaic); with the satellite you can add “Labels”."), L("Con el buscador de arriba puede ir a un lugar por su nombre o por coordenadas.", "With the search box at the top you can go to a place by name or coordinates.")],
     terms: ["area"] },
   { path: /^\/areas\/nueva/, title: L("Nueva área", "New area"), guide: "crear-area",
     what: L("Aquí se delimita un lugar nuevo para seguirlo en el tiempo.", "This is where a new place is outlined to follow it over time."),

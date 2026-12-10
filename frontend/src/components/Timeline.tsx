@@ -12,7 +12,7 @@ import { Empty, ErrorBox, Loading, InfoTip } from "./ui";
 import { TimelineEnvCtx, useImage } from "./timelineEnv";
 import DateCompare from "./DateCompare";
 import SeasonalPanel, { SEASONAL_VAR } from "./Seasonal";
-import BaseTiles, { BASE_ATTRIB, BASE_TILES, LABEL_ATTRIB, LABEL_TILES } from "./BaseTiles";
+import BaseTiles, { BASE_ATTRIB, BASE_TILES, LABEL_ATTRIB, LABEL_TILES, ROAD_TILES } from "./BaseTiles";
 import { plotFrame, profilesByYear, yearColor, yearly, type CoastInput, type Profiles } from "../evolution";
 import { ZoomControls, ZoomCtx, ZoomView, clampView, frameTransform, homeView, niceUnit, unitLabel, useZoomGestures, widthM } from "./zoom";
 
@@ -330,7 +330,8 @@ function SatellitePanel({ obs, all, cur, focus }: { obs: Observation[]; all: Obs
       <div className="zm-inner" style={style}>
         {src ? <img src={src} draggable={false} style={view === "base" ? { visibility: "hidden" } : undefined} alt={L(`Imagen satelital del ${dia(otime(o))}`, `Satellite image from ${dia(otime(o))}`)} /> : <Ph src={src} />}
         {src && b && t && view === "base" && <BaseTiles e={b} ks={t.ks} uc={t.uc} vc={t.vc} px={px} template={BASE_TILES} />}
-        {src && b && t && view === "sat" && labels && <BaseTiles e={b} ks={t.ks} uc={t.uc} vc={t.vc} px={px} template={LABEL_TILES} className="labels" />}
+        {src && b && t && view === "sat" && labels && <><BaseTiles e={b} ks={t.ks} uc={t.uc} vc={t.vc} px={px} template={ROAD_TILES} className="labels" />
+          <BaseTiles e={b} ks={t.ks} uc={t.uc} vc={t.vc} px={px} template={LABEL_TILES} className="labels" /></>}
         {src && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           {base && base !== o && proj(base.geometry) && <polyline className="l-base" points={proj(base.geometry)!} vectorEffect="non-scaling-stroke" />}
           {proj(o.geometry) && <polyline className="l-cur" points={proj(o.geometry)!} vectorEffect="non-scaling-stroke" />}
