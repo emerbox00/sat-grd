@@ -920,3 +920,15 @@ g[transform] > .v-label { fill: var(--ink2); }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
 .row-actions .btn { display: inline-flex; align-items: center; gap: 5px; }
 .owner-actions { margin-top: 12px; }
+
+/* Vista satelital / vista base / etiquetas */
+.tl-view { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.tl-view .btn[aria-pressed=true] { background: var(--info); border-color: var(--info); color: var(--bg); }
+.tl-view .tl-view-lab { margin-left: auto; }
+.tl-view .btn:disabled { opacity: .45; cursor: not-allowed; }
+.base-tiles { position: absolute; inset: 0; overflow: hidden; background: #e5e3df; }
+.base-tiles.labels { background: none; pointer-events: none; }
+.base-tiles img { position: absolute; display: block; max-width: none !important; max-height: none !important; width: auto; height: auto; pointer-events: none; }
+.zm-inner svg { z-index: 2; }
+.tl-view-note { margin: 8px 0 0; font-size: .78rem; color: var(--muted); }
+.tl-view-note span { opacity: .8; margin-left: 4px; }

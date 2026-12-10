@@ -12,6 +12,7 @@ import { Empty, ErrorBox, Loading, InfoTip } from "./ui";
 import { TimelineEnvCtx, useImage } from "./timelineEnv";
 import DateCompare from "./DateCompare";
 import SeasonalPanel, { SEASONAL_VAR } from "./Seasonal";
+import BaseTiles, { BASE_ATTRIB, BASE_TILES, LABEL_ATTRIB, LABEL_TILES } from "./BaseTiles";
 import { plotFrame, profilesByYear, yearColor, yearly, type CoastInput, type Profiles } from "../evolution";
 import { ZoomControls, ZoomCtx, ZoomView, clampView, frameTransform, homeView, niceUnit, unitLabel, useZoomGestures, widthM } from "./zoom";
 
@@ -305,6 +306,10 @@ function SatellitePanel({ obs, all, cur, focus }: { obs: Observation[]; all: Obs
   const b = o?.image_bounds ?? null;
   const frame = useZoomGestures(b);
   const [cmp, setCmp] = useState(false);
+  // Vista satelital (imagen de la fecha) o vista base (mapa actual), con etiquetas opcionales sobre la satelital.
+  const [view, setView] = useState<"sat" | "base">("sat");
+  const [labels, setLabels] = useState(false);
+  const [px, setPx] = useState(600);
   if (!o) return <Panel title={L("Vista satelital", "Satellite view")}><Empty>{L("Esta área todavía no tiene imágenes de satélite guardadas.", "This area has no saved satellite images yet.")}</Empty></Panel>;
   const allSat = all.filter((x) => laneOf(x) === "satelite" && x.image_bounds && x.evidence.some((e) => e.content_type.startsWith("image/")));
   if (cmp) return <Panel title={L("Comparar dos fechas", "Compare two dates")}><DateCompare sat={allSat} all={all} cur={cur} onClose={() => setCmp(false)} /></Panel>;
@@ -316,9 +321,16 @@ function SatellitePanel({ obs, all, cur, focus }: { obs: Observation[]; all: Obs
   const fIn = fp && fp[0] > 0.02 && fp[0] < 0.98 && fp[1] > 0.02 && fp[1] < 0.98;
   const isLine = o.variable === "linea_costa" || base?.variable === "linea_costa";
   return <Panel title={<>{L("Vista satelital", "Satellite view")}<InfoTip term="sentinel" /></>} meta={`${o.origin === "sentinel2" ? "Sentinel-2" : o.origin === "sentinel1" ? L("Sentinel-1 (radar)", "Sentinel-1 (radar)") : L("Imagen", "Image")} · ${dia(otime(o))}`} note={gapNote(otime(o), cur, "imagen")}>
-    <div className="tl-sat"><div className={`tl-sat-in zm-frame${t && t.ks > 1 ? " zoomed" : ""}`} ref={frame as (n: HTMLDivElement | null) => void}>
+    <div className="tl-view" role="group" aria-label={L("Qué se ve en el recuadro", "What the box shows")}>
+      <button type="button" className="btn xs" aria-pressed={view === "sat"} onClick={() => setView("sat")}>{L("Vista satelital", "Satellite view")}</button>
+      <button type="button" className="btn xs" aria-pressed={view === "base"} onClick={() => setView("base")}>{L("Vista base", "Base view")}</button>
+      <button type="button" className="btn xs tl-view-lab" aria-pressed={labels && view === "sat"} disabled={view !== "sat"} title={view !== "sat" ? L("La vista base ya trae sus etiquetas", "The base view already has its labels") : undefined} onClick={() => setLabels(!labels)}>{L("Etiquetas", "Labels")}</button>
+    </div>
+    <div className="tl-sat"><div className={`tl-sat-in zm-frame${t && t.ks > 1 ? " zoomed" : ""}`} ref={(n) => { (frame as (n: HTMLDivElement | null) => void)(n); if (n && Math.abs(n.clientWidth - px) > 40) setPx(n.clientWidth); }}>
       <div className="zm-inner" style={style}>
-        {src ? <img src={src} draggable={false} alt={L(`Imagen satelital del ${dia(otime(o))}`, `Satellite image from ${dia(otime(o))}`)} /> : <Ph src={src} />}
+        {src ? <img src={src} draggable={false} style={view === "base" ? { visibility: "hidden" } : undefined} alt={L(`Imagen satelital del ${dia(otime(o))}`, `Satellite image from ${dia(otime(o))}`)} /> : <Ph src={src} />}
+        {src && b && t && view === "base" && <BaseTiles e={b} ks={t.ks} uc={t.uc} vc={t.vc} px={px} template={BASE_TILES} />}
+        {src && b && t && view === "sat" && labels && <BaseTiles e={b} ks={t.ks} uc={t.uc} vc={t.vc} px={px} template={LABEL_TILES} className="labels" />}
         {src && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           {base && base !== o && proj(base.geometry) && <polyline className="l-base" points={proj(base.geometry)!} vectorEffect="non-scaling-stroke" />}
           {proj(o.geometry) && <polyline className="l-cur" points={proj(o.geometry)!} vectorEffect="non-scaling-stroke" />}
@@ -329,6 +341,8 @@ function SatellitePanel({ obs, all, cur, focus }: { obs: Observation[]; all: Obs
       {src && <ZoomControls />}
       {src && isLine && <div className="tl-legend"><span><i className="sw-cur" />{L("orilla en", "shoreline in")} {new Date(otime(o)).getUTCFullYear()}</span>{base && base !== o && <span><i className="sw-base" />{L("orilla en", "shoreline in")} {new Date(otime(base)).getUTCFullYear()}</span>}</div>}
     </div></div>
+    {view === "base" && <p className="tl-view-note">{L("Mapa actual: muestra el lugar como está dibujado hoy, no como estaba en la fecha elegida.", "Current map: it shows the place as it is drawn today, not as it was on the chosen date.")} <span>{BASE_ATTRIB}</span></p>}
+    {view === "sat" && labels && <p className="tl-view-note"><span>{LABEL_ATTRIB}</span></p>}
     {allSat.length > 1 && <div className="tl-sat-tools"><button className="btn xs" onClick={() => setCmp(true)}>⇆ {L("Comparar dos fechas con deslizador", "Compare two dates with a slider")}</button></div>}
   </Panel>;
 }
