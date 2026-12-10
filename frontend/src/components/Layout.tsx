@@ -1,10 +1,10 @@
-import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth, useRefresh, useTime } from "../context";
 import { DOMAIN, LEVEL } from "../labels";
 import type { Alert, Area, Summary } from "../types";
-import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, BookOpen, Waves, CloudLightning, Shapes, type LucideIcon } from "lucide-react";
+import { MapPinPlus, Bell, Building2, Camera, Database, LayoutGrid, LogOut, Map as MapIcon, Moon, Mountain, Search, ShieldCheck, SquareStack, Sprout, Sun, TriangleAlert, Waypoints, Sigma, UserRound, Users, Info, BookOpen, Waves, CloudLightning, Shapes, ArrowRight, type LucideIcon } from "lucide-react";
 import { useTheme } from "../theme";
 import { L, lang } from "../i18n";
 import Logo from "./Logo";
@@ -78,15 +78,27 @@ export default function Layout({ children }: { children: ReactNode }) {
     if (isAdmin) api.get<{ active: boolean; pending_roles: string[] }[]>("/users").then((u) => setPendingPeople(u.filter((x) => x.active && x.pending_roles.length).length)).catch(() => setPendingPeople(0));
   }, [tick, isAdmin]);
 
+  const [searching, setSearching] = useState(false);
+  const searchBox = useRef<HTMLFormElement>(null);
   const search = async (e: FormEvent) => {
     e.preventDefault();
     if (!q.trim()) return;
+    setSearching(true);
     const areas = await api.get<Area[]>(`/areas?q=${encodeURIComponent(q)}`).catch(() => []);
     try {
       const places = await api.get<{ name: string; lat: number; lon: number }[]>(`/geocode?q=${encodeURIComponent(q)}`);
       setResults({ areas, places });
     } catch (err) { setResults({ areas, places: [], error: (err as Error).message }); }
+    finally { setSearching(false); }
   };
+  // La lista de resultados se cierra al elegir, al tocar fuera o con Esc; no al mover el mouse.
+  useEffect(() => {
+    if (!results) return;
+    const out = (e: PointerEvent) => { if (!searchBox.current?.contains(e.target as Node)) setResults(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setResults(null); };
+    document.addEventListener("pointerdown", out); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
+  }, [results]);
 
   return <div className={`shell ${menu ? "menu-open" : ""}`}>
     <div className="status-strip" role="status">
@@ -102,10 +114,11 @@ export default function Layout({ children }: { children: ReactNode }) {
       <Link to="/" className="brand" aria-label={L("SAT-GRD, inicio", "SAT-GRD, home")}><Logo size={32} /></Link>
       {/* El nombre de la organización solo se muestra si es otro distinto del sistema; no hay varias entre las cuales elegir. */}
       {org && org.replace(/[\s·-]/g, "").toUpperCase() !== "SATGRD" && <span className="org" title={L("Organización", "Organization")}>{org}</span>}
-      <form className="search" onSubmit={search} role="search">
+      <form ref={searchBox} className="search" onSubmit={search} role="search">
         <Search size={15} className="search-ico" aria-hidden />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("Buscar área, lugar o «lat, lon»", "Search area, place or “lat, lon”")} aria-label={L("Búsqueda global", "Global search")} />
-        {results && <div className="dropdown" onMouseLeave={() => setResults(null)}>
+        <button type="submit" className="search-go" disabled={searching} aria-label={L("Buscar", "Search")}><span className="search-go-t">{searching ? L("Buscando…", "Searching…") : L("Buscar", "Search")}</span><ArrowRight size={16} className="search-go-i" aria-hidden /></button>
+        {results && <div className="dropdown">
           {results.areas.length > 0 && <><h4>{L("Áreas", "Areas")}</h4>{results.areas.slice(0, 6).map((a) => <button type="button" key={a.id} onClick={() => { setResults(null); nav(`/areas/${a.id}`); }}>{a.code} · {a.name}</button>)}</>}
           <h4>{L("Lugares", "Places")}</h4>
           {results.error ? <p className="muted small">{results.error}</p> : results.places.length === 0 ? <p className="muted small">{L("Sin resultados", "No results")}</p> :

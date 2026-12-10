@@ -61,7 +61,10 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .login-card h1 .logo-word { font-size: 1.5rem; }
 .org { color: var(--ink2); max-width: 210px; font-size: .84rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 10px; border-left: 1px solid var(--line2); }
 .search { position: relative; flex: 1; max-width: 440px; }
-.search input { width: 100%; background: var(--bg2); padding-left: 32px; }
+.search input { width: 100%; background: var(--bg2); padding-left: 32px; padding-right: 86px; }
+.search-go { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 4px 12px; border-radius: 6px; border: 1px solid var(--info); background: var(--info); color: var(--bg); font: 600 .82rem var(--sans, inherit); cursor: pointer; }
+.search-go:hover { filter: brightness(1.1); }
+.search-go:disabled { opacity: .7; cursor: progress; }
 .search .search-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .btn.icon { padding: 6px; border-radius: 8px; position: relative; color: var(--ink2); }
 .btn.icon:hover { color: var(--brand); background: var(--raise); }
@@ -894,3 +897,17 @@ g[transform] > .v-label { fill: var(--ink2); }
 .evo-year:hover, .evo-year.on { border-color: var(--info); background: color-mix(in srgb, var(--info) 16%, var(--panel2)); transform: translateY(-1px); }
 .evo-year[aria-pressed=true] { box-shadow: 0 0 0 2px var(--info) inset; }
 .evo-year:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.search-go { display: inline-flex; align-items: center; gap: 4px; }
+.search-go-i { display: none; }
+@media (max-width: 760px) {
+  .search input { padding-right: 40px; }
+  .search-go { padding: 4px 7px; }
+  .search-go-t { display: none; }
+  .search-go-i { display: block; }
+}
+@media (max-width: 760px) {
+  /* En el celular el buscador va en su propia fila, a todo el ancho, para que se pueda escribir. */
+  .shell { grid-template-rows: 36px auto 1fr; }
+  .topbar { flex-wrap: wrap; row-gap: 8px; min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
+  .topbar .search { order: 10; flex: 1 1 100%; max-width: none; }
+}
