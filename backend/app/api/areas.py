@@ -192,7 +192,13 @@ def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db:
         _apply_geometry(area, data.pop("geometry"))
     if "indicators" in data and data["indicators"] is not None:
         _check_indicators(data["indicators"])
+    if "domain" in data and data["domain"] != area.domain and "indicators" not in data:
+        # Al cambiar de dominio se suman los indicadores propios del nuevo; los que ya tenía se conservan,
+        # para no perder la serie de lo que se venía midiendo.
+        data["indicators"] = list(dict.fromkeys([*(area.indicators or []), *default_indicators_for(data["domain"])]))
     for k, v in data.items():
+        if getattr(area, k) == v:
+            continue
         changes[k] = {"antes": str(getattr(area, k)), "despues": str(v)}
         setattr(area, k, v)
     if {"geometria_anterior", "name", "domain"} & changes.keys():
@@ -215,10 +221,17 @@ def restore_area(area_id: str, user: User = Depends(admin_only), db: Session = D
 
 
 @router.delete("/{area_id}", status_code=204)
-def archive_area(area_id: str, user: User = Depends(admin_only), db: Session = Depends(get_db)):
+def archive_area(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Borra el área de la vista. Lo puede hacer quien la creó o la administración.
+
+    No se eliminan los registros: el área, sus fotos (también las que tomaron otras personas) y su cadena firmada se
+    conservan archivados, y la administración puede restaurarla desde «Áreas archivadas»."""
     area = get_area(db, user, area_id)
+    if "administrador" not in user.roles and area.created_by != user.id:
+        raise HTTPException(403, "Solo quien creó el área o la administración pueden borrarla")
     area.archived = True
-    audit(db, user, "area", area.id, "archivada", area_id=area.id)
+    audit(db, user, "area", area.id, "archivada", area_id=area.id,
+          por="creador" if area.created_by == user.id else "administracion")
     db.commit()
 
 

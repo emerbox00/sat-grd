@@ -540,6 +540,7 @@
      "áreas"
     ],
     "summary": "Archive Area",
+    "description": "Borra el área de la vista. Lo puede hacer quien la creó o la administración.\n\nNo se eliminan los registros: el área, sus fotos (también las que tomaron otras personas) y su cadena firmada se\nconservan archivados, y la administración puede restaurarla desde «Áreas archivadas».",
     "operationId": "archive_area_api_areas__area_id__delete",
     "security": [
      {
@@ -5557,6 +5558,17 @@
      "is_simulated": {
       "type": "boolean",
       "title": "Is Simulated"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
      },
      "created_at": {
       "type": "string",

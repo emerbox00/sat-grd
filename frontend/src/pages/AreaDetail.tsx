@@ -59,12 +59,14 @@ export default function AreaDetail() {
 }
 
 function Ficha({ a, onChange, cat }: { a: Area; onChange: () => void; cat: Record<string, Indicator> }) {
-  const { canWrite, user } = useAuth();
+  const { canWrite, user, isAdmin } = useAuth();
   const nav = useNavigate();
   const notice = useNotice();
   const [edit, setEdit] = useState(false);
   const [mode, setMode] = useState<DrawMode>(null);
-  const [f, setF] = useState({ name: a.name, responsible: a.responsible, purpose: a.purpose, periodicity_days: a.periodicity_days ?? "", country: a.country, admin_location: a.admin_location, observation_type: a.observation_type });
+  // Borrar el área: quien la creó o la administración.
+  const canDelete = isAdmin || (!!user && a.created_by === user.id);
+  const [f, setF] = useState({ domain: a.domain, name: a.name, responsible: a.responsible, purpose: a.purpose, periodicity_days: a.periodicity_days ?? "", country: a.country, admin_location: a.admin_location, observation_type: a.observation_type });
   const save = async (body: Record<string, unknown>) => {
     try { await api.patch(`/areas/${a.id}`, body); notice.ok(L("Cambios guardados y registrados en el historial", "Changes saved and recorded in the history")); setEdit(false); onChange(); }
     catch (e) { notice.err((e as Error).message); }
@@ -75,6 +77,8 @@ function Ficha({ a, onChange, cat }: { a: Area; onChange: () => void; cat: Recor
       {notice.node}
       <Card title={L("Identificación", "Identification")} actions={canWrite && <button className="btn sm" onClick={() => setEdit(!edit)}>{edit ? L("Cancelar", "Cancel") : L("Editar metadatos", "Edit metadata")}</button>}>
         {edit ? <form onSubmit={(e) => { e.preventDefault(); save({ ...f, periodicity_days: f.periodicity_days ? +f.periodicity_days : null }); }}>
+          <Field label={L("Dominio", "Domain")} hint={f.domain !== a.domain ? L("Al cambiar el dominio se agregan los indicadores del nuevo; los que ya tenía se conservan para no perder su serie. El cambio queda en el historial.", "Changing the domain adds the new domain's indicators; the existing ones are kept so their series is not lost. The change is recorded in the history.") : undefined}>
+            <select value={f.domain} onChange={(e) => setF({ ...f, domain: e.target.value })}>{Object.entries(DOMAIN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           {(["name", "observation_type", "country", "admin_location", "responsible"] as const).map((k) =>
             <Field key={k} label={{ name: L("Nombre", "Name"), observation_type: L("Tipo de observación", "Observation type"), country: L("País", "Country"), admin_location: L("Localización administrativa", "Administrative location"), responsible: L("Responsable", "Owner") }[k]}>
               <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}
@@ -108,7 +112,10 @@ function Ficha({ a, onChange, cat }: { a: Area; onChange: () => void; cat: Recor
         <ul className="plain small">{a.indicators.map((c) => <li key={c}>{cat[c]?.name ?? c} <span className="muted">({c})</span></li>)}</ul>
       </Card>
       <Availability a={a} />
-      {user?.role === "admin" && <button className="btn danger sm" onClick={async () => { if (confirm(L("¿Archivar el área? Dejará de mostrarse, pero se conserva su historial.", "Archive the area? It will no longer be shown, but its history is kept."))) { await api.del(`/areas/${a.id}`); nav("/areas"); } }}>{L("Archivar área", "Archive area")}</button>}
+      {canDelete && <button className="btn danger sm" onClick={async () => {
+        if (!confirm(L(`¿Borrar «${a.name}»? Dejará de aparecer para todas las personas. Sus fotos y su cadena de registros no se destruyen: quedan guardadas y la administración puede restaurar el área.`, `Delete “${a.name}”? It will stop showing for everyone. Its photos and chain of records are not destroyed: they are kept and the administration can restore the area.`))) return;
+        try { await api.del(`/areas/${a.id}`); nav("/areas"); } catch (e) { notice.err((e as Error).message); }
+      }}>{L("Borrar área", "Delete area")}</button>}
     </div>
     <Card title={L("Mapa del área", "Area map")} actions={canWrite && <div className="row gap">
       {([["polygon", L("Redibujar polígono", "Redraw polygon")], ["line", L("Redibujar línea", "Redraw line")], ["point", L("Mover punto", "Move point")]] as const).map(([k, l]) =>

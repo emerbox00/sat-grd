@@ -214,3 +214,8 @@ Seis funciones nuevas, elegidas después de comparar SAT-GRD con Copernicus Brow
 - La gráfica de la orilla está a escala real por defecto (1:1: un metro hacia el mar mide lo mismo que un metro a lo largo de la costa, como en un plano) y sin suavizar. La leyenda de los años son botones: al pasar el cursor (o tocar, en el celular) se resalta la curva de ese año. El PDF la dibuja a escala real.
 - La misma gráfica aparece en VERIFICAR (sale de la parte firmada del expediente) y en el PDF, sección 6. Para eso el análisis de la orilla guarda la distancia de cada perfil (`perfil_m`); el formato del expediente pasa a 1.4. El cálculo está en `frontend/src/evolution.ts` y `backend/app/services/evolution.py`, probados con el mismo archivo de ejemplo.
 - Hallazgo en Palomino: la mediana de los perfiles muestra retroceso en la mayor parte de la costa, mientras que el titular, que usa el promedio, dice que la orilla está más afuera. El promedio lo arrastran los perfiles de la desembocadura del río. Pendiente decidir si el titular usa la mediana.
+
+## Propiedad de las áreas y cambio de dominio (9 de diciembre de 2026)
+
+- Quien creó un área puede borrarla, igual que la administración (antes solo la administración). Borrar la saca de todas las listas y mapas, pero no destruye sus fotos, que pueden ser de otras personas, ni su cadena firmada: queda archivada y la administración la puede restaurar. La bitácora registra si la borró quien la creó o la administración.
+- El dominio de un área se puede cambiar desde «Editar metadatos». Al cambiarlo se suman los indicadores del nuevo dominio y se conservan los anteriores. El cambio queda en la bitácora y en la cadena del área.

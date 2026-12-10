@@ -99,6 +99,15 @@ export const GUIDE: GuideSection[] = [
           "If someone already created an area at the same site, the system warns you before saving. It is better to add photos to that area than to have two."),
       },
       {
+        id: "editar-area", h: L("Cambiar el dominio o borrar un área", "Change the domain or delete an area"),
+        p: [
+          L("En la pestaña «Ficha técnica» de un área, «Editar metadatos» permite cambiar el nombre, el dominio y los demás datos. Si cambia el dominio, el área suma los indicadores del nuevo y conserva los que ya tenía, para no perder lo medido. El cambio queda en el historial con su nombre.",
+            "In an area's “Technical sheet” tab, “Edit metadata” lets you change the name, the domain and the other details. If you change the domain, the area adds the new domain's indicators and keeps the ones it had, so nothing already measured is lost. The change stays in the history with your name."),
+          L("Quien creó el área, y la administración, ven al final de la ficha el botón «Borrar área». Borrar la quita de todas las listas y mapas, pero no destruye sus fotos ni su cadena de registros, que pueden ser de otras personas: quedan guardadas y la administración puede restaurar el área desde «Áreas archivadas».",
+            "Whoever created the area, and the administration, see the “Delete area” button at the end of the sheet. Deleting removes it from every list and map, but does not destroy its photos or chain of records, which may belong to other people: they are kept and the administration can restore the area from “Archived areas”."),
+        ],
+      },
+      {
         id: "pasado", h: L("Analizar el pasado", "Analyze the past"), img: "analizar-pasado",
         alt: L("Ventana para pedir el análisis del pasado", "Window to request the analysis of the past"),
         p: [

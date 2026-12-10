@@ -165,6 +165,7 @@ class AreaOut(ORM):
     source_codes: list[str]
     baseline: dict
     is_simulated: bool
+    created_by: str | None = None
     created_at: UTCDateTime
     updated_at: UTCDateTime
     metrics: dict | None = None
