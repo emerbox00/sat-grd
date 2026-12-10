@@ -3,7 +3,7 @@
   "base": ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"],
   "dominios": {
     "infraestructura": {"indicadores": ["GES-DIAS-INSPECCION", "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL"], "complementarias": ["dem"]},
-    "geodinamica": {"indicadores": ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL"], "complementarias": ["dem", "meteo"]},
+    "geodinamica": {"indicadores": ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "GEO-SENALES-CAMPO"], "complementarias": []},
     "hidrologia": {"indicadores": ["HID-DESPL-COSTA", "HID-TASA-COSTA", "HID-CAMBIO-SUP-AGUA"], "complementarias": ["meteo"]},
     "riesgos": {"indicadores": ["RIE-SUP-AFECTADA", "RIE-CAMBIO-SUP-AFECTADA"], "complementarias": ["meteo", "dem"]},
     "agricultura": {"indicadores": ["AGR-NDVI", "AGR-NDVI-DELTA"], "complementarias": ["meteo"]},
@@ -19,6 +19,7 @@
     "RIE-SUP-AFECTADA": ["sentinel2", "manual"], "RIE-CAMBIO-SUP-AFECTADA": ["sentinel2", "manual"],
     "AGR-NDVI": ["sentinel2"], "AGR-NDVI-DELTA": ["sentinel2"],
     "URB-CAMBIO-SUP-EDIFICADA": ["sentinel2"],
-    "EST-ANOM-NDVI": ["sentinel2"], "EST-ANOM-AGUA": ["sentinel2"], "EST-ANOM-AGUA-RADAR": ["sentinel1_rtc"], "EST-ANOM-SUELO": ["sentinel2"]
+    "EST-ANOM-NDVI": ["sentinel2"], "EST-ANOM-AGUA": ["sentinel2"], "EST-ANOM-AGUA-RADAR": ["sentinel1_rtc"], "EST-ANOM-SUELO": ["sentinel2"],
+    "GEO-PENDIENTE": ["dem"], "GEO-LLUVIA-ACUM": ["meteo"], "GEO-SENALES-CAMPO": ["manual"]
   }
 }

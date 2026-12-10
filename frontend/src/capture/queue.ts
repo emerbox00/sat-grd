@@ -4,7 +4,7 @@ import { api, ApiError, token } from "../api";
 
 export interface Capture {
   client_uuid: string; area_id: string; area_name: string; captured_at: string; lat: string; lon: string;
-  accuracy: string; note: string; distance?: string; relation?: string; inspection_id?: string; inspection_code?: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
+  accuracy: string; note: string; distance?: string; signals?: string; relation?: string; inspection_id?: string; inspection_code?: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
   record_hash: string; device_info: string; status: "pendiente" | "enviada" | "error";
   error?: string; server?: { received_at?: string; hash_coincide?: boolean; marcas?: string[]; duplicado?: boolean; observation_id?: string; inspeccion?: { codigo: string; distancia_m?: number | null; dentro?: boolean | null; error?: string } | null };
 }
@@ -63,6 +63,7 @@ export async function syncPending(onProgress?: () => void): Promise<SyncResult> 
       f.append("device_record_hash", c.record_hash);
       f.append("distance", c.distance ?? "");
       f.append("relation", c.relation ?? "");
+      if (c.signals && c.area_id) f.append("signals", c.signals);
       if (c.inspection_id && c.area_id) f.append("inspection_id", c.inspection_id);
       try {
         if (!c.area_id) {

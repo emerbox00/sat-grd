@@ -379,6 +379,7 @@ function Indicators({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
   };
   return <div>
     {notice.node}
+    {res.data && <LandslideCard results={res.data} />}
     <div className="row between"><p className="muted small">{L("Último cálculo", "Latest calculation")}: {res.data?.[0] ? fmtDate(res.data[0].computed_at, true) : "—"}. {L("Cada valor enlaza con sus observaciones de origen.", "Each value links to its source observations.")}</p>
       {canWrite && <button className="btn primary sm" onClick={run}>{L("Ejecutar análisis", "Run analysis")}</button>}</div>
     {res.loading ? <Loading /> : !res.data?.length ? <Empty>{L("Sin resultados. Ejecute el análisis.", "No results. Run the analysis.")}</Empty> :
@@ -390,7 +391,7 @@ function Indicators({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
             <td className="small">{i ? CATEGORY[i.category] : ""}</td>
             <td><ResultBadge s={r.status} /></td>
             <td>{r.value !== null ? <><b>{fmtNum(r.value, 5)}</b> {r.unit}{r.uncertainty !== null && <span className="muted"> ± {fmtNum(r.uncertainty, 3)}</span>}</> : "—"}</td>
-            <td>{fmtNum(r.reference_value)}</td><td className="small">{r.status === "datos_insuficientes" ? "—" : NATURE[r.nature]}</td><td className="small">{fmtDate(r.measured_at)}</td>
+            <td>{fmtNum(r.reference_value)}</td><td className="small">{r.status === "datos_insuficientes" || r.status === "no_aplica" ? "—" : NATURE[r.nature]}</td><td className="small">{fmtDate(r.measured_at)}</td>
             <td className="small"><code>{r.method_version}</code></td>
             <td><button className="btn xs" onClick={() => setOpen(open === r.indicator_code ? null : r.indicator_code)}>{open === r.indicator_code ? L("Cerrar", "Close") : L("Detalle", "Detail")}</button></td>
           </tr>,
@@ -398,6 +399,8 @@ function Indicators({ a, cat }: { a: Area; cat: Record<string, Indicator> }) {
             <div className="grid-2">
               <div className="small">
                 {i && <><p><b>{L("Fórmula:", "Formula:")}</b> {i.formula}</p><p><b>{L("Método:", "Method:")}</b> {i.method} · <b>{L("Fuente:", "Source:")}</b> {i.source}</p><p><b>{L("Incertidumbre:", "Uncertainty:")}</b> {i.uncertainty}</p><p><b>{L("Limitaciones:", "Limitations:")}</b> {i.limitations}</p><p><b>{L("Requisitos:", "Requirements:")}</b> {i.requirements}</p></>}
+                {typeof r.details.resumen === "string" && <p className="det-sum">{r.details.resumen as string}</p>}
+                {typeof r.details.motivo === "string" && <p className="det-sum">{r.details.motivo as string}</p>}
                 {Object.keys(r.details).length > 0 && <pre className="json">{JSON.stringify(r.details, null, 2)}</pre>}
                 <p><b>{L("Observaciones de origen:", "Source observations:")}</b> {r.input_observation_ids.map((x) => <code key={x}>{x.slice(0, 8)} </code>)}</p>
               </div>
@@ -592,5 +595,30 @@ export function Exports({ a }: { a: Area }) {
         <button className="btn sm" onClick={() => dl(`/areas/${a.id}/export/geojson`, `${a.code}.geojson`)}>{L("Geometrías (GeoJSON)", "Geometries (GeoJSON)")}</button>
       </div>
     </Card>
+  </div>;
+}
+
+/** Resumen de las condiciones favorables a deslizamiento, en palabras. Solo aparece si el área sigue la lluvia. */
+function LandslideCard({ results }: { results: IndicatorResult[] }) {
+  const by = Object.fromEntries(results.map((r) => [r.indicator_code, r]));
+  const rain = by["GEO-LLUVIA-ACUM"], slope = by["GEO-PENDIENTE"], sig = by["GEO-SENALES-CAMPO"];
+  if (!rain && !sig) return null;
+  const reasons: string[] = [];
+  if (rain?.status === "ok" && (rain.value ?? 0) >= 1) reasons.push(L(`llueve más de lo habitual aquí (${fmtNum(rain.value, 2)} veces lo que es alto)`, `more rain than usual here (${fmtNum(rain.value, 2)} times what counts as high)`));
+  if (sig?.status === "ok" && (sig.value ?? 0) >= 1) reasons.push(L(`la gente reportó ${sig.value} ${sig.value === 1 ? "señal" : "señales"} en campo`, `people reported ${sig.value} ${sig.value === 1 ? "sign" : "signs"} in the field`));
+  const fc = rain?.status === "ok" ? (rain.details.pronostico_veces_umbral_3d as number | null | undefined) : null;
+  const flat = rain?.status === "no_aplica";
+  const lvl = flat ? "plano" : reasons.length ? "favorable" : rain?.status === "ok" ? "normal" : "sin_dato";
+  const head = { plano: L("Terreno casi plano: no se esperan deslizamientos por lluvia", "Almost flat ground: no rain-triggered landslides expected"),
+    favorable: L("Condiciones favorables a deslizamiento", "Conditions favourable to landslides"),
+    normal: L("Sin condiciones favorables a deslizamiento por ahora", "No conditions favourable to landslides for now"),
+    sin_dato: L("Condiciones de deslizamiento: todavía sin datos", "Landslide conditions: no data yet") }[lvl];
+  return <div className={`ls-card ls-${lvl}`}>
+    <b>{head}</b>
+    {reasons.length > 0 && <p>{L("Porque ", "Because ")}{reasons.join(L(" y ", " and "))}.</p>}
+    {slope?.status === "ok" && <p className="small">{L(`Pendiente media ${fmtNum(slope.value, 3)}°, máxima ${slope.details.max_grados}°.`, `Mean slope ${fmtNum(slope.value, 3)}°, maximum ${slope.details.max_grados}°.`)}
+      {rain?.status === "ok" && <> {L(`Lluvia de los últimos días hasta el ${rain.details.hasta ?? "—"}.`, `Rain of recent days up to ${rain.details.hasta ?? "—"}.`)}</>}</p>}
+    {fc != null && fc >= 1 && lvl !== "plano" && <p className="small">{L("Si se cumple el pronóstico de hoy y mañana, la lluvia de 3 días superaría lo que es alto aquí.", "If today's and tomorrow's forecast holds, 3-day rain would exceed what counts as high here.")}</p>}
+    <p className="small muted">{L("No es un pronóstico de deslizamiento: combina pendiente, lluvia y lo que reporta la gente. Las alertas oficiales son del Servicio Geológico Colombiano, el IDEAM y la UNGRD.", "This is not a landslide forecast: it combines slope, rain and what people report. Official warnings come from the Colombian Geological Survey, IDEAM and UNGRD.")}</p>
   </div>;
 }

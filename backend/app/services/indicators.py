@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable
@@ -364,6 +364,77 @@ def alg_seasonal_anomaly(ctx: Ctx, ind: dict) -> Result:
     )
 
 
+# ---------------------------------------------------------------- deslizamiento (remoción en masa)
+
+def _slope_obs(ctx: Ctx) -> Observation | None:
+    s = ctx.series("pendiente_grados")
+    return s[-1] if s else None
+
+
+def _signal_obs(ctx: Ctx, days: int) -> list[Observation]:
+    since = ctx.now - timedelta(days=days)
+    return [o for o in ctx.series("senales_deslizamiento") if o.acquisition_date >= since]
+
+
+def alg_slope(ctx: Ctx, ind: dict) -> Result:
+    o = _slope_obs(ctx)
+    if o is None:
+        return insufficient("La pendiente se calcula con el modelo de elevación poco después de guardar el área; "
+                            "todavía no hay dato.")
+    d = dict(o.details or {})
+    d["resumen"] = (f"Pendiente media {o.value:g}°, máxima {d.get('max_grados')}°. "
+                    + ("El terreno tiene ladera suficiente para que la lluvia pueda desestabilizarlo."
+                       if d.get("aplica", True) else
+                       f"Terreno casi plano (máxima por debajo de {d.get('umbral_plano_grados', 10):g}°): "
+                       "la lluvia sola no se usa para avisar de deslizamientos aquí."))
+    return Result("ok", o.value, "°", measured_at=o.acquisition_date, inputs=[o.id], details=d)
+
+
+def alg_rain_index(ctx: Ctx, ind: dict) -> Result:
+    s = ctx.series("lluvia_indice")
+    slope = _slope_obs(ctx)
+    flat = slope is not None and not (slope.details or {}).get("aplica", True)
+    signals = _signal_obs(ctx, 90)
+    if flat and not signals:
+        return Result("no_aplica", details={
+            "motivo": "El modelo de elevación muestra un terreno casi plano. Si en el sitio hay un talud o una ladera "
+                      "que el modelo de 90 m no alcanza a ver, marque una señal en CAPTURAR y el indicador se activa.",
+            "pendiente_max_grados": (slope.details or {}).get("max_grados")})
+    if not s:
+        return insufficient("La lluvia se consulta una vez al día; todavía no hay dato para esta área.")
+    o = s[-1]
+    d = dict(o.details or {})
+    d["resumen"] = o.method
+    if flat:
+        d["nota"] = "Terreno casi plano según el modelo, pero hay señales de campo recientes: se sigue la lluvia."
+    age = (ctx.now - o.acquisition_date).days
+    if age > 3:
+        d["aviso"] = f"El último dato de lluvia tiene {age} días."
+    return Result("ok", o.value, "× umbral", measured_at=o.acquisition_date, inputs=[o.id], nature="estimacion", details=d)
+
+
+def alg_field_signals(ctx: Ctx, ind: dict) -> Result:
+    days = int(ind.get("params", {}).get("days", 30))
+    recent = _signal_obs(ctx, days)
+    photos = ctx.series("foto_campo", numeric=False)
+    if not recent and not photos and not ctx.series("senales_deslizamiento"):
+        return insufficient("Todavía no hay fotos de campo en esta área. Al fotografiarla, CAPTURAR pregunta por señales "
+                            "como grietas o árboles inclinados.")
+    seen: dict[str, dict] = {}
+    for o in recent:
+        for c in (o.details or {}).get("senales", []):
+            x = seen.setdefault(c, {"senal": c, "veces": 0, "ultima": None})
+            x["veces"] += 1
+            x["ultima"] = o.acquisition_date.isoformat()
+    from .landslide import SIGNALS
+    lista = [{**x, "nombre": SIGNALS.get(x["senal"], x["senal"])} for x in seen.values()]
+    resumen = ("Sin señales marcadas en los últimos " + str(days) + " días." if not lista else
+               "Señales en los últimos " + str(days) + " días: " + "; ".join(f"{x['nombre']} ({x['veces']})" for x in lista) + ".")
+    return Result("ok", float(len(lista)), "señales", measured_at=recent[-1].acquisition_date if recent else ctx.now,
+                  inputs=[o.id for o in recent], nature="observacion_original",
+                  details={"senales": lista, "ventana_dias": days, "resumen": resumen})
+
+
 ALGORITHMS: dict[str, Callable[[Ctx, dict], Result]] = {
     "area_geometry": alg_area_geometry,
     "length_geometry": alg_length_geometry,
@@ -379,6 +450,9 @@ ALGORITHMS: dict[str, Callable[[Ctx, dict], Result]] = {
     "polygon_area": alg_polygon_area,
     "polygon_area_delta": alg_polygon_area_delta,
     "seasonal_anomaly": alg_seasonal_anomaly,
+    "slope": alg_slope,
+    "rain_index": alg_rain_index,
+    "field_signals": alg_field_signals,
 }
 
 

@@ -73,6 +73,8 @@ satgrd-captura/2
 
 La versión 1 sigue aceptándose para capturas que quedaron en cola antes del cambio. En la cadena, la observación lleva `"relacion_autor": "habitante"` o `"visitante"` (solo si se declaró, para no alterar el contenido de entradas anteriores), y el método lo repite en texto. El expediente nunca incluye el nombre, el correo ni el teléfono de quien tomó la foto.
 
+Algunas observaciones calculadas por el sistema llevan además `"detalles"`, un objeto con datos que no caben en valor y unidad: la lluvia por ventana de 3, 7 y 30 días con su umbral local (`lluvia_indice`), las estadísticas de pendiente (`pendiente_grados`) o los códigos de las señales de deslizamiento marcadas en CAPTURAR (`senales_deslizamiento`, enlazada a la foto por `captura_id`). Como `relacion_autor`, solo aparece cuando existe, así que las entradas anteriores conservan su contenido y su hash. Las señales viajan aparte de la foto firmada por el teléfono, pero la nota de la foto las nombra y esa nota sí entra en la firma.
+
 ## Firma
 
 `firma.mensaje` es exactamente (versión 1.1):

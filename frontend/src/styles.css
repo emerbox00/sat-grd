@@ -999,3 +999,10 @@ g[transform] > .v-label { fill: var(--ink2); }
 .dom-icons { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: -2px; }
 .gap-s { gap: 6px; align-items: center; }
 .pick-row .pr-d .mono { white-space: nowrap; font-size: .72rem; opacity: .7; }
+.badge-rs-no_aplica { background: transparent; color: var(--muted); border: 1px solid var(--line2); }
+.det-sum { font-size: .88rem; color: var(--ink); background: var(--panel2, var(--bg2)); border-left: 3px solid var(--brand); padding: 7px 10px; border-radius: 4px; }
+.ls-card { border: 1px solid var(--line2); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
+.ls-card p { margin: 4px 0 0; }
+.ls-card.ls-favorable { border-left-color: var(--prev); background: rgba(245, 158, 11, .07); }
+.ls-card.ls-normal { border-left-color: var(--ok); }
+

@@ -122,7 +122,17 @@ def overlapping_areas(body: OverlapIn, user: User = Depends(current_user), db: S
 def post_area(body: AreaIn, user: User = Depends(writer), db: Session = Depends(get_db)):
     area = create_area(db, user, body)
     db.commit()
+    _prepare_landslide(area)
     return area_out(db, area, detail=True)
+
+
+def _prepare_landslide(area: Area) -> None:
+    """Si el área sigue pendiente o lluvia, se calculan enseguida en segundo plano (no en las pruebas)."""
+    from ..config import settings
+    from ..services import landslide
+
+    if settings.scheduler_enabled and set(area.indicators or []) & {landslide.IND_SLOPE, landslide.IND_RAIN}:
+        landslide.prepare_in_background(area.id)
 
 
 class ImportIn(BaseModel):
@@ -193,6 +203,11 @@ def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db:
     if "geometry" in data:
         changes["geometria_anterior"] = area.geometry
         _apply_geometry(area, data.pop("geometry"))
+        # La pendiente era de la geometría anterior: se descarta para que se calcule de nuevo.
+        for o in db.scalars(select(Observation).where(Observation.area_id == area.id,
+                                                      Observation.variable == "pendiente_grados",
+                                                      Observation.superseded.is_(False))):
+            o.superseded = True
     if "indicators" in data and data["indicators"] is not None:
         _check_indicators(data["indicators"])
     if "domain" in data and data["domain"] != area.domain and "indicators" not in data:
@@ -209,6 +224,7 @@ def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db:
     audit(db, user, "area", area.id, "editada", area_id=area.id, cambios=changes)
     run_analysis(db, area, "edicion_area", user.id)
     db.commit()
+    _prepare_landslide(area)
     return area_out(db, area, detail=True)
 
 

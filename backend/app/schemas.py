@@ -232,6 +232,7 @@ class ObservationOut(ORM):
     version: int
     supersedes_id: str | None
     superseded: bool
+    details: dict | None = None
     is_simulated: bool
     origin: str = "web"
     received_at: UTCDateTime | None = None

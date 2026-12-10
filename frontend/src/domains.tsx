@@ -26,7 +26,7 @@ export const DOMAIN_INFO: Record<string, { def: string; sigue: string }> = {
   },
   geodinamica: {
     def: L("Laderas, taludes y suelos que se deslizan, se hunden o se agrietan.", "Hillsides, slopes and ground that slide, sink or crack."),
-    sigue: L("En un terreno inestable se mide cuántos centímetros se ha movido y si el movimiento se está acelerando.", "On unstable ground, SAT-GRD measures how many centimetres it has moved and whether the movement is speeding up."),
+    sigue: L("En un terreno inestable se mide cuánto se ha movido y si el movimiento se acelera. También se sigue, día a día, si llueve más de lo habitual sobre una ladera y si la gente ve grietas u otras señales.", "On unstable ground, SAT-GRD measures how far it has moved and whether the movement is speeding up. It also follows, day by day, whether more rain than usual falls on a slope and whether people see cracks or other signs."),
   },
   hidrologia: {
     def: L("Orillas, playas, ríos, ciénagas y cuerpos de agua.", "Shorelines, beaches, rivers, wetlands and water bodies."),
@@ -54,7 +54,7 @@ export const DOMAIN_INFO: Record<string, { def: string; sigue: string }> = {
 export const BASE_IND = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA"];
 export const DOMAIN_REC: Record<string, { ind: string[]; comp: string[] }> = {
   infraestructura: { ind: ["GES-DIAS-INSPECCION", "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL"], comp: ["dem"] },
-  geodinamica: { ind: ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL"], comp: ["dem", "meteo"] },
+  geodinamica: { ind: ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "GEO-SENALES-CAMPO"], comp: [] },
   hidrologia: { ind: ["HID-DESPL-COSTA", "HID-TASA-COSTA", "HID-CAMBIO-SUP-AGUA"], comp: ["meteo"] },
   riesgos: { ind: ["RIE-SUP-AFECTADA", "RIE-CAMBIO-SUP-AFECTADA"], comp: ["meteo", "dem"] },
   agricultura: { ind: ["AGR-NDVI", "AGR-NDVI-DELTA"], comp: ["meteo"] },
@@ -74,6 +74,7 @@ export const IND_SOURCES: Record<string, string[]> = {
   "AGR-NDVI": ["sentinel2"], "AGR-NDVI-DELTA": ["sentinel2"],
   "URB-CAMBIO-SUP-EDIFICADA": ["sentinel2"],
   "EST-ANOM-NDVI": ["sentinel2"], "EST-ANOM-AGUA": ["sentinel2"], "EST-ANOM-AGUA-RADAR": ["sentinel1_rtc"], "EST-ANOM-SUELO": ["sentinel2"],
+  "GEO-PENDIENTE": ["dem"], "GEO-LLUVIA-ACUM": ["meteo"], "GEO-SENALES-CAMPO": ["manual"],
 };
 
 /** Qué mide cada indicador, en una línea y sin jerga. */
@@ -99,6 +100,9 @@ export const IND_PLAIN: Record<string, string> = {
   "EST-ANOM-AGUA": L("Si el agua de este mes es rara para la época del año.", "Whether this month's water is unusual for the time of year."),
   "EST-ANOM-AGUA-RADAR": L("Lo mismo, visto por el radar, que funciona con nubes.", "The same, seen by radar, which works through clouds."),
   "EST-ANOM-SUELO": L("Si hay más suelo desnudo de lo normal para la época.", "Whether there is more bare ground than usual for the season."),
+  "GEO-PENDIENTE": L("Qué tan inclinado es el terreno. Si es casi plano, la lluvia sola no activa avisos de deslizamiento.", "How steep the ground is. If it is almost flat, rain alone does not trigger landslide warnings."),
+  "GEO-LLUVIA-ACUM": L("Si la lluvia de los últimos 3, 7 o 30 días es más de lo que suele caer aquí. Es lo que más dispara deslizamientos.", "Whether the rain of the last 3, 7 or 30 days is more than usually falls here. It is the most common landslide trigger."),
+  "GEO-SENALES-CAMPO": L("Grietas, árboles inclinados o agua que brota, marcados por la gente al tomar fotos.", "Cracks, leaning trees or seeping water, marked by people when taking photos."),
 };
 
 /** Qué es cada fuente y su principal límite, dicho para quien no conoce los satélites. */
@@ -153,3 +157,13 @@ export function DomainPicker({ value, onChange, label }: { value: string; onChan
     <p className="dom-def"><DomainIcon domain={value} />{DOMAIN_INFO[value]?.def}</p>
   </div>;
 }
+
+/** Señales de deslizamiento que CAPTURAR pregunta en las áreas que siguen GEO-SENALES-CAMPO (mismos códigos que landslide.SIGNALS). */
+export const LANDSLIDE_SIGNALS: [string, string][] = [
+  ["grietas_suelo", L("Grietas nuevas en el suelo", "New cracks in the ground")],
+  ["grietas_obras", L("Grietas en muros, vías o andenes", "Cracks in walls, roads or sidewalks")],
+  ["inclinados", L("Árboles, postes o cercas inclinados", "Leaning trees, poles or fences")],
+  ["agua_brota", L("Agua que brota donde antes no salía", "Water seeping where it did not before")],
+  ["escalon", L("Hundimiento o escalón en el terreno", "Sunken ground or a step in the terrain")],
+  ["caida_material", L("Caída de piedras o tierra", "Falling rocks or soil")],
+];

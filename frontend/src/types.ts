@@ -36,7 +36,7 @@ export interface Indicator {
 }
 
 export interface IndicatorResult {
-  id: string; run_id: string; indicator_code: string; status: "ok" | "datos_insuficientes" | "requiere_validacion";
+  id: string; run_id: string; indicator_code: string; status: "ok" | "datos_insuficientes" | "requiere_validacion" | "no_aplica";
   value: number | null; unit: string; uncertainty: number | null; nature: string; method_version: string;
   input_observation_ids: string[]; reference_value: number | null; measured_at: string | null;
   details: Record<string, unknown>; computed_at: string;

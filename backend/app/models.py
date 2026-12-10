@@ -170,6 +170,8 @@ class Observation(Base):
     author_relation: Mapped[str] = mapped_column(String(20), default="")  # habitante | visitante | "" (no declarada)
     device_record_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     integrity_flags: Mapped[list] = mapped_column(JSON, default=list)
+    # Datos estructurados que no caben en valor y unidad (p. ej., lluvia por ventana con su umbral local).
+    details: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

@@ -82,6 +82,7 @@ def observation_payload(o: Observation) -> dict:
         "marcas_integridad": list(o.integrity_flags or []), "simulada": o.is_simulated,
         # Solo si se declaró: así las entradas anteriores conservan su contenido y su hash.
         **({"relacion_autor": o.author_relation} if getattr(o, "author_relation", "") else {}),
+        **({"detalles": o.details} if getattr(o, "details", None) else {}),
     }
 
 

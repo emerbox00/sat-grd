@@ -6077,6 +6077,11 @@
       "type": "string",
       "title": "Inspection Id",
       "default": ""
+     },
+     "signals": {
+      "type": "string",
+      "title": "Signals",
+      "default": ""
      }
     },
     "type": "object",
@@ -6889,6 +6894,18 @@
      "superseded": {
       "type": "boolean",
       "title": "Superseded"
+     },
+     "details": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
      },
      "is_simulated": {
       "type": "boolean",

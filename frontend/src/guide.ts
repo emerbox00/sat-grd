@@ -114,6 +114,17 @@ export const GUIDE: GuideSection[] = [
           "If someone already created an area at the same site, the system warns you before saving. It is better to add photos to that area than to have two."),
       },
       {
+        id: "deslizamiento", h: L("Seguir posibles deslizamientos", "Watch for possible landslides"),
+        p: [
+          L("Las áreas de Geodinámica y terreno siguen tres cosas, además del movimiento medido. Al guardar el área se calcula la pendiente con el modelo de elevación. Cada día se compara la lluvia de los últimos 3, 7 y 30 días con la que solo se supera el 5 % de los días en ese mismo lugar. Y en CAPTURAR, al fotografiar el área, aparece una lista corta de señales: grietas, árboles o postes inclinados, agua que brota, escalones en el terreno o caída de piedras.",
+            "Geodynamics and terrain areas follow three things besides measured movement. When the area is saved, its slope is computed from the elevation model. Every day the rain of the last 3, 7 and 30 days is compared with what is exceeded only 5 % of days at that same place. And in CAPTURE, when photographing the area, a short list of signs appears: cracks, leaning trees or poles, seeping water, steps in the ground or falling rocks."),
+          L("En la pestaña de indicadores, un recuadro dice en palabras si hay condiciones favorables a deslizamiento y por qué. Si el terreno es casi plano, la lluvia sola no activa avisos; una señal marcada en campo los vuelve a activar, porque el modelo de 90 m no ve los taludes pequeños.",
+            "In the indicators tab, a box says in words whether there are conditions favourable to landslides and why. If the ground is almost flat, rain alone does not trigger warnings; a sign marked in the field turns them back on, because the 90 m model cannot see small cuts."),
+        ],
+        tip: L("No es un pronóstico. Sirve para decidir dónde mirar primero. Las alertas oficiales son del Servicio Geológico Colombiano, el IDEAM y la UNGRD. El umbral de lluvia es provisional hasta calibrarlo con deslizamientos registrados en la zona.",
+          "It is not a forecast. It helps decide where to look first. Official warnings come from the Colombian Geological Survey, IDEAM and UNGRD. The rain threshold is provisional until it is calibrated with landslides recorded in the area."),
+      },
+      {
         id: "editar-area", h: L("Editar, archivar o eliminar un área", "Edit, archive or delete an area"),
         p: [
           L("En la lista de Áreas monitoreadas, el botón «Editar» de cada fila abre la ficha técnica del área lista para editar (también se llega con «Editar metadatos» en la pestaña «Ficha técnica»). Allí se puede cambiar el nombre, el dominio y los demás datos. Si cambia el dominio, el área suma los indicadores del nuevo y conserva los que ya tenía, para no perder lo medido. El cambio queda en el historial con su nombre.",

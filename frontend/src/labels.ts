@@ -29,7 +29,7 @@ export const ALERT_TYPE: Record<string, string> = lang === "en" ? { cambio_fisic
   inspeccion_pendiente: "Inspección pendiente", riesgo_elevado: "Riesgo elevado", revision_profesional: "Requiere revisión profesional",
   anomalia_estacional: "Inusual para la temporada",
 };
-export const RESULT_STATUS: Record<string, string> = lang === "en" ? { ok: "Calculated", datos_insuficientes: "Insufficient data", requiere_validacion: "Needs validation" } : { ok: "Calculado", datos_insuficientes: "Datos insuficientes", requiere_validacion: "Requiere validación" };
+export const RESULT_STATUS: Record<string, string> = lang === "en" ? { ok: "Calculated", datos_insuficientes: "Insufficient data", requiere_validacion: "Needs validation", no_aplica: "Does not apply" } : { ok: "Calculado", datos_insuficientes: "Datos insuficientes", requiere_validacion: "Requiere validación", no_aplica: "No aplica" };
 export const NATURE: Record<string, string> = lang === "en" ? { observacion_original: "Original observation", medicion_calculada: "Calculated measurement", estimacion: "Estimate", prediccion: "Prediction", validado: "Validated by specialist" } : {
   observacion_original: "Observación original", medicion_calculada: "Medición calculada", estimacion: "Estimación",
   prediccion: "Predicción", validado: "Validado por especialista",

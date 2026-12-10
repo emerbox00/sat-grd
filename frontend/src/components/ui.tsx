@@ -13,7 +13,7 @@ export const LevelBadge = ({ level }: { level: string }) =>
 export const AlertStatusBadge = ({ s }: { s: string }) => <Badge kind={`st-${s}`}>{ALERT_STATUS[s] ?? s}</Badge>;
 export const PlanStatusBadge = ({ s }: { s: string }) => <Badge kind={`pl-${s}`}>{PLAN_STATUS[s] ?? s}</Badge>;
 export const ResultBadge = ({ s }: { s: string }) =>
-  <Badge kind={`rs-${s}`}>{s === "ok" ? "✓" : s === "requiere_validacion" ? "?" : "∅"} {RESULT_STATUS[s] ?? s}</Badge>;
+  <Badge kind={`rs-${s}`}>{s === "ok" ? "✓" : s === "requiere_validacion" ? "?" : s === "no_aplica" ? "–" : "∅"} {RESULT_STATUS[s] ?? s}</Badge>;
 export const SourceBadge = ({ s }: { s: string }) =>
   <Badge kind={`src-${s}`}>{s === "conectada" ? "●" : s === "sin_verificar" ? "○" : "×"} {SOURCE_STATUS[s] ?? s}</Badge>;
 export const SimBadge = ({ show = true }: { show?: boolean }) =>

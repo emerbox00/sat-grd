@@ -3,7 +3,8 @@
 Mientras el servidor está despierto, un hilo revisa cada SCHEDULER_INTERVAL_MIN minutos:
 - sellar las cadenas que cambiaron (OpenTimestamps), como mucho una vez cada ANCHOR_MIN_HOURS por área;
 - pedir la confirmación en Bitcoin de los sellos pendientes;
-- correr el análisis mensual de las áreas que lo tienen activado y todavía no lo corrieron este mes.
+- correr el análisis mensual de las áreas que lo tienen activado y todavía no lo corrieron este mes;
+- registrar la lluvia del día (y la pendiente si falta) en las áreas que siguen deslizamientos.
 
 Como el plan gratuito de Render duerme el servidor sin visitas, también se puede despertar y pedir una pasada desde
 fuera con POST /api/tareas/ejecutar (cabecera X-Cron-Token). El repositorio trae un flujo de GitHub Actions que lo
@@ -27,7 +28,7 @@ STATE: dict = {"ultima_pasada": None, "resultado": None, "en_curso": False}
 def tick() -> dict:
     """Una pasada completa. Si ya hay una en curso, no hace nada."""
     from ..db import SessionLocal
-    from . import anchors, monthly
+    from . import anchors, landslide, monthly
 
     if not _run_lock.acquire(blocking=False):
         return {"estado": "ya_en_curso"}
@@ -36,7 +37,7 @@ def tick() -> dict:
     try:
         with SessionLocal() as db:
             for name, fn in (("sellos", anchors.seal_all), ("confirmaciones", anchors.upgrade_pending),
-                             ("mensual", monthly.run_due)):
+                             ("mensual", monthly.run_due), ("lluvia", landslide.run_due)):
                 try:
                     out[name] = fn(db)
                 except Exception as exc:  # noqa: BLE001 - una tarea que falla no detiene a las demás
