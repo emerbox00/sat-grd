@@ -91,3 +91,19 @@ def path_for(rel: str) -> Path:
     if settings.storage_dir.resolve() not in p.parents:
         raise UploadError("Ruta de almacenamiento no válida")
     return p
+
+
+def remove_area(org_id: str, area_id: str, db) -> int:
+    """Borra todos los archivos guardados de un área (disco y base). Devuelve cuántos había en la base."""
+    import shutil
+
+    from sqlalchemy import delete
+
+    from ..models import Blob
+
+    prefix = str(Path(org_id) / area_id) + "/"
+    n = db.execute(delete(Blob).where(Blob.key.startswith(prefix))).rowcount or 0
+    d = (settings.storage_dir / org_id / area_id).resolve()
+    if settings.storage_dir.resolve() in d.parents and d.exists():
+        shutil.rmtree(d, ignore_errors=True)
+    return n

@@ -415,7 +415,7 @@
      "áreas"
     ],
     "summary": "Archived Areas",
-    "description": "Áreas archivadas de la organización, con cuántas fotos de campo reales tiene cada una.",
+    "description": "Áreas archivadas, con cuántas fotos de campo reales tiene cada una. La administración ve todas; los demás,\nlas que crearon.",
     "operationId": "archived_areas_api_areas_archivadas_get",
     "responses": {
      "200": {
@@ -539,9 +539,9 @@
     "tags": [
      "áreas"
     ],
-    "summary": "Archive Area",
-    "description": "Borra el área de la vista. Lo puede hacer quien la creó o la administración.\n\nNo se eliminan los registros: el área, sus fotos (también las que tomaron otras personas) y su cadena firmada se\nconservan archivados, y la administración puede restaurarla desde «Áreas archivadas».",
-    "operationId": "archive_area_api_areas__area_id__delete",
+    "summary": "Delete Area",
+    "description": "Eliminar para siempre: el área, sus observaciones, fotos, alertas y su cadena. No se puede deshacer.\n\nNo se permite si el área tiene fotos de otras personas o un expediente publicado: esa evidencia no es solo de\nquien creó el área. En ese caso se puede archivar.",
+    "operationId": "delete_area_api_areas__area_id__delete",
     "security": [
      {
       "HTTPBearer": []
@@ -581,7 +581,54 @@
      "áreas"
     ],
     "summary": "Restore Area",
+    "description": "Restaurar un área archivada: quien la creó o la administración.",
     "operationId": "restore_area_api_areas__area_id__restaurar_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "area_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Area Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/areas/{area_id}/archivar": {
+   "post": {
+    "tags": [
+     "áreas"
+    ],
+    "summary": "Archive Area",
+    "description": "Archivar: el área deja de mostrarse en listas y mapas, pero se conserva completa y se puede restaurar.",
+    "operationId": "archive_area_api_areas__area_id__archivar_post",
     "security": [
      {
       "HTTPBearer": []

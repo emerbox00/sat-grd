@@ -1,6 +1,6 @@
 import { L } from "../i18n";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, evidenceUrl } from "../api";
 import { HistoryChart, SeriesChart } from "../components/Charts";
 import EnvironmentTab from "../components/Environment";
@@ -12,6 +12,7 @@ import { FileCheck2 } from "lucide-react";
 import MapView, { DrawMode, ImageOverlay } from "../components/MapView";
 import { AlertStatusBadge, Card, Empty, ErrorBox, Field, Help, LevelBadge, Loading, ResultBadge, SimBadge, Tabs, useNotice, InfoTip } from "../components/ui";
 import { useAuth, useRefresh, useTime } from "../context";
+import { archiveArea, deleteArea, isOwner } from "../areaActions";
 import { useAsync } from "../hooks";
 import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERATOR, ORIGIN, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
 import type { Alert, Area, Geometry, Indicator, IndicatorResult, Observation, Rule, VariableSeries } from "../types";
@@ -30,6 +31,9 @@ const GEOM: Record<string, string> = { Polygon: L("Polígono", "Polygon"), Multi
 
 export default function AreaDetail() {
   const { id } = useParams();
+  // «Editar» desde la lista de áreas abre la ficha técnica ya en modo de edición.
+  const [params] = useSearchParams();
+  const editing = params.get("editar") === "1";
   const area = useAsync(() => api.get<Area>(`/areas/${id}`), [id]);
   const cat = useAsync(() => api.get<{ indicators: Indicator[] }>("/catalog/indicators"), []);
   if (area.error) return <ErrorBox error={area.error} onRetry={area.reload} />;
@@ -42,10 +46,10 @@ export default function AreaDetail() {
       <h1>{a.name} <SimBadge show={a.is_simulated} /></h1>
       <p className="muted">{DOMAIN[a.domain]} · {GEOM[a.geometry_type] ?? a.geometry_type} · {a.observation_type || L("sin tipo", "no type")} · {a.stats?.observaciones ?? 0} {L("observaciones", "observations")} · {a.stats?.alertas_activas ?? 0} {L("alertas activas", "active alerts")}</p>
     </div>
-    <Tabs initial={(a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
+    <Tabs initial={editing ? "ficha" : (a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
       { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <><ToolsSummary a={a} /><TimelineTab a={a} footer={<AreaTools a={a} expediente={<ExpedienteBar a={a} />} />} /></> },
       { id: "gente", label: L("Participantes", "Participants"), content: () => <Participants a={a} /> },
-      { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} /> },
+      { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} startEdit={editing} /> },
       { id: "obs", label: L("Registros", "Records"), content: () => <Observations a={a} onChange={area.reload} /> },
       { id: "env", label: L("Clima y relieve", "Climate and relief"), content: () => <EnvironmentTab a={a} /> },
       { id: "cmp", label: L("Comparar fechas", "Compare dates"), content: () => <Compare a={a} /> },
@@ -58,14 +62,15 @@ export default function AreaDetail() {
   </div>;
 }
 
-function Ficha({ a, onChange, cat }: { a: Area; onChange: () => void; cat: Record<string, Indicator> }) {
-  const { canWrite, user, isAdmin } = useAuth();
+function Ficha({ a, onChange, cat, startEdit = false }: { a: Area; onChange: () => void; cat: Record<string, Indicator>; startEdit?: boolean }) {
+  const { canWrite, user } = useAuth();
   const nav = useNavigate();
   const notice = useNotice();
-  const [edit, setEdit] = useState(false);
+  const { canWrite: cw } = useAuth();
+  const [edit, setEdit] = useState(startEdit && cw);
   const [mode, setMode] = useState<DrawMode>(null);
-  // Borrar el área: quien la creó o la administración.
-  const canDelete = isAdmin || (!!user && a.created_by === user.id);
+  // Archivar y eliminar: solo quien creó el área.
+  const owner = isOwner(a, user?.id);
   const [f, setF] = useState({ domain: a.domain, name: a.name, responsible: a.responsible, purpose: a.purpose, periodicity_days: a.periodicity_days ?? "", country: a.country, admin_location: a.admin_location, observation_type: a.observation_type });
   const save = async (body: Record<string, unknown>) => {
     try { await api.patch(`/areas/${a.id}`, body); notice.ok(L("Cambios guardados y registrados en el historial", "Changes saved and recorded in the history")); setEdit(false); onChange(); }
@@ -112,10 +117,10 @@ function Ficha({ a, onChange, cat }: { a: Area; onChange: () => void; cat: Recor
         <ul className="plain small">{a.indicators.map((c) => <li key={c}>{cat[c]?.name ?? c} <span className="muted">({c})</span></li>)}</ul>
       </Card>
       <Availability a={a} />
-      {canDelete && <button className="btn danger sm" onClick={async () => {
-        if (!confirm(L(`¿Borrar «${a.name}»? Dejará de aparecer para todas las personas. Sus fotos y su cadena de registros no se destruyen: quedan guardadas y la administración puede restaurar el área.`, `Delete “${a.name}”? It will stop showing for everyone. Its photos and chain of records are not destroyed: they are kept and the administration can restore the area.`))) return;
-        try { await api.del(`/areas/${a.id}`); nav("/areas"); } catch (e) { notice.err((e as Error).message); }
-      }}>{L("Borrar área", "Delete area")}</button>}
+      {owner && <div className="row gap owner-actions">
+        <button type="button" className="btn sm" onClick={async () => { try { if (await archiveArea(a)) nav("/areas"); } catch (e) { notice.err((e as Error).message); } }}>{L("Archivar área", "Archive area")}</button>
+        <button type="button" className="btn danger sm" onClick={async () => { try { if (await deleteArea(a)) nav("/areas"); } catch (e) { notice.err((e as Error).message); } }}>{L("Eliminar área", "Delete area")}</button>
+      </div>}
     </div>
     <Card title={L("Mapa del área", "Area map")} actions={canWrite && <div className="row gap">
       {([["polygon", L("Redibujar polígono", "Redraw polygon")], ["line", L("Redibujar línea", "Redraw line")], ["point", L("Mover punto", "Move point")]] as const).map(([k, l]) =>

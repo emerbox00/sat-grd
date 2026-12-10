@@ -465,7 +465,7 @@ def test_pasada_completa_del_programador(offline_ots, monkeypatch):
 
 # ------------------------------------------------------------------ áreas de ejemplo con fotos reales
 
-def test_area_de_ejemplo_con_fotos_reales_no_se_oculta(client, admin, analyst):
+def test_area_de_ejemplo_con_fotos_reales_no_se_oculta(client, admin, analyst, viewer):
     from app.models import AuditLog, Observation
     from app.seed import archive_demo_areas
     a = client.post("/api/areas", json={"name": "Ejemplo con fotos", "domain": "otro", "geometry": square(-74.6, 10.6, 0.002)},
@@ -489,11 +489,11 @@ def test_area_de_ejemplo_con_fotos_reales_no_se_oculta(client, admin, analyst):
     # La administración ve las archivadas y puede restaurarlas
     lst = client.get("/api/areas/archivadas", headers=admin).json()
     assert any(x["id"] == b["id"] for x in lst)
-    assert client.get("/api/areas/archivadas", headers=analyst).status_code == 403
+    assert client.get("/api/areas/archivadas", headers=viewer).json() == []  # los demás solo ven las que crearon
     assert client.post(f"/api/areas/{b['id']}/restaurar", headers=admin).status_code == 200
     assert client.get(f"/api/areas/{b['id']}", headers=analyst).status_code == 200
     # Un archivado hecho a mano no se deshace solo
-    assert client.delete(f"/api/areas/{a['id']}", headers=admin).status_code == 204
+    assert client.post(f"/api/areas/{a['id']}/archivar", headers=analyst).status_code == 200
     with SessionLocal() as db:
         archive_demo_areas(db)
         db.commit()

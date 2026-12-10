@@ -1,7 +1,8 @@
-"""Quién puede borrar un área y cómo se cambia su dominio."""
+"""Archivar y eliminar un área: solo quien la creó. Cambio de dominio."""
 from tests.conftest import PWD, _login, square
+from tests.test_evidencia_verificable import capture
 from app.db import SessionLocal
-from app.models import Area, AuditLog, User
+from app.models import Area, AuditLog, Blob, Evidence, Observation, User
 from app.security import hash_password
 
 
@@ -9,30 +10,64 @@ def _otro_observador(client):
     with SessionLocal() as db:
         if not db.query(User).filter_by(email="otra@satgrd.local").first():
             org = db.query(User).filter_by(email="analista@satgrd.local").one().org_id
-            db.add(User(org_id=org, email="otra@satgrd.local", name="Otra observadora", role="observador",
+            db.add(User(org_id=org, email="otra@satgrd.local", name="Otra observadora", role="observador,capturador",
                         password_hash=hash_password(PWD)))
             db.commit()
     return _login(client, "otra@satgrd.local")
 
 
-def test_quien_creo_el_area_puede_borrarla_y_nadie_mas(client, analyst, admin):
+def _area(client, h, name, lon):
+    r = client.post("/api/areas", json={"name": name, "domain": "otro", "geometry": square(lon, 10.2, 0.002)}, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_archivar_solo_quien_la_creo(client, analyst, admin):
     otra = _otro_observador(client)
-    a = client.post("/api/areas", json={"name": "Mía", "domain": "otro", "geometry": square(-74.2, 10.2, 0.002)}, headers=analyst).json()
+    a = _area(client, analyst, "Para archivar", -74.21)
     assert a["created_by"]
-    assert client.delete(f"/api/areas/{a['id']}", headers=otra).status_code == 403
-    assert client.delete(f"/api/areas/{a['id']}", headers=analyst).status_code == 204
+    assert client.post(f"/api/areas/{a['id']}/archivar", headers=otra).status_code == 403
+    assert client.post(f"/api/areas/{a['id']}/archivar", headers=admin).status_code == 403
+    assert client.post(f"/api/areas/{a['id']}/archivar", headers=analyst).status_code == 200
     assert client.get(f"/api/areas/{a['id']}", headers=analyst).status_code == 404
     with SessionLocal() as db:
-        assert db.get(Area, a["id"]).archived is True  # no se elimina: queda archivada y se puede restaurar
-        log = db.query(AuditLog).filter_by(entity_id=a["id"], action="archivada").one()
-        assert log.details.get("por") == "creador"
-    assert client.post(f"/api/areas/{a['id']}/restaurar", headers=admin).status_code == 200
-    # La administración puede borrar cualquier área
-    assert client.delete(f"/api/areas/{a['id']}", headers=admin).status_code == 204
+        assert db.get(Area, a["id"]).archived is True
+    # Quien la creó la ve en sus archivadas y la puede restaurar; otra persona no la ve
+    assert any(x["id"] == a["id"] for x in client.get("/api/areas/archivadas", headers=analyst).json())
+    assert not any(x["id"] == a["id"] for x in client.get("/api/areas/archivadas", headers=otra).json())
+    assert client.post(f"/api/areas/{a['id']}/restaurar", headers=otra).status_code == 403
+    assert client.post(f"/api/areas/{a['id']}/restaurar", headers=analyst).status_code == 200
 
 
-def test_cambiar_el_dominio_suma_sus_indicadores_y_queda_en_la_cadena(client, analyst):
-    a = client.post("/api/areas", json={"name": "Recategorizar", "domain": "otro", "geometry": square(-74.3,10.3, 0.002)}, headers=analyst).json()
+def test_eliminar_borra_todo_y_solo_quien_la_creo(client, analyst, admin):
+    otra = _otro_observador(client)
+    a = _area(client, analyst, "Para eliminar", -74.22)
+    assert capture(client, analyst, a["id"])[0].status_code == 201
+    with SessionLocal() as db:
+        keys = [e.storage_path for e in db.query(Evidence).filter_by(area_id=a["id"])]
+    assert keys
+    assert client.delete(f"/api/areas/{a['id']}", headers=otra).status_code == 403
+    assert client.delete(f"/api/areas/{a['id']}", headers=admin).status_code == 403
+    assert client.delete(f"/api/areas/{a['id']}", headers=analyst).status_code == 204
+    with SessionLocal() as db:
+        assert db.get(Area, a["id"]) is None
+        assert db.query(Observation).filter_by(area_id=a["id"]).count() == 0
+        assert db.query(Evidence).filter_by(area_id=a["id"]).count() == 0
+        assert all(db.get(Blob, k) is None for k in keys)
+        assert db.query(AuditLog).filter_by(entity_id=a["id"], action="eliminada").count() == 1
+
+
+def test_no_se_elimina_si_tiene_fotos_de_otras_personas(client, analyst):
+    otra = _otro_observador(client)
+    a = _area(client, analyst, "Con fotos ajenas", -74.23)
+    assert capture(client, otra, a["id"])[0].status_code == 201
+    r = client.delete(f"/api/areas/{a['id']}", headers=analyst)
+    assert r.status_code == 409 and "otras personas" in r.json()["detail"]
+    assert client.post(f"/api/areas/{a['id']}/archivar", headers=analyst).status_code == 200
+
+
+def test_cambiar_el_dominio_suma_sus_indicadores_y_queda_en_la_bitacora(client, analyst):
+    a = _area(client, analyst, "Recategorizar", -74.3)
     antes = set(a["indicators"])
     r = client.patch(f"/api/areas/{a['id']}", json={"domain": "agricultura"}, headers=analyst)
     assert r.status_code == 200, r.text

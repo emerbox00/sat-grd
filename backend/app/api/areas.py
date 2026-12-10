@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import delete as sa_delete, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from .. import geo
@@ -160,12 +160,15 @@ def import_geojson(body: ImportIn, user: User = Depends(writer), db: Session = D
 
 
 @router.get("/archivadas")
-def archived_areas(user: User = Depends(admin_only), db: Session = Depends(get_db)):
-    """Áreas archivadas de la organización, con cuántas fotos de campo reales tiene cada una."""
+def archived_areas(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Áreas archivadas, con cuántas fotos de campo reales tiene cada una. La administración ve todas; los demás,
+    las que crearon."""
     from ..models import Observation
 
-    rows = db.scalars(select(Area).where(Area.org_id == user.org_id, Area.archived.is_(True))
-                      .order_by(Area.name)).all()
+    q = select(Area).where(Area.org_id == user.org_id, Area.archived.is_(True))
+    if "administrador" not in user.roles:
+        q = q.where(Area.created_by == user.id)
+    rows = db.scalars(q.order_by(Area.name)).all()
     out = []
     for a in rows:
         photos = db.scalar(select(func.count()).select_from(Observation).where(
@@ -210,28 +213,77 @@ def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db:
 
 
 @router.post("/{area_id}/restaurar")
-def restore_area(area_id: str, user: User = Depends(admin_only), db: Session = Depends(get_db)):
+def restore_area(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Restaurar un área archivada: quien la creó o la administración."""
     area = db.get(Area, area_id)
     if area is None or area.org_id != user.org_id or not area.archived:
         raise HTTPException(404, "Área archivada no encontrada")
+    if "administrador" not in user.roles and area.created_by != user.id:
+        raise HTTPException(403, "Solo quien creó el área o la administración pueden restaurarla")
     area.archived = False
     audit(db, user, "area", area.id, "restaurada", area_id=area.id)
     db.commit()
     return {"id": area.id, "restaurada": True}
 
 
-@router.delete("/{area_id}", status_code=204)
-def archive_area(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Borra el área de la vista. Lo puede hacer quien la creó o la administración.
+def _owner(area: Area, user: User) -> None:
+    # Archivar y eliminar: solo quien creó el área.
+    if area.created_by != user.id:
+        raise HTTPException(403, "Solo la persona que creó el área puede archivarla o eliminarla")
 
-    No se eliminan los registros: el área, sus fotos (también las que tomaron otras personas) y su cadena firmada se
-    conservan archivados, y la administración puede restaurarla desde «Áreas archivadas»."""
+
+@router.post("/{area_id}/archivar")
+def archive_area(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Archivar: el área deja de mostrarse en listas y mapas, pero se conserva completa y se puede restaurar."""
     area = get_area(db, user, area_id)
-    if "administrador" not in user.roles and area.created_by != user.id:
-        raise HTTPException(403, "Solo quien creó el área o la administración pueden borrarla")
+    _owner(area, user)
     area.archived = True
-    audit(db, user, "area", area.id, "archivada", area_id=area.id,
-          por="creador" if area.created_by == user.id else "administracion")
+    audit(db, user, "area", area.id, "archivada", area_id=area.id, por="creador")
+    db.commit()
+    return {"id": area.id, "archivada": True}
+
+
+def _delete_blockers(db: Session, area: Area) -> list[str]:
+    """Razones por las que un área no se puede eliminar para siempre (sí archivar)."""
+    from ..models import Evidence, PublishedCase
+
+    out = []
+    others = db.scalar(select(func.count()).select_from(Evidence).where(
+        Evidence.area_id == area.id, Evidence.created_by.is_not(None), Evidence.created_by != area.created_by))
+    if others:
+        out.append(f"tiene {others} foto{'s' if others != 1 else ''} de otras personas")
+    pub = db.scalar(select(func.count()).select_from(PublishedCase).where(PublishedCase.area_id == area.id))
+    if pub:
+        out.append("tiene un expediente publicado en VERIFICAR")
+    return out
+
+
+@router.delete("/{area_id}", status_code=204)
+def delete_area(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Eliminar para siempre: el área, sus observaciones, fotos, alertas y su cadena. No se puede deshacer.
+
+    No se permite si el área tiene fotos de otras personas o un expediente publicado: esa evidencia no es solo de
+    quien creó el área. En ese caso se puede archivar."""
+    area = db.get(Area, area_id)
+    if area is None or area.org_id != user.org_id:
+        raise HTTPException(404, "Área no encontrada")
+    _owner(area, user)
+    why = _delete_blockers(db, area)
+    if why:
+        raise HTTPException(409, "No se puede eliminar porque " + " y ".join(why) + ". Puede archivarla.")
+    from ..services import storage
+
+    files = storage.remove_area(area.org_id, area.id, db)
+    # La bitácora general guarda que existió y quién la eliminó (sin el área, que ya no existe).
+    audit(db, user, "area", area.id, "eliminada", org_id=area.org_id, codigo=area.code, nombre=area.name,
+          dominio=area.domain, archivos=files)
+    aid = area.id
+    db.expunge(area)
+    # Las tablas del área tienen ON DELETE CASCADE: observaciones, evidencias, alertas, cadena, análisis…
+    if is_postgres(db):
+        # La cadena es de solo anexión; este permiso vale solo para esta transacción y solo para esta área.
+        db.execute(text("SELECT set_config('satgrd.eliminar_area', :a, true)"), {"a": aid})
+    db.execute(sa_delete(Area).where(Area.id == aid))
     db.commit()
 
 

@@ -4,11 +4,16 @@ import { api } from "../api";
 import { Card, Empty, ErrorBox, Loading, SimBadge, useNotice } from "../components/ui";
 import { useAuth } from "../context";
 import { useState } from "react";
+import { Archive, Pencil, Trash2 } from "lucide-react";
+import { archiveArea, deleteArea, isOwner } from "../areaActions";
 import { useAsync } from "../hooks";
 import { DOMAIN, fmtDate } from "../labels";
 import type { Area } from "../types";
 
 export default function Areas() {
+  const { canWrite, user } = useAuth();
+  const notice = useNotice();
+  const [archKey, setArchKey] = useState(0);
   const [sp, setSp] = useSearchParams();
   const domain = sp.get("domain") ?? "";
   const ids = sp.get("ids");
@@ -16,6 +21,7 @@ export default function Areas() {
   const { data, error, loading, reload } = useAsync(() => api.get<Area[]>(`/areas?${new URLSearchParams({ ...(domain && { domain }), ...(q && { q }) })}`), [domain, q]);
   const list = (data ?? []).filter((a) => ids === null || ids.split(",").includes(a.id));
   return <div className="page">
+    {notice.node}
     <div className="page-h row between wrap">
       <h1>{L("Áreas monitoreadas", "Monitored areas")} {domain && `· ${DOMAIN[domain]}`}</h1>
       <div className="row gap">
@@ -29,15 +35,26 @@ export default function Areas() {
     {ids !== null && <p className="muted">{L("Mostrando las áreas que originan la tarjeta seleccionada", "Showing the areas behind the selected card")} ({list.length}). <Link to="/areas">{L("Ver todas", "See all")}</Link></p>}
     {error ? <ErrorBox error={error} onRetry={reload} /> : loading ? <Loading /> : list.length === 0 ? <Empty>{L("No hay áreas que coincidan.", "No matching areas.")} <Link to="/areas/nueva">{L("Crear un área", "Create an area")}</Link></Empty> :
       <table className="tbl">
-        <thead><tr><th>{L("Código", "Code")}</th><th>{L("Nombre", "Name")}</th><th>{L("Dominio", "Domain")}</th><th>{L("Geometría", "Geometry")}</th><th>{L("Localización", "Location")}</th><th>{L("Responsable", "Owner")}</th><th>{L("Periodicidad", "Frequency")}</th><th>{L("Creada", "Created")}</th></tr></thead>
+        <thead><tr><th>{L("Código", "Code")}</th><th>{L("Nombre", "Name")}</th><th>{L("Dominio", "Domain")}</th><th>{L("Geometría", "Geometry")}</th><th>{L("Localización", "Location")}</th><th>{L("Responsable", "Owner")}</th><th>{L("Periodicidad", "Frequency")}</th><th>{L("Creada", "Created")}</th>{canWrite && <th className="col-actions">{L("Acciones", "Actions")}</th>}</tr></thead>
         <tbody>{list.map((a) => <tr key={a.id}>
           <td><Link to={`/areas/${a.id}`}>{a.code}</Link></td>
           <td><Link to={`/areas/${a.id}`}>{a.name}</Link> <SimBadge show={a.is_simulated} /></td>
           <td>{DOMAIN[a.domain]}</td><td>{a.geometry_type}</td><td>{[a.country, a.admin_location].filter(Boolean).join(" · ") || "—"}</td>
           <td>{a.responsible || "—"}</td><td>{a.periodicity_days ? `${a.periodicity_days} ${L("días", "days")}` : "—"}</td><td>{fmtDate(a.created_at)}</td>
+          {canWrite && <td className="col-actions"><div className="row-actions">
+            <Link className="btn sm edit-btn" to={`/areas/${a.id}?editar=1`} aria-label={L(`Editar ${a.name}`, `Edit ${a.name}`)}><Pencil size={14} aria-hidden /> {L("Editar", "Edit")}</Link>
+            {isOwner(a, user?.id) && <>
+              <button type="button" className="btn sm" title={L("Archivar: deja de mostrarse y se puede restaurar", "Archive: hidden and can be restored")} aria-label={L(`Archivar ${a.name}`, `Archive ${a.name}`)}
+                onClick={async () => { try { if (await archiveArea(a)) { notice.ok(L(`«${a.name}» quedó archivada.`, `“${a.name}” was archived.`)); reload(); setArchKey((k) => k + 1); } } catch (e) { notice.err((e as Error).message); } }}>
+                <Archive size={14} aria-hidden /> {L("Archivar", "Archive")}</button>
+              <button type="button" className="btn sm danger" title={L("Eliminar para siempre", "Delete forever")} aria-label={L(`Eliminar ${a.name}`, `Delete ${a.name}`)}
+                onClick={async () => { try { if (await deleteArea(a)) { notice.ok(L(`«${a.name}» fue eliminada.`, `“${a.name}” was deleted.`)); reload(); } } catch (e) { notice.err((e as Error).message); } }}>
+                <Trash2 size={14} aria-hidden /> {L("Eliminar", "Delete")}</button>
+            </>}
+          </div></td>}
         </tr>)}</tbody>
       </table>}
-    <Archived onRestore={reload} />
+    <Archived key={archKey} onRestore={reload} />
   </div>;
 }
 
@@ -45,11 +62,12 @@ type ArchivedArea = { id: string; code: string; name: string; domain: string; is
 
 /** Áreas archivadas: no se borran, solo dejan de mostrarse. La administración puede restaurarlas. */
 function Archived({ onRestore }: { onRestore: () => void }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, canWrite } = useAuth();
   const notice = useNotice();
   const [open, setOpen] = useState(false);
-  const q = useAsync(() => (isAdmin ? api.get<ArchivedArea[]>("/areas/archivadas") : Promise.resolve([])), [isAdmin]);
-  if (!isAdmin || !q.data?.length) return null;
+  // La administración ve todas las archivadas; los demás, las que crearon.
+  const q = useAsync(() => (canWrite ? api.get<ArchivedArea[]>("/areas/archivadas") : Promise.resolve([])), [canWrite, isAdmin]);
+  if (!canWrite || !q.data?.length) return null;
   const restore = async (a: ArchivedArea) => {
     try { await api.post(`/areas/${a.id}/restaurar`); notice.ok(L(`«${a.name}» vuelve a estar visible, con todos sus registros.`, `“${a.name}” is visible again, with all its records.`)); q.reload(); onRestore(); }
     catch (e) { notice.err((e as Error).message); }
