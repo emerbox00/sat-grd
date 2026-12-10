@@ -178,9 +178,10 @@ export function DomainPicker({ value, onChange, label }: { value: string; onChan
     <span id="dom-pick-l">{label}</span>
     <div ref={box} className="dom-pick" role="radiogroup" aria-labelledby="dom-pick-l">
       {DOMAIN_ORDER.map((d, i) => <button type="button" key={d} data-d={d} role="radio" aria-checked={value === d} tabIndex={value === d ? 0 : -1}
-        onClick={() => onChange(d)} onKeyDown={(e) => key(e, i)}><DomainIcon domain={d} size={17} />{DOMAIN[d]}</button>)}
+        className={`dom-tile t-${d}`} onClick={() => onChange(d)} onKeyDown={(e) => key(e, i)}>
+        <span className={`dom-badge bg-${d}`}><DomainIcon domain={d} size={18} /></span>{DOMAIN[d]}</button>)}
     </div>
-    <p className="dom-def"><DomainIcon domain={value} />{DOMAIN_INFO[value]?.def}</p>
+    <p className={`dom-def t-${value}`}><span className={`dom-badge bg-${value}`}><DomainIcon domain={value} size={16} /></span><span><b>{DOMAIN[value]}:</b> {DOMAIN_INFO[value]?.def}</span></p>
   </div>;
 }
 
@@ -226,7 +227,7 @@ export const SIGNAL_GROUPS: { ind: string; title: string; items: [string, string
 ];
 
 /** Íconos de dominio bien visibles: círculo con el color del dominio y su nombre al pasar el cursor. */
-export function DomainBadges({ domains, size = 15, label }: { domains: string[]; size?: number; label?: string }) {
+export function DomainBadges({ domains, size = 16, label }: { domains: string[]; size?: number; label?: string }) {
   const ds = DOMAIN_ORDER.filter((d) => domains.includes(d));
   if (!ds.length) return null;
   return <span className="dom-badges" role="img" aria-label={(label ?? L("Dominios: ", "Domains: ")) + ds.map((d) => DOMAIN[d]).join(", ")}>

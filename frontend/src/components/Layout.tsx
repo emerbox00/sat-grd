@@ -131,7 +131,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       {NAV.map((g, i) => <div key={i} className="nav-group">
         {g.group && <div className="nav-h">{g.group}</div>}
         {g.items.filter((n) => !n.admin || isAdmin).map((n) => { const link = <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
-          <n.icon size={16} className={n.tone ? `ico tone-${n.tone}` : "ico"} aria-hidden />{n.label}
+          {n.tone ? <span className={`dom-badge bg-${n.tone}`} aria-hidden><n.icon size={15} className="ico" /></span>
+            : <n.icon size={16} className="ico" aria-hidden />}{n.label}
           {n.count === "loose" && loose > 0 && <span className="nav-count" aria-label={L(`${loose} pendientes`, `${loose} pending`)}>{loose}</span>}
           {n.count === "people" && pendingPeople > 0 && <span className="nav-count" aria-label={L(`${pendingPeople} solicitudes`, `${pendingPeople} requests`)}>{pendingPeople}</span>}</NavLink>;
           // Cada dominio explica a qué se refiere al pasar el cursor, con el mismo texto del formulario de Nueva área.
