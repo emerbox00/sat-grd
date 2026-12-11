@@ -371,26 +371,66 @@ function Thumb({ o, on, onClick }: { o: Observation; on: boolean; onClick: () =>
 }
 
 function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
-  const caps = obs.filter((o) => laneOf(o) === "campo" && imgOf(o)).sort((x, y) => otime(x) - otime(y));
+  const caps = useMemo(() => obs.filter((o) => laneOf(o) === "campo" && imgOf(o)).sort((x, y) => otime(x) - otime(y)), [obs]);
   const anchor = atOrBefore(caps, cur, otime) ?? nearest(caps, cur, otime);
-  // Todas las fotos del mismo día que la fecha elegida, no solo una.
-  const day = anchor ? caps.filter((x) => dayKey(otime(x)) === dayKey(otime(anchor))) : [];
+  // Todas las fotos del área: la fecha de la línea de tiempo elige la de partida; luego se recorren libremente.
   const [pick, setPick] = useState<string | null>(null);
-  const o = day.find((x) => x.id === pick) ?? anchor;
+  useEffect(() => setPick(null), [anchor?.id]);
+  const o = caps.find((x) => x.id === pick) ?? anchor;
   const ev = o ? imgOf(o) : undefined;
   const src = useImage(ev?.id);
   const { standalone } = useContext(TimelineEnvCtx);
   const people = useContext(AuthorsCtx);
+  const strip = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; id: number } | null>(null);
+  const [dx, setDx] = useState(0);
+  const i = o ? caps.indexOf(o) : -1;
+  useEffect(() => {
+    (strip.current?.querySelector(".tl-thumb.on") as HTMLElement | null)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [i]);
   if (!o || !ev) return <Panel title={L("Fotos de campo", "Field photos")}><Empty>{L("Todavía no hay fotos tomadas en el sitio.", "No photos have been taken on site yet.")} {!standalone && <a href="/captura" className="btn sm">{L("Tomar una foto", "Take a photo")}</a>}</Empty></Panel>;
+  const go = (k: number) => { const n = i + k; if (n >= 0 && n < caps.length) setPick(caps[n].id); };
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;   // los botones de flecha hacen su propio clic
+    drag.current = { x: e.clientX, id: e.pointerId }; e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => { if (drag.current) setDx(e.clientX - drag.current.x); };
+  const up = (e: PointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    const d = e.clientX - drag.current.x;
+    drag.current = null; setDx(0);
+    if (Math.abs(d) > 50) go(d < 0 ? 1 : -1);
+  };
+  const key = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+    if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+    if (e.key === "Home") { e.preventDefault(); setPick(caps[0].id); }
+    if (e.key === "End") { e.preventDefault(); setPick(caps[caps.length - 1].id); }
+  };
+  const when = new Date(otime(o));
   const p = o.geometry?.type === "Point" ? (o.geometry.coordinates as number[]) : null;
-  const i = day.indexOf(o);
-  return <Panel title={L("Fotos de campo", "Field photos")} meta={`${dia(otime(o))} · ${L(`${caps.length} en total`, `${caps.length} in total`)}`} note={gapNote(otime(o), cur, "foto")}>
-    {day.length > 1 && <div className="tl-thumbs" role="group" aria-label={L(`${day.length} fotos de este día`, `${day.length} photos from this day`)}>
-      <span className="small muted">{L(`Foto ${i + 1} de ${day.length} de este día`, `Photo ${i + 1} of ${day.length} from this day`)}</span>
-      <div>{day.map((x) => <Thumb key={x.id} o={x} on={x === o} onClick={() => setPick(x.id)} />)}</div>
-    </div>}
+  return <Panel title={L("Fotos de campo", "Field photos")} meta={L(`${caps.length} en total`, `${caps.length} in total`)} note={gapNote(otime(o), cur, "foto")}>
     <div className="tl-photo">
-      {src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} /> : <Ph src={src} />}
+      <div className="ph-date">
+        <span className="ph-day">{when.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
+        <span className="ph-time">{when.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}</span>
+      </div>
+      <div className="ph-stage" tabIndex={0} role="group" aria-roledescription={L("carrusel", "carousel")}
+        aria-label={L(`Foto ${i + 1} de ${caps.length}. Arrastre o use las flechas para cambiar.`, `Photo ${i + 1} of ${caps.length}. Drag or use the arrows to change.`)}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0); }} onKeyDown={key}>
+        <div className="ph-img" style={dx ? { transform: `translateX(${dx}px)`, transition: "none" } : undefined}>
+          {src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} draggable={false} /> : <Ph src={src} />}
+        </div>
+        <span className="ph-count">{L(`Foto ${i + 1} de ${caps.length}`, `Photo ${i + 1} of ${caps.length}`)}</span>
+        <button type="button" className="ph-nav prev" onClick={() => go(-1)} disabled={i <= 0} aria-label={L("Foto anterior", "Previous photo")}><ChevronLeft size={26} /></button>
+        <button type="button" className="ph-nav next" onClick={() => go(1)} disabled={i >= caps.length - 1} aria-label={L("Foto siguiente", "Next photo")}><ChevronRight size={26} /></button>
+      </div>
+      {caps.length > 1 && <div className="tl-thumbs ph-strip" ref={strip} role="group" aria-label={L(`Las ${caps.length} fotos del área`, `All ${caps.length} photos of the area`)}>
+        <div>{caps.map((x, k) => <span key={x.id} className="ph-tw">
+          {(k === 0 || dayKey(otime(x)) !== dayKey(otime(caps[k - 1]))) && <small>{new Date(otime(x)).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "2-digit" })}</small>}
+          <Thumb o={x} on={x === o} onClick={() => setPick(x.id)} />
+        </span>)}</div>
+      </div>}
       <dl>
         <dt>{L("Quién la tomó", "Taken by")}</dt><dd>{(() => {
           const au = people?.autor_por_foto?.[o.id] ? people.personas?.find((x) => x.id === people.autor_por_foto![o.id]) : undefined;
