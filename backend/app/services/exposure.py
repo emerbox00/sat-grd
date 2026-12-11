@@ -13,7 +13,7 @@ import logging
 
 import httpx
 from pyproj import Transformer
-from shapely.geometry import LineString, Point, shape
+from shapely.geometry import LineString, Point, mapping, shape
 
 from ..config import settings
 from ..geo import reproject as transform
@@ -26,6 +26,7 @@ SERVICES_M = 500      # radio para servicios esenciales
 RONDA_M = 30          # faja paralela de la ronda hídrica
 STEEP_DEG = 15.0      # ladera empinada para la exposición urbana
 MAX_DETAIL_KM2 = 40   # por encima se cuenta sin detalle, para no cargar el servicio público de Overpass
+MAX_POINTS = 2000     # edificaciones que se guardan como puntos para el mapa de riesgo
 
 SERVICE_KIND = {
     "school": "Escuela o colegio", "kindergarten": "Jardín infantil", "college": "Instituto", "university": "Universidad",
@@ -98,11 +99,12 @@ def compute(geometry: dict, crs: str, slope_grid: dict | None = None, fetcher=No
                  "detalle": detail, "superficie_consulta_km2": round(km2, 1)}
 
     # Edificaciones
-    bpts = []
+    bpts, bll = [], []
     for e in els:
         if e.get("tags", {}).get("building") and ("center" in e or e["type"] == "node"):
             c = e.get("center") or {"lon": e["lon"], "lat": e["lat"]}
             bpts.append(Point(t(c["lon"], c["lat"])))
+            bll.append((round(c["lon"], 6), round(c["lat"], 6)))
     if detail:
         out["edificaciones_dentro"] = sum(1 for p in bpts if inside.contains(p))
         out["edificaciones_alrededor"] = sum(1 for p in bpts if near.contains(p))
@@ -162,6 +164,10 @@ def compute(geometry: dict, crs: str, slope_grid: dict | None = None, fetcher=No
         out["cauces_o_costa"] = len(water_lines)
         out["edificaciones_ronda"] = (sum(1 for p in bpts if near.contains(p) and strip.contains(p))
                                       if strip is not None else 0)
+        if strip is not None:
+            band = strip.intersection(near)
+            if not band.is_empty:
+                out["franja_ronda"] = mapping(transform(back, band.simplify(4)))
     else:
         out["cauces_o_costa"], out["edificaciones_ronda"] = len(water_lines), None
 
@@ -169,17 +175,29 @@ def compute(geometry: dict, crs: str, slope_grid: dict | None = None, fetcher=No
     if detail and slope_grid and bpts:
         pts = [Point(t(lo, la)) for lo, la in zip(slope_grid["lon"], slope_grid["lat"])]
         deg = slope_grid["grados"]
-        steep = 0
-        for p in bpts:
-            if not near.contains(p):
-                continue
+
+        def steep_of(p, pts=pts, deg=deg):
             i = min(range(len(pts)), key=lambda k: pts[k].distance(p))
-            if deg[i] is not None and deg[i] >= STEEP_DEG:
-                steep += 1
+            return deg[i] is not None and deg[i] >= STEEP_DEG
+
+        steep = sum(1 for p in bpts if near.contains(p) and steep_of(p))
         out["edificaciones_ladera"] = steep
         out["ladera_grados"] = STEEP_DEG
     else:
         out["edificaciones_ladera"] = None
+        steep_of = None
+
+    # Puntos para el mapa de riesgo: cada edificación del área y su franja, con marcas r (ronda) y l (ladera)
+    if detail:
+        pts = []
+        for p, ll in zip(bpts, bll):
+            if not near.contains(p):
+                continue
+            f = ("r" if strip is not None and strip.contains(p) else "") + ("l" if steep_of and steep_of(p) else "")
+            pts.append([ll[0], ll[1], f])
+        pts.sort(key=lambda x: -len(x[2]))
+        out["puntos_edificaciones"] = pts[:MAX_POINTS]
+        out["puntos_recortados"] = len(pts) > MAX_POINTS
     return out
 
 

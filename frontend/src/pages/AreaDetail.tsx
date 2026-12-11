@@ -16,6 +16,7 @@ import { archiveArea, deleteArea, isOwner } from "../areaActions";
 import { useAsync } from "../hooks";
 import { DomainIcon, DomainPicker } from "../domains";
 import ReportView, { type Report } from "../components/ReportView";
+import { EventsTab, NoticesTab, RiskMapTab } from "../components/AreaRisk";
 import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERATOR, ORIGIN, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
 import type { Alert, Area, Geometry, Indicator, IndicatorResult, Observation, Rule, VariableSeries } from "../types";
 
@@ -51,6 +52,9 @@ export default function AreaDetail() {
     <Tabs initial={editing ? "ficha" : (a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
       { id: "linea", label: L("Línea de tiempo", "Timeline"), content: () => <><ToolsSummary a={a} /><TimelineTab a={a} footer={<AreaTools a={a} expediente={<ExpedienteBar a={a} />} />} /></> },
       { id: "informe", label: L("Informe", "Report"), content: () => <ReportTab a={a} cat={catIdx} /> },
+      { id: "mapa", label: L("Mapa de riesgo", "Risk map"), content: () => <RiskMapTab a={a} /> },
+      { id: "avisos", label: L("Avisos", "Notices"), content: () => <NoticesTab a={a} /> },
+      { id: "eventos", label: L("Eventos ocurridos", "Past events"), content: () => <EventsTab a={a} /> },
       { id: "gente", label: L("Participantes", "Participants"), content: () => <Participants a={a} /> },
       { id: "ficha", label: L("Ficha técnica", "Profile"), content: () => <Ficha a={a} onChange={area.reload} cat={catIdx} startEdit={editing} /> },
       { id: "obs", label: L("Registros", "Records"), content: () => <Observations a={a} onChange={area.reload} /> },

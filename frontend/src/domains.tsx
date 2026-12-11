@@ -52,12 +52,12 @@ export const DOMAIN_INFO: Record<string, { def: string; sigue: string }> = {
 };
 
 /** Indicadores que se marcan solos en todas las áreas, y por dominio. */
-export const BASE_IND = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA", "EXP-EDIFICACIONES", "EXP-SERVICIOS", "EXP-VIAS"];
+export const BASE_IND = ["GEN-SUPERFICIE", "GEN-LONGITUD", "CAL-DIAS-ULTIMA-OBS", "CAL-PROPORCION-VALIDA", "EXP-EDIFICACIONES", "EXP-SERVICIOS", "EXP-VIAS", "EXP-POBLACION"];
 export const DOMAIN_REC: Record<string, { ind: string[]; comp: string[] }> = {
   infraestructura: { ind: ["GES-DIAS-INSPECCION", "INF-CONDICION-INSPECCION", "INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "INF-SENALES-CAMPO", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "HID-CAUDAL-PRONOSTICO"], comp: [] },
-  geodinamica: { ind: ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "GEO-SENALES-CAMPO"], comp: [] },
-  hidrologia: { ind: ["HID-DESPL-COSTA", "HID-TASA-COSTA", "HID-CAMBIO-SUP-AGUA", "HID-CAUDAL-PRONOSTICO", "HID-LLUVIA-ACUM", "HID-OLEAJE", "EXP-EDIF-RONDA", "HID-SENALES-CAMPO"], comp: [] },
-  riesgos: { ind: ["RIE-SUP-AFECTADA", "RIE-CAMBIO-SUP-AFECTADA", "RIE-FOCOS-CALOR", "RIE-DIAS-SECOS", "RIE-SENALES-CAMPO"], comp: [] },
+  geodinamica: { ind: ["INF-DESPL-VERTICAL", "GEO-VEL-DESPL", "GEO-ACEL-DESPL", "GEO-PENDIENTE", "GEO-LLUVIA-ACUM", "OFI-ALERTA-DESLIZAMIENTO", "GEO-SENALES-CAMPO"], comp: [] },
+  hidrologia: { ind: ["HID-DESPL-COSTA", "HID-TASA-COSTA", "HID-CAMBIO-SUP-AGUA", "HID-CAUDAL-PRONOSTICO", "HID-LLUVIA-ACUM", "HID-OLEAJE", "OFI-ALERTA-HIDROLOGICA", "OFI-NIVEL-RIO", "EXP-EDIF-RONDA", "EXP-POB-RONDA", "HID-SENALES-CAMPO"], comp: [] },
+  riesgos: { ind: ["RIE-SUP-AFECTADA", "RIE-CAMBIO-SUP-AFECTADA", "RIE-FOCOS-CALOR", "OFI-ALERTA-INCENDIO", "RIE-DIAS-SECOS", "RIE-SENALES-CAMPO"], comp: [] },
   agricultura: { ind: ["AGR-NDVI", "AGR-NDVI-DELTA", "AGR-BALANCE-HIDRICO", "RIE-DIAS-SECOS", "AGR-SENALES-CAMPO"], comp: [] },
   urbano: { ind: ["URB-CAMBIO-SUP-EDIFICADA", "URB-EDIF-LADERA", "EXP-EDIF-RONDA", "GEO-PENDIENTE", "URB-SENALES-CAMPO"], comp: [] },
   otro: { ind: [], comp: [] },
@@ -79,6 +79,8 @@ export const IND_SOURCES: Record<string, string[]> = {
   "EXP-EDIF-RONDA": ["osm"], "URB-EDIF-LADERA": ["osm", "dem"], "HID-CAUDAL-PRONOSTICO": ["glofas"],
   "HID-LLUVIA-ACUM": ["meteo"], "HID-OLEAJE": ["oleaje"], "RIE-FOCOS-CALOR": ["firms"],
   "RIE-DIAS-SECOS": ["meteo"], "AGR-BALANCE-HIDRICO": ["meteo"], "HID-SENALES-CAMPO": ["manual"],
+  "OFI-ALERTA-DESLIZAMIENTO": ["ideam_alertas"], "OFI-ALERTA-INCENDIO": ["ideam_alertas"], "OFI-ALERTA-HIDROLOGICA": ["ideam_alertas"],
+  "OFI-NIVEL-RIO": ["ideam_niveles"], "EXP-POBLACION": ["worldpop"], "EXP-POB-RONDA": ["worldpop", "osm"],
   "RIE-SENALES-CAMPO": ["manual"], "AGR-SENALES-CAMPO": ["manual"], "URB-SENALES-CAMPO": ["manual"],
   "INF-SENALES-CAMPO": ["manual"],
 };
@@ -118,6 +120,12 @@ export const IND_PLAIN: Record<string, string> = {
   "HID-LLUVIA-ACUM": L("Si llueve más de lo que suele caer aquí en 3, 7 o 30 días: inunda calles, quebradas y ciénagas.", "Whether more rain than usual falls here in 3, 7 or 30 days: it floods streets, streams and wetlands."),
   "HID-OLEAJE": L("Si se esperan olas más altas de lo habitual en esa costa en los próximos 7 días.", "Whether waves higher than usual are expected on that coast in the next 7 days."),
   "HID-SENALES-CAMPO": L("Agua más alta, orillas socavadas, cauces tapados o agua en las casas, marcados por la gente.", "Higher water, undermined banks, blocked channels or water in homes, marked by people."),
+  "OFI-ALERTA-DESLIZAMIENTO": L("La alerta oficial del IDEAM por deslizamientos para su municipio, de 0 (sin alerta) a 3 (alta).", "IDEAM's official landslide alert for the municipality, from 0 (none) to 3 (high)."),
+  "OFI-ALERTA-INCENDIO": L("La alerta oficial del IDEAM por incendios de la vegetación para su municipio, de 0 a 3.", "IDEAM's official vegetation fire alert for the municipality, from 0 to 3."),
+  "OFI-ALERTA-HIDROLOGICA": L("La alerta oficial del IDEAM por crecientes en la cuenca donde está el área: amarilla, naranja o roja.", "IDEAM's official flood alert for the basin the area is in: yellow, orange or red."),
+  "OFI-NIVEL-RIO": L("Qué tan alto está hoy el río en la estación del IDEAM más cercana, frente a sus propios registros.", "How high the river is today at the nearest IDEAM gauge, compared with its own records."),
+  "EXP-POBLACION": L("Cuántas personas viven en el área y 100 m alrededor, y cuántas son niños pequeños o mayores.", "How many people live in the area and 100 m around it, and how many are young children or elderly."),
+  "EXP-POB-RONDA": L("Cuántas personas viven a 30 m o menos de un río, un caño o la costa.", "How many people live within 30 m of a river, stream or the coast."),
   "RIE-FOCOS-CALOR": L("Fuegos activos o quemas que los satélites detectaron a 2 km o menos en la última semana.", "Active fires or burns that satellites detected within 2 km in the last week."),
   "RIE-DIAS-SECOS": L("Cuántos días seguidos lleva sin llover, comparado con lo que ya es una racha larga aquí.", "How many days in a row without rain, compared with what is already a long dry spell here."),
   "RIE-SENALES-CAMPO": L("Humo, quemas, rastrojo seco o ceniza, marcados por la gente.", "Smoke, burning, dry stubble or ash, marked by people."),
@@ -139,6 +147,10 @@ export const SRC_PLAIN: Record<string, { short: string; what: string }> = {
   nominatim: { short: L("Búsqueda de lugares", "Place search"), what: L("Encuentra lugares por su nombre. No produce mediciones.", "Finds places by name. It produces no measurements.") },
   glofas: { short: L("GloFAS · caudal de ríos", "GloFAS · river flow"), what: L("Modelo de Copernicus que calcula y pronostica cuánta agua lleva cada río grande. No ve quebradas pequeñas ni crecientes de pocas horas.", "Copernicus model that computes and forecasts how much water each large river carries. It does not see small streams or flash floods.") },
   oleaje: { short: L("Oleaje · Open-Meteo Marine", "Waves · Open-Meteo Marine"), what: L("Pronóstico de la altura de las olas y diez años de registro para saber qué es alto en esa costa. No sirve para navegar.", "Wave-height forecast and ten years of records to know what counts as high on that coast. Not for navigation.") },
+  ideam_alertas: { short: L("IDEAM · alertas oficiales", "IDEAM · official alerts"), what: L("El boletín diario del IDEAM con las alertas por deslizamientos, incendios y crecientes de cada municipio y cuenca de Colombia.", "IDEAM's daily bulletin with landslide, fire and flood alerts for every Colombian municipality and basin.") },
+  ideam_niveles: { short: L("IDEAM · nivel de ríos", "IDEAM · river levels"), what: L("Estaciones automáticas que miden cada hora el nivel de los ríos. Se usa la más cercana a 30 km o menos.", "Automatic gauges that measure river levels every hour. The nearest one within 30 km is used.") },
+  ungrd_emergencias: { short: L("UNGRD · emergencias reportadas", "UNGRD · reported emergencies"), what: L("Las emergencias que los municipios reportaron a la UNGRD desde 2019: inundaciones, deslizamientos, incendios, vendavales.", "Emergencies municipalities reported to UNGRD since 2019: floods, landslides, fires, windstorms.") },
+  worldpop: { short: L("WorldPop · población", "WorldPop · population"), what: L("Un mapa de cuántas personas viven en cada cuadro de 100 m, con su edad, hecho a partir de los censos.", "A map of how many people live in each 100 m square, with their ages, built from censuses.") },
   firms: { short: L("NASA FIRMS · focos de calor", "NASA FIRMS · hotspots"), what: L("Satélites que detectan fuego activo varias veces al día, con píxeles de 375 m. Un foco puede ser incendio o quema; las nubes los ocultan.", "Satellites that detect active fire several times a day, with 375 m pixels. A hotspot may be a wildfire or a burn; clouds hide them.") },
   osm: { short: L("OpenStreetMap · edificaciones y vías", "OpenStreetMap · buildings and roads"), what: L("El mapa colaborativo del mundo: casas, vías, ríos y servicios. Donde nadie ha mapeado faltan cosas, así que las cifras son un mínimo.", "The world's collaborative map: houses, roads, rivers and services. Where nobody has mapped, things are missing, so figures are a minimum.") },
   manual: { short: L("Fotos de campo y archivos", "Field photos and files"), what: L("Lo que la gente sube con CAPTURAR: fotos, inspecciones, levantamientos y documentos.", "What people upload with CAPTURE: photos, inspections, surveys and documents.") },

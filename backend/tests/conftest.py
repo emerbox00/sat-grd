@@ -91,7 +91,7 @@ def make_area(client, analyst):
 @pytest.fixture(autouse=True)
 def _sin_red(monkeypatch):
     """Las pruebas no salen a internet: las fuentes de datos diarios fallan al instante salvo que una prueba las simule."""
-    from app.services import exposure, hazards, landslide, past_factors
+    from app.services import exposure, hazards, landslide, official, past_factors, population
     from app.services.external import ExternalError
 
     def no(*a, **k):
@@ -101,3 +101,5 @@ def _sin_red(monkeypatch):
     monkeypatch.setattr(exposure, "fetch", no)
     monkeypatch.setattr(landslide, "elevations", no)
     monkeypatch.setattr(past_factors, "_get", no)
+    monkeypatch.setattr(official, "_http", no)
+    monkeypatch.setattr(population, "zonal_sum", no)

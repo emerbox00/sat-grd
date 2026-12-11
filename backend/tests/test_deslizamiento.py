@@ -84,8 +84,65 @@ def fake_overpass(area_lon=-74.795, area_lat=11.005):
     return fetch
 
 
+def fake_official(slide="ALTA", hydro=2, level=2.4, ungrd=True):
+    """Simula datos.gov.co, el IDEAM y Nominatim para Barranquilla."""
+    today = date.today()
+    days = [(today - timedelta(days=13 - i)) for i in range(14)]
+
+    def http(url, params=None, timeout=90, text=False):
+        params = params or {}
+        if "reverse" in url:
+            return {"address": {"city": "Barranquilla", "state": "Atlántico", "country_code": "co"}}
+        if "gdxc-w37w" in url:
+            return [{"cod_dpto": "08", "dpto": "ATLÁNTICO", "cod_mpio": "08001", "nom_mpio": "BARRANQUILLA",
+                     "latitud": "10,96", "longitud": "-74,80"},
+                    {"cod_dpto": "05", "dpto": "ANTIOQUIA", "cod_mpio": "05001", "nom_mpio": "MEDELLÍN",
+                     "latitud": "6,24", "longitud": "-75,58"}]
+        if "5kjg-nuda" in url:
+            return [{"cod_szh": "2904", "nom_szh": "Directos al Bajo Magdalena", "nom_zh": "Bajo Magdalena", "nom_ah": "Magdalena Cauca"}]
+        if "Alertas_Hidrologicas" in url:
+            head = "CODIGO;ÁREA HIDROGRÁFICA;NOMBRE SZH;" + ";".join(f"{d.day}/{d.month:02d}/{d.year} 0:00" for d in days)
+            return head + "\n2904;Magdalena Cauca;Directos;" + ";".join(["0"] * 13 + [str(hydro)]) + "\n"
+        if "Alertas_Deslizamientos" in url or "Alertas_Incendios" in url:
+            rows = ["OBJECTID;REGION;DEPARTAMENTO;MUNICIPIO;COD_DANE;TEXTO_AMENAZA;FECHA_EJECUCION"]
+            rows += [f"{i};Caribe;ATLANTICO;BARRANQUILLA;8001;{'BAJA' if i < 13 else slide};{d.day:02d}/{d.month:02d}/{d.year}"
+                     for i, d in enumerate(days)]
+            return "\n".join(rows)
+        if "bdmn-sqnh" in url:
+            sel = params.get("$select", "")
+            if "nombreestacion" in sel:
+                return [{"codigoestacion": "0029047000", "nombreestacion": "TEBSA BQUILLA AUT", "latitud": "10.94",
+                         "longitud": "-74.76", "municipio": "Soledad", "ultima": today.isoformat()}]
+            if "date_trunc_ymd" in sel:
+                return [{"d": (today - timedelta(days=400 - i)).isoformat() + "T00:00:00.000", "v": str(1 + (i % 10) / 10)}
+                        for i in range(400)]
+            return [{"v": str(level), "t": today.isoformat() + "T06:00:00.000"}]
+        if any(ds in url for ds in ("wwkg-r6te", "rgre-6ak4", "2343-nuqp")):
+            if not ungrd or "2343-nuqp" not in url:
+                return []
+            return [{"fecha": "2025-09-08T00:00:00.000", "departamento": "ATLANTICO", "municipio": "BARRANQUILLA",
+                     "evento": "CRECIENTE SUBITA", "personas": "12", "familias": "3", "viviendas_averiadas": "2",
+                     "codigo_emergencia": "5009", "comentarios": "Arroyo Orinoco"},
+                    {"fecha": "2024-05-01T00:00:00.000", "departamento": "ATLANTICO", "municipio": "BARRANQUILLA",
+                     "evento": "ACCIDENTE DE TRANSITO", "personas": "2"},
+                    {"fecha": "2024-06-01T00:00:00.000", "departamento": "BOLIVAR", "municipio": "BARRANQUILLA",
+                     "evento": "INUNDACION", "personas": "2"}]
+        raise AssertionError(f"URL no simulada: {url}")
+    return http
+
+
+def fake_population(geom, service, variable, year=0):
+    if variable == "Total Population":
+        return 2000.0 if year == 946684800000 else (300.0 if geom.area < 1e-6 else 2500.0)
+    return 40.0
+
+
 @pytest.fixture
 def sources(monkeypatch):
+    from app.services import official, population
+
+    monkeypatch.setattr(official, "_http", fake_official())
+    monkeypatch.setattr(population, "zonal_sum", fake_population)
     monkeypatch.setattr(hazards, "_get", fake_get())
     monkeypatch.setattr(landslide, "elevations", _plane(25))
     monkeypatch.setattr(exposure, "fetch", fake_overpass())
@@ -247,7 +304,13 @@ def test_informe_cinco_partes(client, analyst, make_area, sources):
     assert "puede salirse de su cauce" in textos and "ronda hídrica" in textos and "IE El Cerro" in textos
     primera = inf["recomendaciones"][0]
     assert primera["urgencia"] == "inmediata" and primera["plazo"] == "en las próximas 24 a 72 horas"
-    assert "CMGRD" in primera["responsable"] and "HID-CAUDAL-PRONOSTICO" in primera["indicadores"]
+    # Manda la alerta oficial del IDEAM (naranja en la subzona); después va la del caudal propio.
+    assert "CMGRD" in primera["responsable"] and "OFI-ALERTA-HIDROLOGICA" in primera["indicadores"]
+    assert any("HID-CAUDAL-PRONOSTICO" in x["indicadores"] and x["urgencia"] == "inmediata" for x in inf["recomendaciones"])
+    hoy = next(s for s in inf["secciones"] if s["id"] == "hoy")["parrafos"]
+    assert "alerta hidrológica naranja" in hoy[0]["texto"] and "misma dirección" in hoy[0]["texto"]
+    assert any("TEBSA" in p["texto"] and "percentil" in p["texto"] for p in hoy)
+    assert "Viven unas 2.500 personas" in textos and "menores de 5 años" in textos
     # Cada párrafo nombra de qué indicadores sale (salvo los avisos generales).
     escen = next(s for s in inf["secciones"] if s["id"] == "escenarios")["parrafos"]
     assert all(p["indicadores"] for p in escen[:-1])

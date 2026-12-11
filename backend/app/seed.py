@@ -106,6 +106,32 @@ SOURCES = [
          license="Dominio público (NOAA Climate Prediction Center)",
          limitations="Es un indicador regional del clima, no una medición del área. En Colombia, La Niña suele traer más "
                      "lluvias y El Niño más sequía, pero no en todos los lugares ni en todos los episodios."),
+    dict(code="ideam_alertas", name="IDEAM — alertas diarias (deslizamientos, incendios e hidrológicas)",
+         adapter="ideam_alertas",
+         data_type="Nivel de alerta oficial por municipio (deslizamientos, incendios) y por subzona (hidrológicas)",
+         coverage="Colombia", period="2026–actualidad",
+         spatial_resolution="Municipio o subzona hidrográfica", update_frequency="Diaria", auth_required="No",
+         license="Datos abiertos del IDEAM (Oficina del Servicio de Pronósticos y Alertas)",
+         limitations="Es el aviso oficial para todo un municipio o una subzona, no para un sitio. El boletín se publica "
+                     "en datos abiertos con algunos días de retraso."),
+    dict(code="ideam_niveles", name="IDEAM — nivel de ríos en estaciones automáticas", adapter="ideam_niveles",
+         data_type="Nivel instantáneo del agua en estaciones hidrológicas automáticas", coverage="Colombia (red del IDEAM)",
+         period="Últimos años en datos abiertos", spatial_resolution="Estación", update_frequency="Horaria",
+         auth_required="No", license="Datos abiertos del IDEAM (datos.gov.co)",
+         limitations="Solo hay estación en algunos ríos. SAT-GRD toma la más cercana a 30 km o menos y compara su nivel "
+                     "con su propio historial: la estación puede estar en otro río que el que pasa por el área."),
+    dict(code="ungrd_emergencias", name="UNGRD — emergencias reportadas (2019–2025)", adapter="ungrd",
+         data_type="Emergencias por municipio con fecha, tipo de evento, personas, familias y viviendas afectadas",
+         coverage="Colombia", period="2019–2025", spatial_resolution="Municipio", update_frequency="Anual",
+         auth_required="No", license="Datos abiertos de la Unidad Nacional para la Gestión del Riesgo de Desastres",
+         limitations="Registra lo que los consejos municipales reportan: faltan eventos pequeños y la ubicación es el "
+                     "municipio, no el sitio exacto. Cada evento se confirma o descarta para el área antes de usarlo."),
+    dict(code="worldpop", name="WorldPop — población estimada (100 m) y por edad (1 km)", adapter="worldpop",
+         data_type="Personas por celda y cohortes por edad y sexo", coverage="Global", period="2000–2020",
+         spatial_resolution="100 m (total) y 1 km (edades)", update_frequency="Anual (último año disponible 2020)",
+         auth_required="No", license="CC BY 4.0, WorldPop (Universidad de Southampton)",
+         limitations="Es un modelo que reparte el censo según edificaciones y otras capas, no un conteo. En barrios "
+                     "recientes o informales puede subestimar. Para cifras oficiales están el DANE y el SISBÉN."),
     dict(code="gnss_topo", name="GNSS y levantamientos topográficos", adapter="manual",
          data_type="Coordenadas y desplazamientos de puntos de control", coverage="Puntos instrumentados",
          period="Según campañas", spatial_resolution="Milimétrica a centimétrica", update_frequency="Según campaña",

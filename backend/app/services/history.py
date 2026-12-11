@@ -89,6 +89,67 @@ def _shoreline(ndwi: np.ndarray, valid: np.ndarray, x0: float, y0: float, px: fl
     return LineString(best).simplify(0.00003)
 
 
+MASK_MAX_PX = 320        # lado máximo de la malla que se vectoriza (se agrega por bloques si la escena es mayor)
+MASK_MAX_COORDS = 2500   # vértices máximos de cada polígono guardado
+MASK_MAX_RUNS = 6000     # tramos máximos antes de agregar más la malla (la unión es lo costoso)
+
+
+def mask_polygons(mask: np.ndarray, x0: float, y0: float, px: float, inv, min_px: int = 4) -> dict | None:
+    """Pasa una máscara de píxeles a polígonos lon/lat: rectángulos por tramos de fila, unión y simplificación.
+    Sirve para dibujar en el mapa dónde quedó el agua, la quema o el suelo desnudo."""
+    if mask is None or not mask.any():
+        return None
+    from scipy import ndimage
+
+    mask = ndimage.binary_opening(mask, iterations=1)   # quita píxeles sueltos (ruido)
+    if not mask.any():
+        return None
+    k = max(1, int(np.ceil(max(mask.shape) / MASK_MAX_PX)))
+    while True:
+        m = mask
+        if k > 1:
+            r, c = mask.shape
+            R, C = -(-r // k) * k, -(-c // k) * k
+            pad = np.zeros((R, C), bool)
+            pad[:r, :c] = mask
+            m = pad.reshape(R // k, k, C // k, k).mean(axis=(1, 3)) >= 0.5
+        runs = int((np.diff(m.astype(np.int8), axis=1) == 1).sum() + m[:, 0].sum())
+        if runs <= MASK_MAX_RUNS or k >= 64:
+            break
+        k *= 2
+    mask = m
+    step = px * k
+    boxes = []
+    for i, row in enumerate(mask):
+        if not row.any():
+            continue
+        d = np.diff(np.concatenate(([0], row.astype(np.int8), [0])))
+        starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+        top = y0 - i * step
+        for a, b in zip(starts, ends):
+            boxes.append(shapely.box(x0 + a * step, top - step, x0 + b * step, top))
+    if not boxes:
+        return None
+    u = shapely.union_all(boxes)
+    parts = [p for p in getattr(u, "geoms", [u]) if p.area >= min_px * px * px]
+    if not parts:
+        return None
+    if not parts:
+        return None
+    u = shapely.MultiPolygon(parts) if len(parts) > 1 else parts[0]
+    tol = step * 0.75
+    g = u.simplify(tol, preserve_topology=True)
+    while shapely.get_num_coordinates(g) > MASK_MAX_COORDS and tol < step * 20:
+        tol *= 2
+        g = u.simplify(tol, preserve_topology=True)
+    g = shp_transform(inv, g)
+    gj = shapely.geometry.mapping(g)
+
+    def rnd(c):
+        return [rnd(x) for x in c] if isinstance(c[0], (list, tuple)) else [round(c[0], 6), round(c[1], 6)]
+    return {"type": gj["type"], "coordinates": rnd(gj["coordinates"])}
+
+
 def analyze_scene(item: dict, geom, analyses: set[str], client: httpx.Client, state: dict | None = None) -> dict:
     """`state` guarda el NBR de la escena limpia anterior para calcular el área quemada (dNBR)."""
     p, a = item["properties"], item["assets"]
@@ -144,9 +205,11 @@ def analyze_scene(item: dict, geom, analyses: set[str], client: httpx.Client, st
         # más sobre el mar que sobre tierra y escalar la fracción la sesgaría.
         out["agua_ha"] = round(float(water.sum() / frac_clean * pix_ha), 2)
         out["agua_pct"] = round(float(100 * water.sum() / clean.sum()), 1)
+        out["agua_geom"] = mask_polygons(water, x0, y0, px, inv)
     if "suelo" in analyses and clean.sum():
         bare = clean & (bsi > 0.1) & (ndvi < 0.25)
         out["suelo_pct"] = round(float(100 * bare.sum() / clean.sum()), 1)
+        out["suelo_geom"] = mask_polygons(bare, x0, y0, px, inv)
     if "construido" in analyses and clean.sum():
         # NDBI > 0 con poca vegetación y sin agua. El suelo desnudo muy seco puede confundirse con techos y pavimento.
         ndbi = (S - N) / np.where(S + N == 0, 1, S + N)
@@ -170,6 +233,7 @@ def analyze_scene(item: dict, geom, analyses: set[str], client: httpx.Client, st
                 # del secado de pastos en temporada seca, que sube el SWIR pero no oscurece el infrarrojo cercano.
                 burned = both & (p_nbr > 0.3) & ((p_nbr - nbr) > 0.27) & (nbr < 0.1) & (N < 0.18)
                 out["quemado_ha"] = round(float(burned.sum() * pix_ha), 2)
+                out["quemado_geom"] = mask_polygons(burned, x0, y0, px, inv)
         if state is not None and frac_clean >= MIN_CLEAN:
             state["nbr"] = (key, nbr, clean, wet)
     if "orilla" in analyses:
@@ -261,7 +325,8 @@ def analyze_radar(item: dict, geom, client: httpx.Client, sas: _Sas) -> dict:
     thr = min(-15.0, max(-20.0, thr))
     water = ok & (db < thr)
     pix_ha = px * px / 1e4
-    out.update(agua_ha=round(float(water.sum() / (ok.sum() / inside.sum()) * pix_ha), 2), umbral_db=round(thr, 1))
+    out.update(agua_ha=round(float(water.sum() / (ok.sum() / inside.sum()) * pix_ha), 2), umbral_db=round(thr, 1),
+               agua_geom=mask_polygons(water, x0, y0, px, inv))
     # Imagen en escala de grises (−25 a 0 dB) para la línea de tiempo.
     img = np.clip((np.where(np.isfinite(vv) & (vv > 0), 10 * np.log10(np.where(vv > 0, vv, 1)), -25) + 25) / 25 * 255, 0, 255)
     im = Image.fromarray(img.astype(np.uint8)).convert("RGB")
@@ -352,16 +417,18 @@ def run_job(job_id: str) -> None:
                         add(kind="medicion", variable="ndvi_medio", value=r["ndvi"], unit="adimensional", uncertainty=0.02,
                             method="NDVI medio (B08−B04)/(B08+B04), píxeles limpios según SCL"); counts["verdor"] += 1
                     if "agua_ha" in r and "agua_ha" not in have:
-                        add(kind="medicion", variable="agua_ha", value=r["agua_ha"], unit="ha",
+                        add(kind="medicion", variable="agua_ha", value=r["agua_ha"], unit="ha", geometry=r.get("agua_geom"),
                             method="Superficie con MNDWI (B03−B11)/(B03+B11) > 0, escalada al área"); counts["agua"] += 1
                     if "suelo_pct" in r and "suelo_desnudo_pct" not in have:
                         add(kind="medicion", variable="suelo_desnudo_pct", value=r["suelo_pct"], unit="%",
+                            geometry=r.get("suelo_geom"),
                             method="Píxeles con BSI > 0,1 y NDVI < 0,25 (suelo sin cubierta vegetal)"); counts["suelo"] += 1
                     if "construido_ha" in r:
                         # Se guarda una vez por año (mediana de las escenas del año): escena a escena varía mucho con la humedad del suelo.
                         built_year.setdefault(when.year, []).append((when, r["construido_ha"], r["scene_id"]))
                     if "quemado_ha" in r and "area_quemada_ha" not in have:
                         add(kind="medicion", variable="area_quemada_ha", value=r["quemado_ha"], unit="ha",
+                            geometry=r.get("quemado_geom"),
                             method="Área quemada: dNBR > 0,27 frente a la escena limpia anterior y NBR < 0,1; "
                                    "NBR = (B08−B12)/(B08+B12)"); counts["quemado"] += 1
                     if "orilla" in r and "linea_costa" not in have:
@@ -418,6 +485,7 @@ def run_job(job_id: str) -> None:
                     when = datetime.fromisoformat(r["fecha"].replace("Z", "+00:00")).replace(tzinfo=None)
                     o = add_observation(db, area, user, ObservationIn(
                         kind="medicion", variable="agua_radar_ha", value=r["agua_ha"], unit="ha", acquisition_date=when,
+                        geometry=r.get("agua_geom"),
                         spatial_resolution_m=10, nature="medicion_calculada", source_code="sentinel1_rtc", quality="aceptable",
                         image_bounds=r.get("imagen_bounds"),
                         method=f"Agua por radar: VV (gamma0, dB) < {r['umbral_db']} dB (umbral de Otsu acotado entre −20 y −15 dB); "

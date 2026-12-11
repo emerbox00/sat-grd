@@ -57,7 +57,9 @@ MIN_RIVER_M3S = 0.5       # por debajo, GloFAS no tiene un río modelado que val
 # Variables guardadas
 V = {"lluvia": "lluvia_indice", "caudal": "caudal_indice", "oleaje": "oleaje_indice", "seco": "racha_seca_indice",
      "balance": "balance_hidrico_pct", "fuego": "focos_calor", "exposicion": "exposicion", "pendiente": "pendiente_grados",
-     "senales": "senales_campo"}
+     "senales": "senales_campo", "poblacion": "poblacion_expuesta", "nivel_rio": "nivel_rio_percentil",
+     "of_deslizamiento": "alerta_ideam_deslizamiento", "of_incendio": "alerta_ideam_incendio",
+     "of_hidrologica": "alerta_ideam_hidrologica"}
 
 # Qué indicador pide qué consulta
 NEEDS = {
@@ -68,7 +70,13 @@ NEEDS = {
     "caudal": {"HID-CAUDAL-PRONOSTICO"},
     "oleaje": {"HID-OLEAJE"},
     "fuego": {"RIE-FOCOS-CALOR"},
-    "exposicion": {"EXP-EDIFICACIONES", "EXP-SERVICIOS", "EXP-VIAS", "EXP-EDIF-RONDA", "URB-EDIF-LADERA"},
+    "exposicion": {"EXP-EDIFICACIONES", "EXP-SERVICIOS", "EXP-VIAS", "EXP-EDIF-RONDA", "URB-EDIF-LADERA",
+                   "EXP-POBLACION", "EXP-POB-RONDA"},
+    "poblacion": {"EXP-POBLACION", "EXP-POB-RONDA"},
+    "of_deslizamiento": {"OFI-ALERTA-DESLIZAMIENTO"},
+    "of_incendio": {"OFI-ALERTA-INCENDIO"},
+    "of_hidrologica": {"OFI-ALERTA-HIDROLOGICA"},
+    "nivel_rio": {"OFI-NIVEL-RIO"},
 }
 ALL_NEEDED = set().union(*NEEDS.values())
 
@@ -579,6 +587,7 @@ def update_area(db: Session, area: Area, user: User | None = None, now: datetime
                         "observacion_original", now)
                 return V["exposicion"]
             steps.append(("exposicion", expo))
+    steps += _official_steps(db, area, user, want, now)
     for name, fn in steps:
         try:
             v = fn()
@@ -588,6 +597,77 @@ def update_area(db: Session, area: Area, user: User | None = None, now: datetime
             log.warning("%s de %s falló: %s", name, area.code, exc)
             errors[name] = str(exc)[:300]
     return {"agregadas": added, "errores": errors}
+
+
+POPULATION_TTL_DAYS = 180
+
+
+def _official_steps(db: Session, area: Area, user: User | None, want: set[str], now: datetime) -> list:
+    """Población (WorldPop) y fuentes oficiales colombianas (IDEAM). Van después de la exposición, que da la ronda."""
+    from . import official, population
+
+    steps = []
+    if "poblacion" in want:
+        last = latest(db, area.id, V["poblacion"])
+        if last is None or (now - last.acquisition_date).days >= POPULATION_TTL_DAYS:
+            def pop():
+                ex = latest(db, area.id, V["exposicion"])
+                ronda = (ex.details or {}).get("franja_ronda") if ex else None
+                x = population.compute(area.geometry, area.metric_crs, ronda)
+                add_obs(db, area, user, V["poblacion"], float(x["poblacion"]) if x.get("aplica") else None, "personas",
+                        "worldpop", population.summary(x), x, "estimacion", now)
+                return V["poblacion"]
+            steps.append(("poblacion", pop))
+    kinds = [k for k in ("deslizamiento", "incendio", "hidrologica") if f"of_{k}" in want]
+    if not kinds and "nivel_rio" not in want:
+        return steps
+    place: dict = {}
+
+    def where() -> dict:
+        if not place:
+            place.update(official.resolve(db, area))
+        return place
+
+    for k in kinds:
+        var = V[f"of_{k}"]
+        if not _due(db, area, var, now):
+            continue
+
+        def alert(k=k, var=var):
+            pl = where()
+            if not pl.get("en_colombia"):
+                add_obs(db, area, user, var, None, "nivel", "ideam_alertas",
+                        "El área está fuera de Colombia: las alertas del IDEAM no la cubren.", {"aplica": False, **pl},
+                        "observacion_original", now)
+                return var
+            r = official.alert_for(pl, k, official.ideam_alerts(db, k))
+            if r is None:
+                return None
+            add_obs(db, area, user, var, float(r["nivel"]), "nivel", "ideam_alertas", r["resumen"], {**r, "lugar_area": pl},
+                    "prediccion", now)
+            return var
+        steps.append((f"ideam_{k}", alert))
+    if "nivel_rio" in want and _due(db, area, V["nivel_rio"], now):
+        def level():
+            pl = where()
+            if not pl.get("en_colombia"):
+                add_obs(db, area, user, V["nivel_rio"], None, "percentil", "ideam_niveles",
+                        "El área está fuera de Colombia: no hay estaciones del IDEAM.", {"aplica": False}, "observacion_original", now)
+                return V["nivel_rio"]
+            st = official.nearest_station(pl["lat"], pl["lon"])
+            if st is None:
+                add_obs(db, area, user, V["nivel_rio"], None, "percentil", "ideam_niveles",
+                        f"No hay una estación automática de nivel del IDEAM que haya reportado en los últimos días a "
+                        f"{official.STATION_KM} km o menos.", {"aplica": False}, "observacion_original", now)
+                return V["nivel_rio"]
+            r = official.station_level(db, st)
+            if r.get("percentil") is None:
+                return None
+            add_obs(db, area, user, V["nivel_rio"], float(r["percentil"]), "percentil", "ideam_niveles",
+                    official.level_summary(r), r, "observacion_original", now)
+            return V["nivel_rio"]
+        steps.append(("nivel_rio", level))
+    return steps
 
 
 def record_signals(db: Session, area: Area, user: User, capture: Observation, codes: list[str]) -> Observation | None:
@@ -618,6 +698,13 @@ def _refresh(db: Session, area: Area) -> dict:
     if r["agregadas"]:
         run = run_analysis(db, area, "datos_diarios", user.id if user else None)
         evaluate_rules(db, area, run, "SAT-GRD")
+        try:
+            from .notices import check_and_notify
+            nt = check_and_notify(db, area)
+            if nt is not None:
+                r["aviso"] = nt.level
+        except Exception:  # noqa: BLE001 - un aviso que falla no deshace los datos del día
+            log.exception("No se pudo revisar el aviso de %s", area.code)
     return r
 
 

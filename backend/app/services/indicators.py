@@ -449,21 +449,29 @@ def alg_rain_index(ctx: Ctx, ind: dict) -> Result:
 
 
 def alg_exposure(ctx: Ctx, ind: dict) -> Result:
-    """Un dato de la exposición (OpenStreetMap): edificaciones, servicios, vías, ronda o ladera."""
-    o = _latest_any(ctx, "exposicion")
+    """Un dato de la exposición: edificaciones, servicios, vías, ronda o ladera (OpenStreetMap) y población (WorldPop)."""
+    var = ind["params"].get("variable", "exposicion")
+    o = _latest_any(ctx, var)
     if o is None:
-        return insufficient("La exposición se consulta en OpenStreetMap poco después de guardar el área y una vez al mes.")
+        return insufficient("La exposición se consulta en OpenStreetMap poco después de guardar el área y una vez al mes."
+                            if var == "exposicion" else
+                            "La población se consulta en WorldPop poco después de guardar el área.")
     d = dict(o.details or {})
+    if d.get("aplica") is False:
+        return Result("no_aplica", details={"motivo": o.method}, inputs=[o.id], measured_at=o.acquisition_date)
+    d.pop("puntos_edificaciones", None)
+    d.pop("franja_ronda", None)
     campo = ind["params"]["campo"]
     v = d.get(campo)
     if v is None:
-        motivo = ("El área es demasiado grande para contar edificaciones una por una." if not d.get("detalle") else
+        motivo = ("No hay cauces ni costa mapeados cerca del área para trazar la ronda." if campo == "poblacion_ronda" else
+                  "El área es demasiado grande para contar edificaciones una por una." if not d.get("detalle") else
                   "Hace falta la pendiente del terreno para cruzarla con las edificaciones." if campo == "edificaciones_ladera"
                   else "OpenStreetMap no dio este dato para el área.")
         return insufficient(motivo)
     d["resumen"] = o.method
     return Result("ok", float(v), ind["unit"], measured_at=o.acquisition_date, inputs=[o.id],
-                  nature="observacion_original", details=d)
+                  nature=o.nature or "observacion_original", details=d)
 
 
 def alg_field_signals(ctx: Ctx, ind: dict) -> Result:

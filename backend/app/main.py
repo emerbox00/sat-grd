@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from .api import (alerts, analysis, areas, auth, capture, environment, exports, inspections, misc, monitoring,
+from .api import (alerts, analysis, areas, auth, avisos, capture, environment, exports, inspections, misc, monitoring,
                   observations, plans, published)
 from .config import settings
 
@@ -36,7 +36,7 @@ async def unhandled(request: Request, exc: Exception):
 
 
 for r in (auth, areas, observations, capture, environment, analysis, alerts, inspections, monitoring, plans, exports,
-          misc, published):
+          misc, published, avisos):
     app.include_router(r.router, prefix="/api")
 app.include_router(auth.people, prefix="/api")
 

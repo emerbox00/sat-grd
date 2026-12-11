@@ -1,4 +1,4 @@
-# Formato del expediente verificable (versión 1.5)
+# Formato del expediente verificable (versión 1.6)
 
 Este documento describe el formato con suficiente detalle para que cualquiera escriba su propio verificador sin usar el código de SAT-GRD. Se publica bajo CC BY 4.0 (ver `docs/LICENSE-CC-BY-4.0.txt`).
 
@@ -204,3 +204,10 @@ La presentación firmada trae `informe`, un texto armado por reglas fijas (sin r
 `redaccion_humana`, si existe, es el texto que una persona agregó al informe, con `autor` y `fecha`. Va aparte para que nunca se confunda con lo que sale de los datos. Ambos quedan cubiertos por la firma, como el resto de la presentación. El PDF los imprime en la sección 1 y el verificador los muestra debajo del resumen.
 
 Las observaciones calculadas por el sistema a diario (lluvia, caudal, oleaje, racha seca, balance de agua, focos de calor) y la exposición mensual de OpenStreetMap entran a la cadena como cualquier otra observación, con `origen: "sistema"` y sus `detalles`. Las señales de campo de todos los dominios se guardan con la variable `senales_campo` y los grupos a los que pertenecen.
+
+## Versión 1.6 (diciembre de 2026): fuentes oficiales, población y eventos ocurridos
+
+- `presentacion.eventos_ocurridos`: los eventos confirmados del área, con `fecha`, `tipo`, `origen` (`comunidad` o `ungrd`), `descripcion`, `personas`, `familias`, `fallecidos`, `viviendas_destruidas`, `viviendas_averiadas` y `codigo_externo` (el código de la emergencia en la UNGRD). Los eventos propuestos y los descartados no entran.
+- El `informe` incluye, cuando el área los sigue, las alertas oficiales del IDEAM (deslizamientos e incendios por municipio, hidrológicas por subzona), el nivel del río en la estación del IDEAM más cercana y la población estimada de WorldPop. Estos datos entran a la cadena como observaciones de `origen: "sistema"` con las variables `alerta_ideam_deslizamiento`, `alerta_ideam_incendio`, `alerta_ideam_hidrologica`, `nivel_rio_percentil` y `poblacion_expuesta`.
+- Las observaciones de agua (óptica y radar), de área quemada y de suelo desnudo traen en `geometria` el polígono de los píxeles detectados (lon/lat, simplificado), para dibujar dónde ocurrió dentro del área.
+- Los expedientes 1.5 siguen verificándose igual.

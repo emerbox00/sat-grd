@@ -82,6 +82,10 @@ class Data:
         self.photos = [o for o in self.obs if o.variable == "foto_campo"]
         # Factores del pasado: el último cálculo de cada uno
         self.past: dict[str, Observation] = {o.variable[7:]: o for o in self.obs if o.variable.startswith("pasado_")}
+        from ..models import DisasterEvent
+        self.events = db.scalars(select(DisasterEvent).where(DisasterEvent.area_id == area.id,
+                                                             DisasterEvent.status == "confirmado")
+                                 .order_by(DisasterEvent.occurred_on)).all()
 
     def past_events(self, factor: str) -> list[dict]:
         o = self.past.get(factor)
@@ -111,8 +115,49 @@ SIGNAL_CODES = ("GEO-SENALES-CAMPO", "HID-SENALES-CAMPO", "RIE-SENALES-CAMPO", "
                 "URB-SENALES-CAMPO", "INF-SENALES-CAMPO")
 
 
-def section_today(d: Data) -> list[dict]:
+EVENT_NAME = {"deslizamiento": "deslizamiento", "inundacion": "inundación", "creciente": "creciente súbita",
+              "avenida_torrencial": "avenida torrencial", "incendio_forestal": "incendio forestal", "sequia": "sequía",
+              "vendaval": "vendaval", "erosion": "erosión", "erosion_costera": "erosión costera", "sismo": "sismo",
+              "colapso_estructural": "colapso estructural", "otro": "otro evento"}
+EVENT_NAMES = {"deslizamiento": "deslizamientos", "inundacion": "inundaciones", "creciente": "crecientes súbitas",
+               "avenida_torrencial": "avenidas torrenciales", "incendio_forestal": "incendios forestales",
+               "sequia": "sequías", "vendaval": "vendavales", "erosion": "erosiones", "erosion_costera": "episodios de erosión costera",
+               "sismo": "sismos", "colapso_estructural": "colapsos estructurales", "otro": "otros eventos"}
+
+OFFICIAL = (("OFI-ALERTA-DESLIZAMIENTO", "deslizamiento", "GEO-LLUVIA-ACUM"),
+            ("OFI-ALERTA-HIDROLOGICA", "hidrologica", "HID-CAUDAL-PRONOSTICO"),
+            ("OFI-ALERTA-INCENDIO", "incendio", "RIE-FOCOS-CALOR"))
+
+
+def _official_paragraphs(d: Data) -> list[dict]:
+    """Primero lo que dice la autoridad (IDEAM) y si los datos de SAT-GRD van en la misma dirección."""
     out = []
+    for code, kind, ours in OFFICIAL:
+        r = d.ok(code)
+        if not r:
+            continue
+        txt = (r.details or {}).get("resumen", "")
+        mine = d.ok(ours) or (d.ok("HID-LLUVIA-ACUM") if kind == "hidrologica" else None)
+        if mine is not None:
+            hot = mine.value >= 1
+            if r.value >= 2 and hot:
+                txt += " Los datos de SAT-GRD apuntan en la misma dirección."
+            elif r.value >= 2 and not hot:
+                txt += (f" El indicador propio de SAT-GRD ({d.name(mine.indicator_code).lower()}) todavía no supera su "
+                        "umbral; manda la alerta oficial.")
+            elif r.value == 0 and hot:
+                txt += (f" En cambio, el indicador propio de SAT-GRD ({d.name(mine.indicator_code).lower()}) sí está por "
+                        "encima de su umbral: conviene revisar en campo y consultar al CMGRD.")
+        out.append(P(txt, code, *([mine.indicator_code] if mine else []), fuentes=["IDEAM"]))
+    r = d.ok("OFI-NIVEL-RIO")
+    if r:
+        out.append(P((r.details or {}).get("resumen", "") + f" Dato del {fecha(r.measured_at)}.", "OFI-NIVEL-RIO",
+                     fuentes=["IDEAM"]))
+    return out
+
+
+def section_today(d: Data) -> list[dict]:
+    out = _official_paragraphs(d)
     seen = set()
     for code in DAILY_ORDER:
         r = d.ok(code)
@@ -479,6 +524,24 @@ def section_scenarios(d: Data) -> tuple[list[dict], list[str]]:
                      f"{n(years / len(cre), 1)} años: es razonable esperar otra en los próximos años.",
                      fuentes=["GloFAS"]))
         active.append("crecientes_historicas")
+    what = {"deslizamiento": "deslizamientos", "hidrologica": "crecientes de los ríos", "incendio": "incendios de la vegetación"}
+    for code, kind, _ in OFFICIAL:
+        r = d.ok(code)
+        if r and r.value >= 2:
+            out.append(P(f"El IDEAM tiene en alerta {(r.details or {}).get('nivel_texto', '')} el lugar por {what[kind]}: "
+                         "mientras dure, el escenario es posible en cualquier momento y las decisiones las toma el CMGRD con "
+                         "base en ese aviso.", code, fuentes=["IDEAM"]))
+            active.append(f"oficial_{kind}")
+    ev = getattr(d, "events", [])
+    if ev:
+        kinds: dict[str, int] = {}
+        for e in ev:
+            kinds[e.kind] = kinds.get(e.kind, 0) + 1
+        top = ", ".join(f"{pl(k, EVENT_NAME.get(t, t), EVENT_NAMES.get(t, t))}" for t, k in
+                        sorted(kinds.items(), key=lambda x: -x[1])[:4])
+        out.append(P(f"En el lugar ya ocurrieron, según los registros confirmados para el área, {top} desde "
+                     f"{ev[0].occurred_on.year}. Lo que ya pasó es la mejor pista de lo que puede repetirse.",
+                     fuentes=["Eventos confirmados del área"]))
     if not out:
         out.append(P(f"Con los datos de hoy no se ve un escenario cercano de {HAZARD.get(dom, 'amenaza')}. Esto puede "
                      "cambiar con la lluvia o con nuevas observaciones: el sistema lo revisa a diario."))
@@ -489,12 +552,31 @@ def section_scenarios(d: Data) -> tuple[list[dict], list[str]]:
 
 # --------------------------------------------------------------------------- 4. expuestos
 
+def _population(d: Data) -> list[dict]:
+    pop = d.ok("EXP-POBLACION")
+    if not pop:
+        return []
+    x2 = pop.details or {}
+    txt = f"Viven unas {n(pop.value)} personas en el área y {x2.get('radio_alrededor_m', 100)} m alrededor"
+    if x2.get("menores_5") is not None:
+        txt += (f"; cerca de {n(x2['menores_5'])} serían menores de 5 años y {n(x2['mayores_65'])} mayores de 65, "
+                "que necesitan ayuda para evacuar")
+    txt += "."
+    if x2.get("crecimiento_pct") is not None and x2.get("poblacion_2000", 0) >= 20 and abs(x2["crecimiento_pct"]) >= 10:
+        txt += (f" Entre 2000 y 2020 la población {'creció' if x2['crecimiento_pct'] > 0 else 'bajó'} "
+                f"{abs(x2['crecimiento_pct'])} %.")
+    if x2.get("poblacion_ronda"):
+        txt += f" Unas {n(x2['poblacion_ronda'])} viven a 30 m o menos de un cauce o de la costa."
+    return [P(txt + " Son estimaciones del modelo WorldPop 2020, no un censo.", "EXP-POBLACION",
+              *(["EXP-POB-RONDA"] if x2.get("poblacion_ronda") else []), fuentes=["WorldPop"])]
+
+
 def section_exposure(d: Data) -> list[dict]:
     out = []
     o = d.latest("exposicion")
     if o is None:
-        return [P("Todavía no se ha consultado qué hay alrededor del área en OpenStreetMap. Se consulta poco después de "
-                  "guardarla y una vez al mes.")]
+        return _population(d) + [P("Todavía no se ha consultado qué hay alrededor del área en OpenStreetMap. Se consulta "
+                                   "poco después de guardarla y una vez al mes.")]
     x = o.details or {}
     if x.get("edificaciones_alrededor") is not None:
         dentro, alr = x["edificaciones_dentro"], x["edificaciones_alrededor"]
@@ -531,12 +613,15 @@ def section_exposure(d: Data) -> list[dict]:
         out.append(P(f"Cruzan el área y su franja {n(x['vias_km'], 2)} km de vías"
                      + (f", {n(x['vias_principales_km'], 2)} de ellos de vías principales" if x.get("vias_principales_km") else "")
                      + ": pueden quedar cortadas y son también las rutas de evacuación.", "EXP-VIAS"))
+    pop = d.ok("EXP-POBLACION")
+    out += _population(d)
     hab = sum(1 for p in d.photos if p.author_relation == "habitante")
     if hab:
         out.append(P(f"{hab} de las fotos de campo las tomaron habitantes del lugar, que conocen y viven el riesgo de "
                      "primera mano.", fuentes=["Fotos de campo (CAPTURAR)"]))
     out.append(P(f"Datos de OpenStreetMap al {fecha(o.acquisition_date)}. Es un mapa colaborativo: donde no se ha mapeado "
-                 "faltan edificaciones, así que las cifras son un mínimo. No se estima cuántas personas viven allí."))
+                 "faltan edificaciones, así que las cifras son un mínimo."
+                 + ("" if pop else " Todavía no hay estimación de cuántas personas viven allí.")))
     return out
 
 
@@ -554,6 +639,13 @@ def section_recommendations(d: Data, active: list[str]) -> list[dict]:
     ronda, ladera = x.get("edificaciones_ronda") or 0, x.get("edificaciones_ladera") or 0
     a = set(active)
 
+    off = [k for k in ("deslizamiento", "hidrologica", "incendio") if f"oficial_{k}" in a]
+    if off:
+        recs.append(_rec("Activar el protocolo de respuesta del municipio para la alerta oficial del IDEAM, difundir el "
+                         "aviso a las familias del área y verificar en terreno los puntos críticos.", "inmediata",
+                         f"{CMGRD} y {JAC}",
+                         "El IDEAM tiene alerta moderada, naranja o más alta para el lugar.",
+                         *[c for c, k, _ in OFFICIAL if k in off]))
     if "creciente" in a or ("lluvia_alta" in a and ronda):
         recs.append(_rec("Avisar a las familias de las edificaciones cercanas al cauce y en zonas bajas; revisar con ellas "
                          "la ruta de evacuación y el punto de encuentro; retirar del cauce basuras y palos que lo tapen.",

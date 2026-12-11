@@ -97,7 +97,8 @@ export default function TimelineTab({ a, footer }: { a: Area; footer?: ReactNode
 /** Datos que el sistema consulta solo (lluvia del día, caudal, exposición, registros del pasado…): no son fechas de la
  *  línea de tiempo; los registros del pasado se dibujan aparte. */
 const SYSTEM_VARS = new Set(["lluvia_indice", "caudal_indice", "oleaje_indice", "racha_seca_indice", "balance_hidrico_pct",
-  "focos_calor", "exposicion", "pendiente_grados", "senales_campo", "senales_deslizamiento"]);
+  "focos_calor", "exposicion", "pendiente_grados", "senales_campo", "senales_deslizamiento",
+  "poblacion_expuesta", "nivel_rio_percentil", "alerta_ideam_deslizamiento", "alerta_ideam_incendio", "alerta_ideam_hidrologica"]);
 
 export function TimelineView({ a, all: allIn, alerts, coast, empty, after }: {
   a: Area; all: Observation[]; alerts: Alert[]; coast: Coast | null; empty?: ReactNode; after?: ReactNode;

@@ -28,3 +28,14 @@ def test_default_indicators_sigue_dominios():
     assert default_indicators_for("hidrologia")[:len(base)] == base
     assert "HID-DESPL-COSTA" in default_indicators_for("hidrologia")
     assert default_indicators_for("otro") == load_domains()["base"]
+
+
+def test_fuentes_caben_en_la_tabla():
+    """Los textos de cada fuente caben en sus columnas (PostgreSQL no recorta: falla el arranque)."""
+    from app.models import DataSource
+
+    for s in SOURCES:
+        for k, v in s.items():
+            col = DataSource.__table__.columns.get(k)
+            if isinstance(v, str) and col is not None and getattr(col.type, "length", None):
+                assert len(v) <= col.type.length, (s["code"], k, len(v))

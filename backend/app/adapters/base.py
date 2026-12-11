@@ -161,6 +161,24 @@ class EnsoAdapter(HttpProbeAdapter):
     url = "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
 
 
+class IdeamAlertsAdapter(HttpProbeAdapter):
+    code = "ideam_alertas"
+    url = "https://bart.ideam.gov.co/ospa/DatosAbiertos/"
+
+
+class DatosGovAdapter(HttpProbeAdapter):
+    """datos.gov.co (Socrata): niveles del IDEAM y emergencias de la UNGRD."""
+
+    def __init__(self, code: str, dataset: str):
+        self.code = code
+        self.url = f"https://www.datos.gov.co/api/views/{dataset}.json"
+
+
+class WorldPopAdapter(HttpProbeAdapter):
+    code = "worldpop"
+    url = "https://worldpop.arcgis.com/arcgis/rest/services/WorldPop_Total_Population_100m/ImageServer?f=json"
+
+
 class FirmsAdapter(Adapter):
     code = "firms"
 
@@ -178,7 +196,8 @@ class FirmsAdapter(Adapter):
 
 
 IMPLEMENTED = {"manual", "copernicus_stac", "nominatim", "open_meteo", "copernicus_dem", "earth_search", "planetary_computer",
-               "glofas", "open_meteo_marine", "overpass", "firms", "usgs", "noaa_enso"}
+               "glofas", "open_meteo_marine", "overpass", "firms", "usgs", "noaa_enso",
+               "ideam_alertas", "ideam_niveles", "ungrd", "worldpop"}
 
 
 class NotConfiguredAdapter(Adapter):
@@ -217,4 +236,12 @@ def get_adapter(code: str) -> Adapter:
         return UsgsAdapter()
     if code == "noaa_enso":
         return EnsoAdapter()
+    if code == "ideam_alertas":
+        return IdeamAlertsAdapter()
+    if code == "ideam_niveles":
+        return DatosGovAdapter(code, "bdmn-sqnh")
+    if code == "ungrd":
+        return DatosGovAdapter(code, "2343-nuqp")
+    if code == "worldpop":
+        return WorldPopAdapter()
     return NotConfiguredAdapter(code, "Integración prevista para fases posteriores; no hay conector implementado")

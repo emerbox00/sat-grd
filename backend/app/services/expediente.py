@@ -14,7 +14,7 @@ from ..models import Area, Evidence, Observation
 from . import ledger, signing, storage
 
 FORMAT = "satgrd-expediente"
-FORMAT_VERSION = "1.5"
+FORMAT_VERSION = "1.6"
 
 LIMITS = [
     "Un hash SHA-256 que coincide demuestra que el archivo es idéntico, bit a bit, al que se registró. "
@@ -92,6 +92,7 @@ def presentation(db: Session, area: Area, timelapse: dict | None = None) -> dict
                               "fecha": ledger.iso(area.report_note_at),
                               "nota": "Escrito por una persona. No sale de las reglas del sistema."}
                              if area.report_note else None),
+        "eventos_ocurridos": _events(db, area),
         "identificacion": {"lugar": place, "pais": area.country or None, "localizacion_administrativa": area.admin_location or None,
                            "centro": {"lat": round(c.y, 6), "lon": round(c.x, 6)},
                            "superficie_ha": round(metrics["area_m2"] / 10000, 2) if metrics["area_m2"] else None,
@@ -268,3 +269,15 @@ def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None =
             "Datos para volver a calcular: carpeta datos/ (CSV y GeoJSON).\n\n"
             "Límites:\n- " + "\n- ".join(LIMITS) + "\n"))
     return buf.getvalue()
+
+
+def _events(db: Session, area: Area) -> list[dict]:
+    """Eventos confirmados del área (comunidad o UNGRD). Los descartados y los propuestos no se incluyen."""
+    from ..models import DisasterEvent
+
+    rows = db.scalars(select(DisasterEvent).where(DisasterEvent.area_id == area.id, DisasterEvent.status == "confirmado")
+                      .order_by(DisasterEvent.occurred_on)).all()
+    return [{"fecha": e.occurred_on.isoformat(), "tipo": e.kind, "origen": e.origin, "descripcion": e.description,
+             "personas": e.people, "familias": e.families, "fallecidos": e.deaths,
+             "viviendas_destruidas": e.houses_destroyed, "viviendas_averiadas": e.houses_damaged,
+             "codigo_externo": e.external_code or None} for e in rows]

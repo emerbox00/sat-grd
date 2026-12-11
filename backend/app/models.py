@@ -7,11 +7,12 @@ por trigger, con índice GIST, para consultas espaciales.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -576,3 +577,74 @@ class PublishedCase(Base):
     published_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     withdrawn_reason: Mapped[str] = mapped_column(Text, default="")
+
+
+EVENT_KINDS = ("deslizamiento", "inundacion", "creciente", "avenida_torrencial", "incendio_forestal", "sequia",
+               "vendaval", "erosion", "erosion_costera", "sismo", "colapso_estructural", "otro")
+
+
+class DisasterEvent(Base):
+    """Algo que de verdad pasó en el área: lo reporta la comunidad o se trae de la UNGRD. Solo los confirmados
+    se usan para calibrar umbrales y para el informe."""
+    __tablename__ = "disaster_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    occurred_on: Mapped[date] = mapped_column(Date, index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    origin: Mapped[str] = mapped_column(String(20), default="comunidad")  # comunidad | ungrd
+    status: Mapped[str] = mapped_column(String(20), default="propuesto")  # propuesto | confirmado | descartado
+    description: Mapped[str] = mapped_column(Text, default="")
+    people: Mapped[int] = mapped_column(Integer, default=0)
+    families: Mapped[int] = mapped_column(Integer, default=0)
+    deaths: Mapped[int] = mapped_column(Integer, default=0)
+    houses_destroyed: Mapped[int] = mapped_column(Integer, default=0)
+    houses_damaged: Mapped[int] = mapped_column(Integer, default=0)
+    external_code: Mapped[str] = mapped_column(String(60), default="")
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (UniqueConstraint("area_id", "origin", "occurred_on", "kind", name="uq_event_area_origin_date_kind"),)
+
+
+CONTACT_ROLES = ("cmgrd", "jac", "lider", "vecino", "institucion", "otro")
+NOTICE_LEVELS = ("inmediata", "prioritaria", "programada")
+
+
+class AreaContact(Base):
+    """Persona que recibe los avisos del área (CMGRD, JAC, líderes, vecinos). Solo con su consentimiento, y con un
+    enlace para dejar de recibirlos."""
+    __tablename__ = "area_contacts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(30), default="otro")
+    email: Mapped[str] = mapped_column(String(254), default="")
+    phone: Mapped[str] = mapped_column(String(30), default="")
+    min_level: Mapped[str] = mapped_column(String(20), default="prioritaria")
+    consent: Mapped[bool] = mapped_column(Boolean, default=False)
+    consent_note: Mapped[str] = mapped_column(Text, default="")
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Notice(Base):
+    """Aviso emitido para un área: el boletín de una página que se envía a sus contactos."""
+    __tablename__ = "notices"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    area_id: Mapped[str] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), index=True)
+    level: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(300))
+    bulletin: Mapped[dict] = mapped_column(JSON, default=dict)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    trigger: Mapped[str] = mapped_column(String(20), default="automatico")  # automatico | manual
+    emails_sent: Mapped[int] = mapped_column(Integer, default=0)
+    emails_failed: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

@@ -149,6 +149,46 @@ export const GUIDE: GuideSection[] = [
           "Recommendations name who should act (for example the Municipal Disaster Risk Management Council) so that the case file can ground an action plan."),
       },
       {
+        id: "fuentes-oficiales", h: L("Fuentes oficiales y población", "Official sources and population"),
+        p: [
+          L("En áreas de Colombia, SAT-GRD lee cada día las alertas que publica el IDEAM: por deslizamientos y por incendios de la vegetación para el municipio, y la alerta hidrológica para la subzona hidrográfica donde está el área. También toma el nivel del río en la estación automática del IDEAM más cercana (30 km o menos) y lo compara con lo que esa estación ha marcado en los últimos tres años.",
+            "For areas in Colombia, SAT-GRD reads the alerts IDEAM publishes every day: landslide and vegetation fire alerts for the municipality, and the flood alert for the hydrographic subzone the area is in. It also takes the river level at the nearest IDEAM automatic gauge (30 km or less) and compares it with what that gauge has recorded in the last three years."),
+          L("El informe pone primero lo que dice el IDEAM y dice si los datos propios de SAT-GRD van en la misma dirección. Si no coinciden, manda la alerta oficial. La población sale del modelo WorldPop: cuántas personas viven en el área y 100 m alrededor, cuántas serían menores de 5 años o mayores de 65, y cuántas viven a 30 m o menos de un cauce.",
+            "The report puts IDEAM's word first and says whether SAT-GRD's own data point the same way. If they disagree, the official alert prevails. Population comes from the WorldPop model: how many people live in the area and 100 m around it, how many would be under 5 or over 65, and how many live within 30 m of a stream."),
+        ],
+        tip: L("El municipio se identifica con el código DIVIPOLA del DANE y la subzona con el mapa de zonificación hidrográfica del IDEAM. Ambos quedan en el detalle de cada dato.",
+          "The municipality is identified with DANE's DIVIPOLA code and the subzone with IDEAM's hydrographic zoning map. Both are kept in each data point's details."),
+      },
+      {
+        id: "avisos", h: L("Avisos a la comunidad", "Community notices"),
+        p: [
+          L("En la pestaña «Avisos» se registran las personas que deben enterarse: el Consejo Municipal de Gestión del Riesgo, la Junta de Acción Comunal, líderes y vecinos. Solo se guardan sus datos si aceptaron recibir avisos, y cada correo trae un enlace para darse de baja.",
+            "The “Notices” tab records the people who must be told: the Municipal Risk Council, the Community Action Board, leaders and neighbours. Their details are only kept if they agreed to receive notices, and every email has an unsubscribe link."),
+          L("Cuando la urgencia del informe sube a «estar atentos» o «actuar ya», SAT-GRD arma un boletín de una página (qué pasa, quiénes están expuestos, qué hacer y a quién llamar) y lo envía por correo. Si la urgencia sigue alta, lo repite cada 3 días (actuar ya) o cada 14 (estar atentos); cuando vuelve a lo habitual, avisa que pasó. Para WhatsApp deja listo el mensaje con el enlace al boletín, que alguien del equipo envía desde su teléfono.",
+            "When the report's urgency rises to “stay alert” or “act now”, SAT-GRD builds a one-page bulletin (what is happening, who is exposed, what to do and whom to call) and emails it. If urgency stays high, it repeats every 3 days (act now) or every 14 (stay alert); when it returns to normal, it says so. For WhatsApp it prepares the message with the bulletin link, which someone on the team sends from their phone."),
+        ],
+        tip: L("El boletín tiene un enlace público y una versión en PDF para imprimir y pegar en la cartelera del barrio.",
+          "The bulletin has a public link and a PDF version to print and post on the neighbourhood board."),
+      },
+      {
+        id: "eventos", h: L("Eventos ocurridos y calibración", "Past events and calibration"),
+        p: [
+          L("En «Eventos ocurridos» se anota lo que de verdad pasó: un deslizamiento, una creciente, un incendio. También se pueden traer las emergencias que el municipio reportó a la UNGRD desde 2019; como la UNGRD registra por municipio, una persona confirma cuáles ocurrieron en el área.",
+            "“Past events” records what actually happened: a landslide, a flash flood, a fire. Emergencies the municipality reported to UNGRD since 2019 can also be imported; since UNGRD records by municipality, a person confirms which ones happened in the area."),
+          L("Con los eventos confirmados, SAT-GRD reconstruye día por día el índice de lluvia, el de caudal y el de días secos y mide, para varios umbrales, cuántos eventos se habrían anticipado y cuántos días de alerta al año habría dado. Propone el umbral que acierta casi tanto como el mejor con menos alertas; solo se aplica si una persona lo confirma.",
+            "With confirmed events, SAT-GRD rebuilds the rain, flow and dry-day indices day by day and measures, for several thresholds, how many events would have been anticipated and how many alert days per year it would have raised. It proposes the threshold that hits almost as well as the best one with fewer alerts; it is only applied if a person confirms it."),
+        ],
+      },
+      {
+        id: "mapa-riesgo", h: L("Mapa de riesgo", "Risk map"),
+        p: [
+          L("La pestaña «Mapa de riesgo» muestra dónde, dentro del área, está lo que dicen los datos: la mayor extensión de agua registrada y la de la última imagen, el agua vista por radar, las quemas, el suelo desnudo, la franja de ronda hídrica y cada edificación, marcada en rojo si está en la ronda y en naranja si está en ladera.",
+            "The “Risk map” tab shows where, inside the area, the data point: the largest water extent recorded and the one in the latest image, water seen by radar, burns, bare soil, the riparian strip and each building, marked red if it is in the strip and orange if it is on a slope."),
+        ],
+        tip: L("Las manchas salen de los mismos píxeles de 10 m con los que se calculan las hectáreas; se simplifican para que el mapa cargue rápido en el teléfono.",
+          "Patches come from the same 10 m pixels used to compute the hectares; they are simplified so the map loads quickly on a phone."),
+      },
+      {
         id: "editar-area", h: L("Editar, archivar o eliminar un área", "Edit, archive or delete an area"),
         p: [
           L("En la lista de Áreas monitoreadas, el botón «Editar» de cada fila abre la ficha técnica del área lista para editar (también se llega con «Editar metadatos» en la pestaña «Ficha técnica»). Allí se puede cambiar el nombre, el dominio y los demás datos. Si cambia el dominio, el área suma los indicadores del nuevo y conserva los que ya tenía, para no perder lo medido. El cambio queda en el historial con su nombre.",

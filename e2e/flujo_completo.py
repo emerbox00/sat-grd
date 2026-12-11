@@ -106,7 +106,7 @@ with sync_playwright() as p:
         page.get_by_label("Indicador *").select_option("INF-DESPL-VERTICAL")
         page.get_by_label("Operador").select_option("abs_gt")
         page.get_by_label(re.compile(r"^Umbral \*")).fill("10")
-        page.get_by_label("Nivel").select_option("alta")
+        page.get_by_label(re.compile(r"^Nivel\s*Informativa")).select_option("alta")
         page.get_by_role("button", name="Guardar regla").click()
         expect(page.get_by_text("Regla guardada")).to_be_visible()
 
