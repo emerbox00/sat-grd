@@ -44,10 +44,10 @@ def test_png_no_se_convierte(client, analyst, make_area):
 
 
 def test_lugar_detecta_el_area_por_coordenadas(client, analyst, make_area):
-    a = make_area(name="Área GPS", geometry={"type": "Polygon", "coordinates": [[[-70.01, 5.0], [-70.0, 5.0], [-70.0, 5.01], [-70.01, 5.01], [-70.01, 5.0]]]})
-    r = client.get("/api/geo/lugar?lat=5.005&lon=-70.005", headers=analyst).json()
+    a = make_area(name="Área GPS", geometry={"type": "Polygon", "coordinates": [[[-60.01, -3.0], [-60.0, -3.0], [-60.0, -2.99], [-60.01, -2.99], [-60.01, -3.0]]]})
+    r = client.get("/api/geo/lugar?lat=-2.995&lon=-60.005", headers=analyst).json()
     assert r["area"]["id"] == a["id"] and r["area"]["dentro"] is True
-    cerca = client.get("/api/geo/lugar?lat=5.0105&lon=-70.005", headers=analyst).json()  # ~55 m al norte
+    cerca = client.get("/api/geo/lugar?lat=-2.9895&lon=-60.005", headers=analyst).json()  # ~55 m al norte
     assert cerca["area"]["id"] == a["id"] and cerca["area"]["dentro"] is False
-    lejos = client.get("/api/geo/lugar?lat=5.2&lon=-70.005", headers=analyst).json()
+    lejos = client.get("/api/geo/lugar?lat=-2.8&lon=-60.005", headers=analyst).json()
     assert lejos["area"] is None
