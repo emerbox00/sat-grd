@@ -78,7 +78,7 @@ export function useLooseThumb(id: string) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let ok = true;
-    if (!thumbs.has(id)) thumbs.set(id, api.blob(`/field-captures/loose/${id}/file?vista=1`).then((b) => URL.createObjectURL(b)));
+    if (!thumbs.has(id)) thumbs.set(id, api.blob(`/field-captures/loose/${id}/file?mini=1`).then((b) => URL.createObjectURL(b)));
     thumbs.get(id)!.then((u) => ok && setSrc(u)).catch(() => {});
     return () => { ok = false; };
   }, [id]);

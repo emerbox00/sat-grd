@@ -84,3 +84,9 @@ export function evidenceUrl(id: string): Promise<string> {
   if (!blobCache.has(id)) blobCache.set(id, api.blob(`/evidence/${id}/file?vista=1`).then((b) => URL.createObjectURL(b)));
   return blobCache.get(id)!;
 }
+/** Miniatura (360 px) para las tiras de fotos: carga mucho más rápido que la foto entera. */
+export function evidenceThumbUrl(id: string): Promise<string> {
+  const k = `mini:${id}`;
+  if (!blobCache.has(k)) blobCache.set(k, api.blob(`/evidence/${id}/file?mini=1`).then((b) => URL.createObjectURL(b)));
+  return blobCache.get(k)!;
+}

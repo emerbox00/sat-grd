@@ -385,15 +385,15 @@ def list_loose(user: User = Depends(current_user), db: Session = Depends(get_db)
 
 
 @router.get("/field-captures/loose/{cap_id}/file")
-def loose_file(cap_id: str, vista: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def loose_file(cap_id: str, vista: bool = False, mini: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(LooseCapture, cap_id)
     if c is None or c.org_id != user.org_id:
         raise HTTPException(404, "Captura no encontrada")
     data = storage.read(c.storage_path)
     if data is None:
         raise HTTPException(404, "El archivo de la captura no está disponible")
-    if vista:
-        body, ctype = preview.for_browser(data, c.content_type, c.sha256)
+    if vista or mini:
+        body, ctype = preview.for_browser(data, c.content_type, c.sha256, mini=mini)
         return Response(body, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
     return Response(data, media_type=c.content_type)
 

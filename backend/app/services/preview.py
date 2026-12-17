@@ -54,16 +54,22 @@ def _put(rel: str, content: bytes) -> None:
             s.commit()
 
 
-def for_browser(data: bytes, content_type: str, sha256: str) -> tuple[bytes, str]:
-    """Devuelve (bytes, tipo) que un navegador puede mostrar. Si no se puede convertir, el original."""
+MINI_PX = 360
+
+
+def for_browser(data: bytes, content_type: str, sha256: str, mini: bool = False) -> tuple[bytes, str]:
+    """Devuelve (bytes, tipo) que un navegador puede mostrar. Si no se puede convertir, el original.
+    Con mini, una miniatura de MINI_PX px para las tiras de fotos (cualquier formato de imagen)."""
     ctype = (content_type or "").split(";")[0].strip().lower()
-    if ctype in SHOWN or ctype not in CONVERT:
+    if not mini and (ctype in SHOWN or ctype not in CONVERT):
         return data, content_type
-    rel = f"cache/vista/{sha256}.jpg"
+    if mini and ctype not in SHOWN | CONVERT:
+        return data, content_type
+    rel = f"cache/{'mini' if mini else 'vista'}/{sha256}.jpg"
     cached = storage.read(rel)
     if cached:
         return cached, "image/jpeg"
-    jpg = to_jpeg(data)
+    jpg = to_jpeg(data, max_px=MINI_PX, quality=78) if mini else to_jpeg(data)
     if jpg is None:
         return data, content_type
     try:

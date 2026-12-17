@@ -143,7 +143,7 @@ async def upload_evidence(obs_id: str, file: UploadFile = File(...), user: User 
 
 
 @router.get("/evidence/{ev_id}/file")
-def download_evidence(ev_id: str, vista: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def download_evidence(ev_id: str, vista: bool = False, mini: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Con vista=1 devuelve una copia que el navegador puede mostrar (las HEIC de iPhone pasan a JPEG).
     Sin vista, el archivo original, el mismo cuya huella queda en el registro."""
     ev = db.get(Evidence, ev_id)
@@ -153,8 +153,8 @@ def download_evidence(ev_id: str, vista: bool = False, user: User = Depends(curr
     data = storage.read(ev.storage_path)
     if data is None:
         raise HTTPException(410, "El archivo ya no está en el almacenamiento")
-    if vista:
-        body, ctype = preview.for_browser(data, ev.content_type, ev.sha256)
+    if vista or mini:
+        body, ctype = preview.for_browser(data, ev.content_type, ev.sha256, mini=mini)
         return Response(body, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
     return FileResponse(storage.path_for(ev.storage_path), media_type=ev.content_type, filename=ev.filename)
 

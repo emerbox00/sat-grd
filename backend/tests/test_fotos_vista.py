@@ -51,3 +51,14 @@ def test_lugar_detecta_el_area_por_coordenadas(client, analyst, make_area):
     assert cerca["area"]["id"] == a["id"] and cerca["area"]["dentro"] is False
     lejos = client.get("/api/geo/lugar?lat=-2.8&lon=-60.005", headers=analyst).json()
     assert lejos["area"] is None
+
+
+def test_miniatura(client, analyst, make_area):
+    a = make_area(name="Mini", geometry={"type": "Polygon", "coordinates": [[[-61.01, -3.0], [-61.0, -3.0], [-61.0, -2.99], [-61.01, -2.99], [-61.01, -3.0]]]})
+    o = obs(client, analyst, a["id"], 5, 1.0, kind="imagen")["observation"]
+    b = io.BytesIO()
+    Image.new("RGB", (1200, 800)).save(b, "PNG")
+    ev = client.post(f"/api/observations/{o['id']}/evidence", files={"file": ("g.png", b.getvalue(), "image/png")},
+                     headers=analyst).json()
+    m = client.get(f"/api/evidence/{ev['id']}/file?mini=1", headers=analyst)
+    assert m.headers["content-type"] == "image/jpeg" and max(Image.open(io.BytesIO(m.content)).size) == 360

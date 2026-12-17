@@ -363,7 +363,7 @@ const imgOf = (o: Observation) => o.evidence.find((e) => e.content_type.startsWi
 const dayKey = (t: number) => new Date(t).toLocaleDateString("en-CA");
 
 function Thumb({ o, on, onClick }: { o: Observation; on: boolean; onClick: () => void }) {
-  const src = useImage(imgOf(o)?.id);
+  const src = useImage(imgOf(o)?.id, true);
   const [bad, setBad] = useState(false);
   return <button type="button" className={`tl-thumb${on ? " on" : ""}`} onClick={onClick} aria-pressed={on}
     aria-label={L(`Foto de las ${new Date(otime(o)).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}`, `Photo at ${new Date(otime(o)).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}`)}>
