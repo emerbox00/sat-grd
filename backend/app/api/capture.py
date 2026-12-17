@@ -25,7 +25,7 @@ from ..db import get_db
 from ..models import Area, Evidence, LooseCapture, Observation, User, utcnow
 from ..schemas import ObservationIn
 from ..security import capturer, current_user, sees_contact, sees_people, writer
-from ..services import ledger, storage
+from ..services import ledger, preview, storage
 from ..services.audit import audit
 from .common import get_area, obs_out
 from .observations import _reanalyse, add_observation
@@ -339,21 +339,32 @@ def proposed_polygon(points: list[tuple[float, float]]) -> dict:
     return {"type": "Polygon", "coordinates": [[[r(w), r(s)], [r(e), r(s)], [r(e), r(n)], [r(w), r(n)], [r(w), r(s)]]]}
 
 
-def _nearest_area(db: Session, org_id: str, lat: float, lon: float) -> dict | None:
+def rank_areas(db: Session, org_id: str, lat: float, lon: float, limit: int | None = None) -> list[dict]:
+    """Áreas de la organización ordenadas por distancia al punto. «dentro» si el punto cae en el área;
+    «detectada» si cae dentro o a menos de SUGGEST_M, que es cuando el sistema la propone por sí solo."""
     from pyproj import Transformer
     from shapely.geometry import Point, shape
     from shapely.ops import transform as shp_transform
 
     fwd = Transformer.from_crs(4326, f"+proj=aeqd +lat_0={lat} +lon_0={lon} +datum=WGS84 +units=m", always_xy=True).transform
-    best = None
+    out = []
     for a in db.scalars(select(Area).where(Area.org_id == org_id, Area.archived.is_(False))).all():
-        bx = a.bbox
-        if bx and (lat < bx[1] - 0.01 or lat > bx[3] + 0.01 or lon < bx[0] - 0.01 or lon > bx[2] + 0.01):
-            continue  # lejos: no vale la pena proyectar
-        d = shp_transform(fwd, shape(a.geometry)).distance(Point(0, 0))
-        if d <= SUGGEST_M and (best is None or d < best["distancia_m"]):
-            best = {"id": a.id, "code": a.code, "name": a.name, "distancia_m": round(d, 1)}
-    return best
+        try:
+            g = shp_transform(fwd, shape(a.geometry))
+        except Exception:  # noqa: BLE001 - geometría dañada: no se ofrece
+            continue
+        d = g.distance(Point(0, 0))
+        out.append({"id": a.id, "code": a.code, "name": a.name, "domain": a.domain,
+                    "distancia_m": round(d, 1), "dentro": d == 0, "detectada": d <= SUGGEST_M})
+    out.sort(key=lambda x: x["distancia_m"])
+    return out[:limit] if limit else out
+
+
+def _nearest_area(db: Session, org_id: str, lat: float, lon: float) -> dict | None:
+    r = rank_areas(db, org_id, lat, lon, limit=1)
+    if not r or not r[0]["detectada"]:
+        return None
+    return {k: r[0][k] for k in ("id", "code", "name", "distancia_m", "dentro")}
 
 
 @router.get("/field-captures/loose")
@@ -368,18 +379,22 @@ def list_loose(user: User = Depends(current_user), db: Session = Depends(get_db)
         lon = sum(c.lon for c in g) / len(g)
         groups.append({"capturas": [_loose_out(c, people, sees_contact(user)) for c in g], "centro": [round(lon, 6), round(lat, 6)],
                        "poligono_propuesto": proposed_polygon([(c.lat, c.lon) for c in g]),
-                       "area_cercana": _nearest_area(db, user.org_id, lat, lon)})
+                       "area_cercana": _nearest_area(db, user.org_id, lat, lon),
+                       "areas": rank_areas(db, user.org_id, lat, lon)})
     return {"grupos": groups, "total": len(caps), "agrupar_m": GROUP_M, "sugerir_m": SUGGEST_M}
 
 
 @router.get("/field-captures/loose/{cap_id}/file")
-def loose_file(cap_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def loose_file(cap_id: str, vista: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(LooseCapture, cap_id)
     if c is None or c.org_id != user.org_id:
         raise HTTPException(404, "Captura no encontrada")
     data = storage.read(c.storage_path)
     if data is None:
         raise HTTPException(404, "El archivo de la captura no está disponible")
+    if vista:
+        body, ctype = preview.for_browser(data, c.content_type, c.sha256)
+        return Response(body, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
     return Response(data, media_type=c.content_type)
 
 

@@ -116,6 +116,33 @@ def place_name(db: Session, area: Area, lang: str = "es") -> str | None:
     return name or None
 
 
+def point_name(db: Session, lat: float, lon: float, lang: str = "es") -> str | None:
+    """Barrio o vereda, municipio y región de un punto (Nominatim), con caché de unos 100 m."""
+    if _offline():
+        return None
+    lang = "en" if lang == "en" else "es"
+    key = f"cache/punto/{lang}/{lat:.3f},{lon:.3f}"
+    hit = db.get(Blob, key)
+    if hit is not None:
+        return hit.content.decode() or None
+    try:
+        r = httpx.get(f"{settings.nominatim_url.rstrip('/')}/reverse",
+                      params={"lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "format": "jsonv2", "zoom": 16,
+                              "accept-language": lang},
+                      headers={"User-Agent": settings.nominatim_user_agent}, timeout=settings.external_timeout_s)
+        r.raise_for_status()
+        ad = r.json().get("address", {})
+    except (httpx.HTTPError, ValueError):
+        return None  # sin respuesta no se guarda nada: se vuelve a intentar la próxima vez
+    near = next((ad[k] for k in ("neighbourhood", "suburb", "quarter", "hamlet", "village") if ad.get(k)), None)
+    local = next((ad[k] for k in ("city", "town", "municipality", "county") if ad.get(k)), None)
+    parts = [p for p in (near, local, ad.get("state") or ad.get("region")) if p]
+    name = ", ".join(dict.fromkeys(parts))
+    db.merge(Blob(key=key, content=name.encode(), size_bytes=len(name.encode())))
+    db.flush()
+    return name or None
+
+
 # --------------------------------------------------------------------------- 8. exposición
 
 AMENITY = {

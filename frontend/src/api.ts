@@ -81,6 +81,6 @@ export const api = {
 
 const blobCache = new Map<string, Promise<string>>();
 export function evidenceUrl(id: string): Promise<string> {
-  if (!blobCache.has(id)) blobCache.set(id, api.blob(`/evidence/${id}/file`).then((b) => URL.createObjectURL(b)));
+  if (!blobCache.has(id)) blobCache.set(id, api.blob(`/evidence/${id}/file?vista=1`).then((b) => URL.createObjectURL(b)));
   return blobCache.get(id)!;
 }

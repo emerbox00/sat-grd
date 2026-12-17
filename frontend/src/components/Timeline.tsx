@@ -2,7 +2,7 @@ import PastEvents from "./PastEvents";
 import { L, LOC, lang } from "../i18n";
 /** Comparación con canchas de fútbol para leer hectáreas. */
 const fields = (ha: number) => { const n = Math.max(1, Math.round(ha / 0.714 /* cancha de 105 × 68 m */)); return L(`como ${n} ${n === 1 ? "cancha" : "canchas"} de fútbol`, `about ${n} football ${n === 1 ? "pitch" : "pitches"}`); };
-import { ChevronLeft, ChevronRight, Pause, Play, Satellite, Camera, Ruler, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, Satellite, Camera, Ruler, TriangleAlert, Maximize2 } from "lucide-react";
 import { KeyboardEvent, PointerEvent, ReactNode, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { useAsync } from "../hooks";
@@ -364,9 +364,10 @@ const dayKey = (t: number) => new Date(t).toLocaleDateString("en-CA");
 
 function Thumb({ o, on, onClick }: { o: Observation; on: boolean; onClick: () => void }) {
   const src = useImage(imgOf(o)?.id);
+  const [bad, setBad] = useState(false);
   return <button type="button" className={`tl-thumb${on ? " on" : ""}`} onClick={onClick} aria-pressed={on}
     aria-label={L(`Foto de las ${new Date(otime(o)).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}`, `Photo at ${new Date(otime(o)).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}`)}>
-    {src ? <img src={src} alt="" /> : <span />}
+    {src && !bad ? <img src={src} alt="" onError={() => setBad(true)} /> : <span className={bad ? "tl-thumb-bad" : undefined}>{bad ? "?" : ""}</span>}
   </button>;
 }
 
@@ -379,6 +380,7 @@ function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
   const o = caps.find((x) => x.id === pick) ?? anchor;
   const ev = o ? imgOf(o) : undefined;
   const src = useImage(ev?.id);
+  const [bad, setBad] = useState<string | null>(null);
   const { standalone } = useContext(TimelineEnvCtx);
   const people = useContext(AuthorsCtx);
   const strip = useRef<HTMLDivElement>(null);
@@ -419,8 +421,11 @@ function FieldPanel({ obs, cur }: { obs: Observation[]; cur: number }) {
         aria-label={L(`Foto ${i + 1} de ${caps.length}. Arrastre o use las flechas para cambiar.`, `Photo ${i + 1} of ${caps.length}. Drag or use the arrows to change.`)}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0); }} onKeyDown={key}>
         <div className="ph-img" style={dx ? { transform: `translateX(${dx}px)`, transition: "none" } : undefined}>
-          {src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} draggable={false} /> : <Ph src={src} />}
+          {src && bad !== src ? <img src={src} alt={o.notes || L("Foto de campo", "Field photo")} draggable={false} onError={() => setBad(src)} />
+            : src ? <div className="tl-ph"><span className="tl-noimg">{L(`Este navegador no puede mostrar esta foto (${ev.content_type}). El original está guardado intacto y se puede descargar.`, `This browser cannot show this photo (${ev.content_type}). The original is stored intact and can be downloaded.`)}</span></div>
+            : <Ph src={src} />}
         </div>
+        {src && bad !== src && <button type="button" className="ph-full" onClick={() => window.open(src, "_blank", "noopener")} aria-label={L("Ver la foto completa en otra pestaña", "View the full photo in another tab")}><Maximize2 size={16} /> {L("Ver completa", "View full size")}</button>}
         <span className="ph-count">{L(`Foto ${i + 1} de ${caps.length}`, `Photo ${i + 1} of ${caps.length}`)}</span>
         <button type="button" className="ph-nav prev" onClick={() => go(-1)} disabled={i <= 0} aria-label={L("Foto anterior", "Previous photo")}><ChevronLeft size={26} /></button>
         <button type="button" className="ph-nav next" onClick={() => go(1)} disabled={i >= caps.length - 1} aria-label={L("Foto siguiente", "Next photo")}><ChevronRight size={26} /></button>

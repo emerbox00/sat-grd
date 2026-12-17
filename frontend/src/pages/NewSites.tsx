@@ -13,9 +13,58 @@ export interface LooseCap {
   id: string; captured_at: string; received_at: string; lat: number; lon: number; accuracy_m: number | null;
   distance: string; note: string; sha256: string; hash_match: boolean; integrity_flags: string[];
 }
+export interface RankedArea { id: string; code: string; name: string; domain: string; distancia_m: number; dentro: boolean; detectada: boolean }
 export interface LooseGroup {
   capturas: LooseCap[]; centro: [number, number]; poligono_propuesto: Geometry;
-  area_cercana: { id: string; code: string; name: string; distancia_m: number } | null;
+  area_cercana: { id: string; code: string; name: string; distancia_m: number; dentro?: boolean } | null;
+  areas?: RankedArea[];
+}
+const far = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km`);
+const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Elegir a qué área ya observada pertenecen las fotos: la que detecta el sistema por coordenadas viene
+ *  marcada; las demás se ordenan por distancia y se pueden buscar por nombre o código. */
+function AreaChooser({ g, assign, canWrite }: { g: LooseGroup; assign: (id: string) => void; canWrite: boolean }) {
+  const list = g.areas ?? [];
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState<string>(g.area_cercana?.id ?? "");
+  useEffect(() => { setPick(g.area_cercana?.id ?? ""); setQ(""); }, [g]);
+  const shown = useMemo(() => {
+    const f = fold(q.trim());
+    return f ? list.filter((a) => fold(`${a.name} ${a.code}`).includes(f)) : list.slice(0, 8);
+  }, [list, q]);
+  const chosen = list.find((a) => a.id === pick);
+  if (!list.length) return null;
+  return <div className="ns-choose">
+    <b>{L("¿A qué área ya observada pertenecen?", "Which area already being observed do they belong to?")}</b>
+    {g.area_cercana ? <p className="small">{g.area_cercana.dentro
+      ? L(`Por sus coordenadas, las fotos están dentro de «${g.area_cercana.name}». Quedó marcada.`, `From their coordinates, the photos are inside “${g.area_cercana.name}”. It is selected.`)
+      : L(`Por sus coordenadas, las fotos están a ${far(g.area_cercana.distancia_m)} de «${g.area_cercana.name}». Quedó marcada.`, `From their coordinates, the photos are ${far(g.area_cercana.distancia_m)} from “${g.area_cercana.name}”. It is selected.`)}</p>
+      : <p className="small muted">{L("Las coordenadas no caen en ninguna área ni a menos de 100 m de una. Elija una de la lista si es el mismo lugar, o cree un área nueva.", "The coordinates are not inside any area or within 100 m of one. Pick one from the list if it is the same place, or create a new area.")}</p>}
+    <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("Buscar área por nombre o código", "Search area by name or code")} aria-label={L("Buscar área", "Search area")} />
+    <ul className="ns-areas" role="radiogroup" aria-label={L("Áreas observadas", "Observed areas")}>
+      {shown.map((a) => <li key={a.id}><label className={pick === a.id ? "on" : ""}>
+        <input type="radio" name="ns-area" checked={pick === a.id} onChange={() => setPick(a.id)} />
+        <span><b>{a.name}</b> <span className="muted small">{a.code}</span></span>
+        <span className="small">{a.dentro ? L("las fotos están dentro", "photos are inside") : L(`a ${far(a.distancia_m)}`, `${far(a.distancia_m)} away`)}</span>
+      </label></li>)}
+      {!shown.length && <li className="small muted">{L("Ninguna área coincide con la búsqueda.", "No area matches the search.")}</li>}
+    </ul>
+    {!q && list.length > shown.length && <p className="small muted">{L(`Se muestran las ${shown.length} más cercanas de ${list.length}. Escriba para buscar las demás.`, `Showing the ${shown.length} nearest of ${list.length}. Type to search the rest.`)}</p>}
+    {canWrite && <button className="btn primary sm" disabled={!chosen} onClick={() => chosen && assign(chosen.id)}>
+      {chosen ? L(`Agregar ${g.capturas.length === 1 ? "la foto" : `las ${g.capturas.length} fotos`} a ${chosen.name}`, `Add ${g.capturas.length === 1 ? "the photo" : `the ${g.capturas.length} photos`} to ${chosen.name}`) : L("Elija un área", "Choose an area")}</button>}
+    {chosen && !chosen.detectada && <p className="small muted">{L(`Ojo: las fotos están a ${far(chosen.distancia_m)} de esa área. Revise que sea el mismo lugar.`, `Note: the photos are ${far(chosen.distancia_m)} from that area. Check that it is the same place.`)}</p>}
+  </div>;
+}
+
+function usePlace(c: [number, number] | undefined) {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    let ok = true; setName(null);
+    if (c) api.get<{ lugar: string | null }>(`/geo/lugar?lat=${c[1]}&lon=${c[0]}`).then((r) => ok && setName(r.lugar)).catch(() => {});
+    return () => { ok = false; };
+  }, [c?.[0], c?.[1]]);
+  return name;
 }
 export interface LooseList { grupos: LooseGroup[]; total: number; agrupar_m: number; sugerir_m: number }
 
@@ -29,7 +78,7 @@ export function useLooseThumb(id: string) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let ok = true;
-    if (!thumbs.has(id)) thumbs.set(id, api.blob(`/field-captures/loose/${id}/file`).then((b) => URL.createObjectURL(b)));
+    if (!thumbs.has(id)) thumbs.set(id, api.blob(`/field-captures/loose/${id}/file?vista=1`).then((b) => URL.createObjectURL(b)));
     thumbs.get(id)!.then((u) => ok && setSrc(u)).catch(() => {});
     return () => { ok = false; };
   }, [id]);
@@ -60,6 +109,7 @@ export default function NewSites() {
   const [sel, setSel] = useState(0);
   const groups = q.data?.grupos ?? [];
   const g = groups[Math.min(sel, groups.length - 1)];
+  const place = usePlace(g?.centro);
   const overlays = useMemo(() => !g ? [] : [
     { id: "prop", geometry: g.poligono_propuesto, color: "#fbbf24", label: L("Polígono propuesto", "Proposed polygon") },
     ...g.capturas.map((c, i) => ({ id: c.id, geometry: { type: "Point", coordinates: [c.lon, c.lat] } as Geometry, color: "#fbbf24", label: `${L("Foto", "Photo")} ${i + 1}` })),
@@ -103,12 +153,14 @@ export default function NewSites() {
               </button></li>)}</ul>
           </Card>
           {g && <Card title={L("Qué hacer con este sitio", "What to do with this site")}>
-            {g.area_cercana && <div className="ns-near">
+            {place && <p className="small">📍 {place}</p>}
+            {g.areas ? <AreaChooser g={g} assign={assign} canWrite={canWrite} /> : g.area_cercana && <div className="ns-near">
               <p>{L(`Está a ${Math.round(g.area_cercana.distancia_m)} m del área «${g.area_cercana.name}». Si es el mismo lugar, agréguelas allí en vez de crear otra área.`, `It is ${Math.round(g.area_cercana.distancia_m)} m from the area “${g.area_cercana.name}”. If it is the same place, add them there instead of creating another area.`)}</p>
               {canWrite && <button className="btn primary sm" onClick={() => assign(g.area_cercana!.id)}>{L("Agregar a", "Add to")} {g.area_cercana.code}</button>}
             </div>}
-            {canWrite && <button className={`btn sm ${g.area_cercana ? "" : "primary"}`} onClick={() => nav(`/areas/nueva?capturas=${g.capturas.map((c) => c.id).join(",")}`)}>
-              {L("Crear área con estas fotos", "Create area with these photos")}</button>}
+            {canWrite && <p className="small">{L("¿Es un lugar que todavía no se observa?", "Is it a place not yet being observed?")}{" "}
+              <button className={`btn sm ${g.area_cercana ? "" : "primary"}`} onClick={() => nav(`/areas/nueva?capturas=${g.capturas.map((c) => c.id).join(",")}`)}>
+              {L("Crear área nueva con estas fotos", "Create a new area with these photos")}</button></p>}
             <div className="ns-photos">{g.capturas.map((c) => <Thumb key={c.id} c={c} />)}</div>
           </Card>}
         </aside>

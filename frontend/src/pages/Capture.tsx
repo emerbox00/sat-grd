@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InfoTip } from "../components/ui";
 import { Link } from "react-router-dom";
 import HelpButton from "../components/HelpPanel";
@@ -13,9 +13,10 @@ import { SIGNAL_GROUPS } from "../domains";
 import { newUuid, recordHash } from "../capture/record";
 import { useAuth } from "../context";
 import { sha256Hex } from "../verify/core";
-import type { Area, Inspection } from "../types";
+import type { Area, Geometry, Inspection } from "../types";
+import { detectArea } from "../capture/geo";
 
-type AreaLite = { id: string; code: string; name: string; is_simulated: boolean; signals?: boolean | string[] };
+type AreaLite = { id: string; code: string; name: string; is_simulated: boolean; signals?: boolean | string[]; geometry?: Geometry | null };
 type InspLite = Pick<Inspection, "id" | "code" | "area_id" | "area_name" | "area_code" | "alert_title" | "instructions" | "lat" | "lon" | "radius_m" | "due_date" | "status" | "assignee_name">;
 const meters = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
   const r = 6371008.8, p1 = (a.lat * Math.PI) / 180, p2 = (b.lat * Math.PI) / 180, dp = p2 - p1, dl = ((b.lon - a.lon) * Math.PI) / 180;
@@ -53,6 +54,24 @@ export default function CapturePage() {
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const watch = useRef<number | null>(null);
+  // El área se elige sola con el GPS hasta que la persona la cambie a mano.
+  const [auto, setAuto] = useState(true);
+  const [place, setPlace] = useState<string | null>(null);
+  const placeAt = useRef<{ lat: number; lon: number } | null>(null);
+  const det = useMemo(() => (pos ? detectArea(areas, pos.lat, pos.lon) : null), [areas, pos?.lat, pos?.lon]);
+  useEffect(() => {
+    if (!auto || !pos || !areas.length) return;
+    const id = det ? det.area.id : NEW_SITE;
+    setAreaId((cur) => (cur === id ? cur : id));
+  }, [auto, det?.area.id, !!pos, areas.length]);
+  // Nombre del lugar (barrio, municipio): se pide con conexión y de nuevo solo si se mueve más de 100 m.
+  useEffect(() => {
+    if (!pos || !online || !user) return;
+    const last = placeAt.current;
+    if (last && meters(last, pos) < 100) return;
+    placeAt.current = { lat: pos.lat, lon: pos.lon };
+    api.get<{ lugar: string | null }>(`/geo/lugar?lat=${pos.lat.toFixed(5)}&lon=${pos.lon.toFixed(5)}`).then((r) => setPlace(r.lugar)).catch(() => {});
+  }, [pos?.lat, pos?.lon, online, user?.id]);
 
   const reload = useCallback(async () => setItems((await queue.all()).sort((a, b) => b.captured_at.localeCompare(a.captured_at))), []);
 
@@ -87,7 +106,7 @@ export default function CapturePage() {
       setAreaId((await queue.getKV<string>("lastArea")) ?? cached[0]?.id ?? NEW_SITE);
       if (navigator.onLine) {
         try {
-          const fresh = (await api.get<Area[]>("/areas")).map((a) => ({ id: a.id, code: a.code, name: a.name, is_simulated: a.is_simulated, signals: (a.indicators ?? []).filter((c) => c.endsWith("-SENALES-CAMPO")) }));
+          const fresh = (await api.get<Area[]>("/areas")).map((a) => ({ id: a.id, code: a.code, name: a.name, is_simulated: a.is_simulated, signals: (a.indicators ?? []).filter((c) => c.endsWith("-SENALES-CAMPO")), geometry: a.geometry }));
           setAreas(fresh); await queue.setKV("areas", fresh);
           setAreaId((cur) => (cur === NEW_SITE || fresh.some((a) => a.id === cur) ? cur : fresh[0]?.id ?? NEW_SITE));
         } catch { /* se usan las áreas guardadas */ }
@@ -173,7 +192,7 @@ export default function CapturePage() {
         const d = pos ? meters(pos, i) : null;
         return <li key={i.id}>
           <button className={`btn sm ${inspId === i.id ? "on primary" : ""}`} aria-pressed={inspId === i.id}
-            onClick={() => { if (inspId === i.id) { setInspId(""); return; } setInspId(i.id); setAreaId(i.area_id); queue.setKV("lastArea", i.area_id); }}>
+            onClick={() => { if (inspId === i.id) { setInspId(""); return; } setInspId(i.id); setAuto(false); setAreaId(i.area_id); queue.setKV("lastArea", i.area_id); }}>
             {inspId === i.id ? L("✔ Atendiendo", "✔ Handling") : L("Atender", "Handle")}</button>{" "}
           <b>{i.code}</b> · {i.area_name}{i.alert_title ? ` · ${i.alert_title}` : ""}
           <div className="small">{i.instructions || L("Fotografiar lo que muestra la alerta.", "Photograph what the alert shows.")}
@@ -185,11 +204,19 @@ export default function CapturePage() {
     </section>}
 
     <label className="field"><span>{L("Área", "Area")}</span>
-      <select value={areaId} onChange={(e) => { setAreaId(e.target.value); setInspId(""); setSigs([]); queue.setKV("lastArea", e.target.value); }} aria-label={L("Área", "Area")}>
+      <select value={areaId} onChange={(e) => { setAuto(false); setAreaId(e.target.value); setInspId(""); setSigs([]); queue.setKV("lastArea", e.target.value); }} aria-label={L("Área", "Area")}>
         <option value={NEW_SITE}>{L("＋ Sitio nuevo (todavía sin área)", "＋ New site (no area yet)")}</option>
         {areas.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
       </select>
     </label>
+    <div className="cap-where" role="status">
+      {!pos ? <span className="muted">{L("Cuando el GPS dé la posición, el área se elige sola.", "Once the GPS gives the position, the area is chosen automatically.")}</span>
+        : det ? <span>📍 {det.m === 0 ? L(`Está dentro de «${det.area.name}».`, `You are inside “${det.area.name}”.`) : L(`Está a ${Math.round(det.m)} m de «${det.area.name}».`, `You are ${Math.round(det.m)} m from “${det.area.name}”.`)}
+            {auto ? <> {L("Se eligió por el GPS.", "Chosen by GPS.")}</> : areaId !== det.area.id && <> <button className="link" onClick={() => setAuto(true)}>{L("Usar esta área", "Use this area")}</button></>}</span>
+          : <span>📍 {L("No está en ninguna de las áreas observadas: se guardará como sitio nuevo.", "You are not in any observed area: it will be saved as a new site.")}
+            {!auto && <> <button className="link" onClick={() => setAuto(true)}>{L("Volver a elegir por GPS", "Choose by GPS again")}</button></>}</span>}
+      {place && <span className="small muted">{L("Lugar", "Place")}: {place}</span>}
+    </div>
 
     <label className="cap-photo">
       <input type="file" accept="image/*" capture="environment" onChange={(e) => onPhoto(e.target.files?.[0])} aria-label={L("Tomar foto", "Take photo")} />

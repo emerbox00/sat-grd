@@ -108,16 +108,10 @@ def _png(fig, width_cm: float) -> RLImage:
 
 
 def _thumb(data: bytes, max_px=900) -> io.BytesIO | None:
-    try:
-        im = Image.open(io.BytesIO(data))
-        im = im.convert("RGB")
-        im.thumbnail((max_px, max_px))
-        out = io.BytesIO()
-        im.save(out, "JPEG", quality=72)
-        out.seek(0)
-        return out
-    except Exception:  # noqa: BLE001 - formatos que no se pueden leer (p. ej. HEIC) quedan sin miniatura
-        return None
+    from .preview import to_jpeg  # también lee las HEIC de iPhone y respeta la orientación de la foto
+
+    jpg = to_jpeg(data, max_px=max_px, quality=72)
+    return io.BytesIO(jpg) if jpg else None
 
 
 def _rl_img(buf: io.BytesIO, width_cm: float) -> RLImage:

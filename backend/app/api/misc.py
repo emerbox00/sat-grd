@@ -4,7 +4,7 @@ import re
 from datetime import timedelta
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -198,3 +198,17 @@ def area_place(area_id: str, lang: str = "es", user: User = Depends(current_user
     name = dossier.place_name(db, area, lang)
     db.commit()
     return {"lugar": name}
+
+
+@router.get("/geo/lugar")
+def point_place(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), lang: str = "es",
+                user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Nombre del lugar de un punto (barrio, municipio, región), para CAPTURAR y los sitios nuevos.
+    Además dice en qué área de la organización cae el punto, o cuál está a menos de 100 m."""
+    from ..api.capture import rank_areas
+    from ..services import dossier
+
+    name = dossier.point_name(db, lat, lon, lang)
+    db.commit()
+    ranked = rank_areas(db, user.org_id, lat, lon, limit=1)
+    return {"lugar": name, "area": ranked[0] if ranked and ranked[0]["detectada"] else None}

@@ -5,7 +5,7 @@ import io
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,7 +14,7 @@ from ..db import get_db
 from ..models import Area, DataSource, Evidence, Observation, User, utcnow
 from ..schemas import ObservationIn, ObservationOut
 from ..security import current_user, writer
-from ..services import ledger, storage
+from ..services import ledger, preview, storage
 from ..services.alerts import evaluate_rules
 from ..services.audit import audit
 from ..services.indicators import run_analysis
@@ -143,13 +143,19 @@ async def upload_evidence(obs_id: str, file: UploadFile = File(...), user: User 
 
 
 @router.get("/evidence/{ev_id}/file")
-def download_evidence(ev_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def download_evidence(ev_id: str, vista: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Con vista=1 devuelve una copia que el navegador puede mostrar (las HEIC de iPhone pasan a JPEG).
+    Sin vista, el archivo original, el mismo cuya huella queda en el registro."""
     ev = db.get(Evidence, ev_id)
     if ev is None:
         raise HTTPException(404, "Evidencia no encontrada")
     get_area(db, user, ev.area_id)  # control de acceso por organización
-    if storage.read(ev.storage_path) is None:
+    data = storage.read(ev.storage_path)
+    if data is None:
         raise HTTPException(410, "El archivo ya no está en el almacenamiento")
+    if vista:
+        body, ctype = preview.for_browser(data, ev.content_type, ev.sha256)
+        return Response(body, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
     return FileResponse(storage.path_for(ev.storage_path), media_type=ev.content_type, filename=ev.filename)
 
 
