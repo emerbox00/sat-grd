@@ -287,7 +287,10 @@ function gapNote(t: number, cur: number, what: "imagen" | "foto") {
 
 /** Mientras carga, un indicador; si la imagen no está disponible (en VERIFICAR: no se cargó o no coincide), lo dice. */
 function Ph({ src }: { src: string | null }) {
-  return <div className="tl-ph">{src === "" ? <span className="tl-noimg">{L("Imagen no disponible: no se cargó con el expediente o su huella no coincide.", "Image not available: it was not loaded with the case file or its fingerprint does not match.")}</span> : <span className="spinner" />}</div>;
+  const { standalone } = useContext(TimelineEnvCtx);
+  return <div className="tl-ph">{src === "" ? <span className="tl-noimg">{standalone
+    ? L("Imagen no disponible: no se cargó con el expediente o su huella no coincide.", "Image not available: it was not loaded with the case file or its fingerprint does not match.")
+    : L("No se pudo cargar la imagen ahora. Cambie de foto y vuelva, o recargue la página.", "The image could not be loaded right now. Switch photos and come back, or reload the page.")}</span> : <span className="spinner" />}</div>;
 }
 
 

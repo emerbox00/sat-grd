@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import logging
+import threading
 
 from PIL import Image, ImageOps
 
@@ -18,6 +19,8 @@ log = logging.getLogger(__name__)
 SHOWN = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 CONVERT = {"image/heic", "image/heif", "image/tiff"}
 MAX_PX = 2400
+# Una conversión a la vez: una foto de 12 MP ocupa unos 40 MB al abrirla, y el servidor gratuito tiene 512 MB.
+_ONE = threading.BoundedSemaphore(1)
 
 try:  # HEIC/HEIF de iPhone
     from pillow_heif import register_heif_opener
@@ -30,15 +33,22 @@ except Exception:  # noqa: BLE001 - sin la librería, las HEIC siguen sin poder 
 def to_jpeg(data: bytes, max_px: int = MAX_PX, quality: int = 85) -> bytes | None:
     """JPEG derecho (según la orientación EXIF) y de lado máximo max_px. None si no se puede leer."""
     try:
-        im = Image.open(io.BytesIO(data))
-        im = ImageOps.exif_transpose(im).convert("RGB")
-        im.thumbnail((max_px, max_px))
-        out = io.BytesIO()
-        im.save(out, "JPEG", quality=quality)
-        return out.getvalue()
+        with _ONE:
+            return _to_jpeg(data, max_px, quality)
     except Exception:  # noqa: BLE001
         log.exception("No se pudo convertir la foto para verla")
         return None
+
+
+def _to_jpeg(data: bytes, max_px: int, quality: int) -> bytes:
+    im = Image.open(io.BytesIO(data))
+    if im.format == "JPEG":
+        im.draft("RGB", (max_px, max_px))  # decodifica ya reducida: mucha menos memoria
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    im.thumbnail((max_px, max_px))
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=quality)
+    return out.getvalue()
 
 
 def _put(rel: str, content: bytes) -> None:

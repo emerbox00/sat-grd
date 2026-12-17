@@ -80,13 +80,20 @@ export const api = {
 };
 
 const blobCache = new Map<string, Promise<string>>();
+/** Descarga con un reintento; si falla, no queda en caché para que la próxima vez se vuelva a pedir. */
+function cachedBlob(key: string, path: string): Promise<string> {
+  if (!blobCache.has(key)) {
+    const p = api.blob(path).catch(() => new Promise<Blob>((r) => setTimeout(r, 2500)).then(() => api.blob(path)))
+      .then((b) => URL.createObjectURL(b));
+    p.catch(() => blobCache.delete(key));
+    blobCache.set(key, p);
+  }
+  return blobCache.get(key)!;
+}
 export function evidenceUrl(id: string): Promise<string> {
-  if (!blobCache.has(id)) blobCache.set(id, api.blob(`/evidence/${id}/file?vista=1`).then((b) => URL.createObjectURL(b)));
-  return blobCache.get(id)!;
+  return cachedBlob(id, `/evidence/${id}/file?vista=1`);
 }
 /** Miniatura (360 px) para las tiras de fotos: carga mucho más rápido que la foto entera. */
 export function evidenceThumbUrl(id: string): Promise<string> {
-  const k = `mini:${id}`;
-  if (!blobCache.has(k)) blobCache.set(k, api.blob(`/evidence/${id}/file?mini=1`).then((b) => URL.createObjectURL(b)));
-  return blobCache.get(k)!;
+  return cachedBlob(`mini:${id}`, `/evidence/${id}/file?mini=1`);
 }
