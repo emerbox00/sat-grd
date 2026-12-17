@@ -1,6 +1,6 @@
 """Prueba extremo a extremo en navegador real (Playwright + Chrome).
 
-Requiere backend en :8000 con `python -m app.seed --demo` y frontend en :4173 (vite preview).
+Requiere backend en :8000 (SCHEDULER=0, DEMO_ACCOUNTS=1) con `python -m app.seed --demo` y frontend en :4173 (vite preview).
 Uso: python e2e/flujo_completo.py [--url http://localhost:4173] [--shots carpeta]
 Recorre los 16 criterios de aceptación de la Fase 1 y guarda capturas.
 """
@@ -69,8 +69,14 @@ with sync_playwright() as p:
         step(3, "Crear un área de monitoreo (dibujo en el mapa + metadatos)")
         page.goto(args.url + "/areas/nueva")
         page.get_by_label("Nombre *").fill("E2E Talud kilómetro 4")
-        page.get_by_role("radio", name="Geodinámica y terreno").click()
-        # Al elegir la categoría se marcan solos sus indicadores y las fuentes que estos necesitan.
+        # Dominio y amenaza: menús desplegables con ícono y nombre.
+        page.get_by_role("button", name=re.compile("Dominio: dónde se ubica")).click()
+        page.get_by_role("option", name=re.compile("Geodinámica y terreno")).click()
+        page.get_by_role("button", name=re.compile("Amenazas que se vigilan")).click()
+        page.get_by_role("option", name=re.compile("Hundimiento del terreno")).click()
+        page.get_by_role("button", name="Listo").click()
+        expect(page.locator(".hz-activa")).to_contain_text("InSAR")
+        # Al elegir la amenaza se marcan solos sus indicadores y las fuentes que estos necesitan.
         expect(page.locator(".pick-row").filter(has=page.locator(".pr-t", has_text="Desplazamiento vertical acumulado")).locator("input")).to_be_checked()
         expect(page.locator(".pick-row").filter(has=page.locator(".pr-t", has_text="GNSS y topografía")).locator("input")).to_be_checked()
         page.get_by_label("Responsable").fill("Ing. Prueba")

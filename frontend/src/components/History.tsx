@@ -9,7 +9,7 @@ import { DomainBadges } from "../domains";
 interface Job { id: string; estado: "en_cola" | "en_curso" | "terminado" | "fallido"; avance: number; total: number; mensaje: string | null;
   analisis: string[]; desde_anio: number; resumen: Record<string, number> | null; creado: string; terminado: string | null }
 interface State { max_km2: number; km2: number; trabajos: Job[]; factores?: Record<string, { nombre: string; dominios: string[] }>;
-  factores_sugeridos?: string[]; firms?: boolean }
+  factores_sugeridos?: string[]; imagenes_sugeridas?: string[]; firms?: boolean }
 
 /** Término del glosario que explica cada opción con una «i». */
 const TERM: Record<string, string> = { verdor: "ndvi", radar: "sentinel" };
@@ -75,7 +75,7 @@ export default function HistoryCard({ a, onDone, compact = false }: { a: Area; o
 
   const load = () => api.get<State>(`/areas/${a.id}/historico`).then((x) => {
     setSt(x);
-    setSel((cur) => cur ?? [...(IMAGE_DEFAULT[a.domain] ?? IMAGE_DEFAULT.otro), ...(x.factores_sugeridos ?? []).filter((k) => k !== "focos" || x.firms)]);
+    setSel((cur) => cur ?? [...(x.imagenes_sugeridas?.length ? x.imagenes_sugeridas : IMAGE_DEFAULT[a.domain] ?? IMAGE_DEFAULT.otro), ...(x.factores_sugeridos ?? []).filter((k) => k !== "focos" || x.firms)]);
   }).catch((e) => setErr(String(e.message ?? e)));
   useEffect(() => { load(); }, [a.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const last = st?.trabajos[0];

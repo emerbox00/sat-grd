@@ -1,4 +1,5 @@
 import { L } from "../i18n";
+import { HazardTags } from "../components/HazardPicker";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Card, Empty, ErrorBox, Loading, SimBadge, useNotice } from "../components/ui";
@@ -40,7 +41,7 @@ export default function Areas() {
         <tbody>{list.map((a) => <tr key={a.id}>
           <td><Link to={`/areas/${a.id}`}>{a.code}</Link></td>
           <td><Link to={`/areas/${a.id}`}>{a.name}</Link> <SimBadge show={a.is_simulated} /></td>
-          <td><span className="row gap-s"><DomainIcon domain={a.domain} />{DOMAIN[a.domain]}</span></td><td>{a.geometry_type}</td><td>{[a.country, a.admin_location].filter(Boolean).join(" · ") || "—"}</td>
+          <td><span className="row gap-s"><DomainIcon domain={a.domain} />{DOMAIN[a.domain]}</span>{a.hazards && a.hazards.length > 0 && <div className="hz-row"><HazardTags codes={a.hazards} /></div>}</td><td>{a.geometry_type}</td><td>{[a.country, a.admin_location].filter(Boolean).join(" · ") || "—"}</td>
           <td>{a.responsible || "—"}</td><td>{a.periodicity_days ? `${a.periodicity_days} ${L("días", "days")}` : "—"}</td><td>{fmtDate(a.created_at)}</td>
           {canWrite && <td className="col-actions"><div className="row-actions">
             <Link className="btn sm edit-btn" to={`/areas/${a.id}?editar=1`} aria-label={L(`Editar ${a.name}`, `Edit ${a.name}`)}><Pencil size={14} aria-hidden /> {L("Editar", "Edit")}</Link>

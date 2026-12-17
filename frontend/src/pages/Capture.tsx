@@ -10,13 +10,14 @@ import { LangSwitch, ModuleSwitch } from "../components/ModuleEntry";
 import { L, LOC } from "../i18n";
 import { Capture as Cap, queue, syncPending } from "../capture/queue";
 import { SIGNAL_GROUPS } from "../domains";
+import { HAZARD } from "../hazards";
 import { newUuid, recordHash } from "../capture/record";
 import { useAuth } from "../context";
 import { sha256Hex } from "../verify/core";
 import type { Area, Geometry, Inspection } from "../types";
 import { detectArea } from "../capture/geo";
 
-type AreaLite = { id: string; code: string; name: string; is_simulated: boolean; signals?: boolean | string[]; geometry?: Geometry | null };
+type AreaLite = { id: string; code: string; name: string; is_simulated: boolean; signals?: boolean | string[]; geometry?: Geometry | null; hazards?: string[] };
 type InspLite = Pick<Inspection, "id" | "code" | "area_id" | "area_name" | "area_code" | "alert_title" | "instructions" | "lat" | "lon" | "radius_m" | "due_date" | "status" | "assignee_name">;
 const meters = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
   const r = 6371008.8, p1 = (a.lat * Math.PI) / 180, p2 = (b.lat * Math.PI) / 180, dp = p2 - p1, dl = ((b.lon - a.lon) * Math.PI) / 180;
@@ -106,7 +107,7 @@ export default function CapturePage() {
       setAreaId((await queue.getKV<string>("lastArea")) ?? cached[0]?.id ?? NEW_SITE);
       if (navigator.onLine) {
         try {
-          const fresh = (await api.get<Area[]>("/areas")).map((a) => ({ id: a.id, code: a.code, name: a.name, is_simulated: a.is_simulated, signals: (a.indicators ?? []).filter((c) => c.endsWith("-SENALES-CAMPO")), geometry: a.geometry }));
+          const fresh = (await api.get<Area[]>("/areas")).map((a) => ({ id: a.id, code: a.code, name: a.name, is_simulated: a.is_simulated, signals: (a.indicators ?? []).filter((c) => c.endsWith("-SENALES-CAMPO")), geometry: a.geometry, hazards: a.hazards ?? [] }));
           setAreas(fresh); await queue.setKV("areas", fresh);
           setAreaId((cur) => (cur === NEW_SITE || fresh.some((a) => a.id === cur) ? cur : fresh[0]?.id ?? NEW_SITE));
         } catch { /* se usan las áreas guardadas */ }
@@ -138,7 +139,11 @@ export default function CapturePage() {
   // que el teléfono firma, para que la declaración quede dentro del registro verificable.
   const sel = areaId !== NEW_SITE ? areas.find((a) => a.id === areaId)?.signals : undefined;
   // Las áreas guardadas antes en el teléfono traían «true» para deslizamiento.
-  const groups = SIGNAL_GROUPS.filter((g) => (Array.isArray(sel) ? sel.includes(g.ind) : sel === true && g.ind === "GEO-SENALES-CAMPO"));
+  // Si el área tiene amenazas elegidas, se pregunta solo por las señales de esas amenazas.
+  const hz = areaId !== NEW_SITE ? areas.find((a) => a.id === areaId)?.hazards ?? [] : [];
+  const asked = new Set(hz.flatMap((c) => HAZARD[c]?.signals ?? []));
+  const groups = SIGNAL_GROUPS.filter((g) => (Array.isArray(sel) ? sel.includes(g.ind) : sel === true && g.ind === "GEO-SENALES-CAMPO"))
+    .map((g) => (asked.size ? { ...g, items: g.items.filter(([c]) => asked.has(c)) } : g)).filter((g) => g.items.length > 0);
   const askSigs = groups.length > 0;
   const fullNote = () => {
     const all = groups.flatMap((g) => g.items);

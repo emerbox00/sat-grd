@@ -305,7 +305,8 @@ def render(db: Session, area: Area, doc: dict, ots_info: dict | None = None, slu
             ["Centro (lat, lon)", f"{ident.get('centro', {}).get('lat')}, {ident.get('centro', {}).get('lon')}"],
             ["Superficie", f"{_num(ident.get('superficie_ha'), 2)} ha" if ident.get("superficie_ha") else "—"],
             ["Geometría", f"{ident.get('tipo_geometria')} · {a.get('crs', 'EPSG:4326')}"],
-            ["Categoría", ident.get("categoria") or "—"], ["Qué se observa", ident.get("tipo_observacion") or "—"],
+            ["Categoría", ident.get("categoria") or "—"], ["Amenazas que se vigilan", ", ".join(ident.get("amenazas") or []) or "—"],
+            ["Qué se observa", ident.get("tipo_observacion") or "—"],
             ["Finalidad", ident.get("finalidad") or "—"], ["Creada", _day(ident.get("creada"))],
             ["Identificador", a["id"]]]
     st.append(_table([[P(k, S.cell), P(v, S.cell)] for k, v in rows], [4.5 * cm, W - 4.5 * cm], header=False))

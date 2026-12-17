@@ -91,6 +91,10 @@ SIGNAL_GROUPS: dict[str, dict[str, str]] = {
         "agua_alta": "El agua está más alta de lo normal", "socavacion_orilla": "La orilla se está socavando",
         "cauce_obstruido": "Cauce tapado por basura, palos o sedimento", "agua_en_viviendas": "Agua dentro de casas o calles",
         "erosion_costa": "La playa o la costa retrocede",
+        "nivel_bajo": "El río, la quebrada o la ciénaga tiene menos agua de lo normal",
+        "cauce_seco": "Tramos del cauce están secos", "peces_muertos": "Peces muertos o agua con mal olor",
+        "relleno_orilla": "Rellenos, quemas o cercas que avanzan sobre la orilla",
+        "desvio_agua": "Bombeos, canales o desvíos que sacan el agua",
     },
     "incendio": {
         "humo": "Humo o fuego visible", "quema": "Quemas de basura o de potreros",

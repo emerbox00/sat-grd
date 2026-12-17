@@ -2,7 +2,7 @@
 // Los códigos repiten backend/app/catalog/dominios.json (un test de vitest comprueba que coinciden);
 // aquí viven los textos en los dos idiomas y los íconos.
 import { Building2, CloudLightning, Mountain, Shapes, Sprout, Waves, Waypoints, type LucideIcon } from "lucide-react";
-import { useRef } from "react";
+import IconSelect from "./components/IconSelect";
 import { L } from "./i18n";
 import "./components/badges.css";
 import { DOMAIN } from "./labels";
@@ -34,7 +34,7 @@ export const DOMAIN_INFO: Record<string, { def: string; sigue: string }> = {
     sigue: L("En la costa o en un río se sigue dónde está la orilla y cuánta agua hay. Cada día se mira si el río va a crecer, si llueve más de lo habitual o si viene oleaje alto, y cuántas casas están en la ronda hídrica.", "On a coast or river, SAT-GRD follows where the shoreline is and how much water there is. Every day it checks whether the river will rise, whether more rain than usual is falling or high waves are coming, and how many houses are within the riparian strip."),
   },
   riesgos: {
-    def: L("Zonas golpeadas por inundaciones, incendios, deslizamientos u otros eventos.", "Places hit by floods, fires, landslides or other events."),
+    def: L("Incendios forestales y sequías: amenazas que dependen del clima y golpean grandes extensiones. Las inundaciones están en Hidrología y los deslizamientos en Geodinámica.", "Wildfires and droughts: climate-driven hazards that hit large areas. Floods are under Hydrology and landslides under Geodynamics."),
     sigue: L("Se mide cuánta superficie afecta un evento y si crece. Cada día se buscan focos de calor de los satélites y se cuenta cuánto lleva sin llover, que es lo que seca el combustible de los incendios.", "SAT-GRD measures how much ground an event affects and whether it grows. Every day it looks for satellite hotspots and counts how long it has gone without rain, which is what dries out wildfire fuel."),
   },
   agricultura: {
@@ -175,24 +175,12 @@ export function orphanedBy(code: string, ind: string[], srcs: string[]): string[
   return ind.filter((c) => (IND_SOURCES[c] ?? []).includes(code) && !(IND_SOURCES[c] ?? []).some((s) => left.includes(s)));
 }
 
-/** Selector de categoría con íconos (un grupo de opciones, navegable con las flechas) y la definición del elegido debajo. */
+/** Selector de dominio: menú desplegable con el ícono y el nombre de cada uno, y la definición del elegido debajo. */
 export function DomainPicker({ value, onChange, label }: { value: string; onChange: (d: string) => void; label: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const key = (e: React.KeyboardEvent, i: number) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const d = DOMAIN_ORDER[(i + step + DOMAIN_ORDER.length) % DOMAIN_ORDER.length];
-    onChange(d);
-    (box.current?.querySelector(`[data-d="${d}"]`) as HTMLElement | null)?.focus();
-  };
-  return <div className="field">
-    <span id="dom-pick-l">{label}</span>
-    <div ref={box} className="dom-pick" role="radiogroup" aria-labelledby="dom-pick-l">
-      {DOMAIN_ORDER.map((d, i) => <button type="button" key={d} data-d={d} role="radio" aria-checked={value === d} tabIndex={value === d ? 0 : -1}
-        className={`dom-tile t-${d}`} onClick={() => onChange(d)} onKeyDown={(e) => key(e, i)}>
-        <span className={`dom-badge bg-${d}`}><DomainIcon domain={d} size={18} /></span>{DOMAIN[d]}</button>)}
-    </div>
+  const options = DOMAIN_ORDER.map((d) => ({ value: d, label: DOMAIN[d], hint: DOMAIN_INFO[d]?.def,
+    icon: <span className={`dom-badge bg-${d}`}><DomainIcon domain={d} size={16} /></span> }));
+  return <div>
+    <IconSelect label={label} options={options} value={value} onChange={onChange} />
     <p className={`dom-def t-${value}`}><span className={`dom-badge bg-${value}`}><DomainIcon domain={value} size={16} /></span><span><b>{DOMAIN[value]}:</b> {DOMAIN_INFO[value]?.def}</span></p>
   </div>;
 }
@@ -207,12 +195,17 @@ export const SIGNAL_GROUPS: { ind: string; title: string; items: [string, string
     ["agua_brota", L("Agua que brota donde antes no salía", "Water seeping where it did not before")],
     ["escalon", L("Hundimiento o escalón en el terreno", "Sunken ground or a step in the terrain")],
     ["caida_material", L("Caída de piedras o tierra", "Falling rocks or soil")]] },
-  { ind: "HID-SENALES-CAMPO", title: L("Inundación o erosión", "Flooding or erosion"), items: [
+  { ind: "HID-SENALES-CAMPO", title: L("Agua: crecientes, erosión o desecamiento", "Water: floods, erosion or drying"), items: [
     ["agua_alta", L("El agua está más alta de lo normal", "The water is higher than normal")],
     ["socavacion_orilla", L("La orilla se está socavando", "The bank is being undermined")],
     ["cauce_obstruido", L("Cauce tapado por basura, palos o sedimento", "Channel blocked by rubbish, logs or sediment")],
     ["agua_en_viviendas", L("Agua dentro de casas o calles", "Water inside homes or streets")],
-    ["erosion_costa", L("La playa o la costa retrocede", "The beach or coast is retreating")]] },
+    ["erosion_costa", L("La playa o la costa retrocede", "The beach or coast is retreating")],
+    ["nivel_bajo", L("El río, la quebrada o la ciénaga tiene menos agua de lo normal", "The river, stream or wetland has less water than normal")],
+    ["cauce_seco", L("Tramos del cauce están secos", "Stretches of the channel are dry")],
+    ["peces_muertos", L("Peces muertos o agua con mal olor", "Dead fish or foul-smelling water")],
+    ["relleno_orilla", L("Rellenos, quemas o cercas que avanzan sobre la orilla", "Fills, burns or fences advancing over the shore")],
+    ["desvio_agua", L("Bombeos, canales o desvíos que sacan el agua", "Pumping, canals or diversions taking the water")]] },
   { ind: "RIE-SENALES-CAMPO", title: L("Incendio", "Wildfire"), items: [
     ["humo", L("Humo o fuego visible", "Visible smoke or fire")],
     ["quema", L("Quemas de basura o de potreros", "Burning of rubbish or pastures")],

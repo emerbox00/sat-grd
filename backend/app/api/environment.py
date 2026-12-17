@@ -110,6 +110,19 @@ def start_history(area_id: str, body: HistoryIn, user: User = Depends(writer), d
     return _job_out(job)
 
 
+def _suggested_factors(area) -> list[str]:
+    from ..services.amenazas import factors_for
+    from ..services.past_factors import defaults_for
+
+    return sorted(factors_for(area.hazards or [])) or defaults_for(area.domain)
+
+
+def _suggested_images(area) -> list[str]:
+    from ..services.amenazas import satellite_for
+
+    return satellite_for(area.hazards or [])
+
+
 @router.get("/areas/{area_id}/historico")
 def list_history(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     from sqlalchemy import select
@@ -124,5 +137,6 @@ def list_history(area_id: str, user: User = Depends(current_user), db: Session =
     from ..services.past_factors import FACTORS, defaults_for
     return {"max_km2": history.MAX_KM2, "km2": round(history.window_km2(area.bbox), 2), "trabajos": [_job_out(j) for j in jobs],
             "factores": {k: {"nombre": f["nombre"], "dominios": f["dominios"]} for k, f in FACTORS.items()},
-            "factores_sugeridos": defaults_for(area.domain),
+            "factores_sugeridos": _suggested_factors(area),
+            "imagenes_sugeridas": _suggested_images(area),
             "firms": bool(settings.firms_map_key)}

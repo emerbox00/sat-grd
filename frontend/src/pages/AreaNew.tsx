@@ -5,6 +5,8 @@ import { api } from "../api";
 import MapView, { DrawMode } from "../components/MapView";
 import { SearchBox } from "../components/GlobalSearch";
 import { Card, Field, SourceBadge, useNotice } from "../components/ui";
+import HazardPicker from "../components/HazardPicker";
+import { recommendedForHazards } from "../hazards";
 import { BASE_IND, DOMAIN_ORDER, DOMAIN_INFO, DOMAIN_REC, DomainBadges, DomainIcon, DomainPicker, IND_PLAIN, IND_SOURCES, SEASONAL, SRC_PLAIN, domainsOfIndicator, recommendedFor } from "../domains";
 import { useAuth } from "../context";
 import { useAsync } from "../hooks";
@@ -32,6 +34,7 @@ export default function AreaNew() {
   const [coordText, setCoordText] = useState("");
   const [f, setF] = useState({ name: "", domain: "infraestructura", observation_type: "", country: "", admin_location: "", responsible: "", purpose: "", periodicity_days: "", monitoring_start: "", monitoring_end: "", description: "" });
   const [inds, setInds] = useState<string[]>([]);
+  const [hz, setHz] = useState<string[]>([]);
   const [srcs, setSrcs] = useState<string[]>(["manual"]);
   const [busy, setBusy] = useState(false);
   // Fotos de «sitio nuevo» desde OBSERVAR: el mapa se centra en ellas con el polígono propuesto.
@@ -52,16 +55,26 @@ export default function AreaNew() {
   const [touched, setTouched] = useState(false);
   const implemented = useMemo(() => new Set(cat.data?.indicators.filter((i) => i.implemented).map((i) => i.code) ?? []), [cat.data]);
   const known = useMemo(() => new Set(sources.data?.map((s) => s.code) ?? []), [sources.data]);
-  const applyRec = (d: string) => {
-    const r = recommendedFor(d);
+  // Sin amenazas elegidas se marca lo recomendado para el dominio; con amenazas, solo lo que ellas necesitan.
+  const applyRec = (d: string, h: string[] = []) => {
+    const r = h.length ? recommendedForHazards(h) : recommendedFor(d);
     setInds(r.ind.filter((c) => !implemented.size || implemented.has(c)));
     setSrcs(r.src.filter((c) => !known.size || known.has(c)));
     setTouched(false);
+  };
+  const chooseHazards = (h: string[]) => {
+    setHz(h);
+    if (!touched) { applyRec(f.domain, h); return; }
+    // Si ya cambió los indicadores a mano, se suman los de las amenazas sin quitar nada.
+    const r = recommendedForHazards(h);
+    setInds([...new Set([...inds, ...r.ind.filter((c) => !implemented.size || implemented.has(c))])]);
+    setSrcs([...new Set([...srcs, ...r.src.filter((c) => !known.size || known.has(c))])]);
   };
   useEffect(() => { if (cat.data && sources.data && !touched) applyRec(f.domain); }, [cat.data, sources.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const chooseDomain = (d: string) => {
     if (d === f.domain) return;
     setF({ ...f, domain: d });
+    setHz([]);
     if (!touched || confirm(L(`Usted cambió los indicadores o las fuentes. ¿Reemplazarlos por los recomendados para «${DOMAIN[d]}»?`, `You changed the indicators or sources. Replace them with the ones recommended for “${DOMAIN[d]}”?`))) applyRec(d);
   };
   const toggleInd = (code: string, on: boolean) => {
@@ -116,7 +129,7 @@ export default function AreaNew() {
         if (ov.length) { setOverlaps(ov); return; }
       }
       setOverlaps(null);
-      const body = { ...f, geometry: geom, indicators: inds, source_codes: srcs, periodicity_days: f.periodicity_days ? +f.periodicity_days : null,
+      const body = { ...f, geometry: geom, indicators: inds, source_codes: srcs, hazards: hz, periodicity_days: f.periodicity_days ? +f.periodicity_days : null,
         monitoring_start: f.monitoring_start || null, monitoring_end: f.monitoring_end || null };
       const a = await api.post<Area>("/areas", body);
       if (capIds.length) await api.post("/field-captures/loose/assign", { ids: capIds, area_id: a.id });
@@ -178,7 +191,8 @@ export default function AreaNew() {
           <Field label={L("Nombre *", "Name *")}><input required minLength={2} value={f.name} onChange={set("name")} /></Field>
           <div className="row gap">
           </div>
-          <DomainPicker label={L("Categoría de observación *", "Observation category *")} value={f.domain} onChange={chooseDomain} />
+          <DomainPicker label={L("Dominio: dónde se ubica lo que se observa *", "Domain: where what you observe belongs *")} value={f.domain} onChange={chooseDomain} />
+          <HazardPicker domain={f.domain} value={hz} onChange={chooseHazards} />
           <Field label={L("Tipo de observación", "Observation type")}><input value={f.observation_type} onChange={set("observation_type")} placeholder={L("p. ej., talud, puente, playa", "e.g. slope, bridge, beach")} /></Field>
           <div className="row gap">
             <Field label={L("País", "Country")}><input value={f.country} onChange={set("country")} /></Field>

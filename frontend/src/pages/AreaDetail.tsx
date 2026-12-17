@@ -15,6 +15,7 @@ import { useAuth, useRefresh, useTime } from "../context";
 import { archiveArea, deleteArea, isOwner } from "../areaActions";
 import { useAsync } from "../hooks";
 import { DomainIcon, DomainPicker } from "../domains";
+import HazardPicker, { HazardTags } from "../components/HazardPicker";
 import ReportView, { type Report } from "../components/ReportView";
 import { EventsTab, NoticesTab, RiskMapTab } from "../components/AreaRisk";
 import { ALERT_TYPE, CATEGORY, DOMAIN, INTEGRITY, LEVEL, NATURE, OBS_KIND, OPERATOR, ORIGIN, QUALITY, fmtDate, fmtNum, toTs } from "../labels";
@@ -47,6 +48,7 @@ export default function AreaDetail() {
     <div className="page-h">
       <p className="crumbs"><Link to="/areas">{L("Áreas", "Areas")}</Link> / {a.code}</p>
       <h1>{a.name} <SimBadge show={a.is_simulated} /></h1>
+      {a.hazards && a.hazards.length > 0 && <p className="hz-head"><HazardTags codes={a.hazards} /></p>}
       <p className="muted">{DOMAIN[a.domain]} · {GEOM[a.geometry_type] ?? a.geometry_type} · {a.observation_type || L("sin tipo", "no type")} · {a.stats?.observaciones ?? 0} {L("observaciones", "observations")} · {a.stats?.alertas_activas ?? 0} {L("alertas activas", "active alerts")}</p>
     </div>
     <Tabs initial={editing ? "ficha" : (a.stats?.observaciones ?? 0) > 0 ? "linea" : "ficha"} tabs={[
@@ -78,9 +80,17 @@ function Ficha({ a, onChange, cat, startEdit = false }: { a: Area; onChange: () 
   const [mode, setMode] = useState<DrawMode>(null);
   // Archivar y eliminar: solo quien creó el área.
   const owner = isOwner(a, user?.id);
+  const [hz, setHz] = useState<string[]>(a.hazards ?? []);
   const [f, setF] = useState({ domain: a.domain, name: a.name, responsible: a.responsible, purpose: a.purpose, periodicity_days: a.periodicity_days ?? "", country: a.country, admin_location: a.admin_location, observation_type: a.observation_type });
   const save = async (body: Record<string, unknown>) => {
-    try { await api.patch(`/areas/${a.id}`, body); notice.ok(L("Cambios guardados y registrados en el historial", "Changes saved and recorded in the history")); setEdit(false); onChange(); }
+    try {
+      const r = await api.patch<Area>(`/areas/${a.id}`, body);
+      const act = r.activacion;
+      const extra = !act ? "" : act.lanzado ? L(" Se lanzó el análisis del pasado con lo que piden las amenazas; su avance se ve en «Analizar el pasado».", " The past analysis for the chosen hazards was started; see its progress under “Analyse the past”.")
+        : act.ocupada ? L(" Ya hay un análisis en curso: cuando termine, lance el de las amenazas nuevas desde «Analizar el pasado».", " An analysis is already running: when it ends, start the one for the new hazards from “Analyse the past”.")
+        : act.area_grande ? L(" El área es demasiado grande para analizar imágenes automáticamente.", " The area is too large to analyse imagery automatically.") : "";
+      notice.ok(L("Cambios guardados y registrados en el historial.", "Changes saved and recorded in the history.") + extra); setEdit(false); onChange();
+    }
     catch (e) { notice.err((e as Error).message); }
   };
   const m = a.metrics;
@@ -88,8 +98,9 @@ function Ficha({ a, onChange, cat, startEdit = false }: { a: Area; onChange: () 
     <div>
       {notice.node}
       <Card title={L("Identificación", "Identification")} actions={canWrite && <button className="btn sm" onClick={() => setEdit(!edit)}>{edit ? L("Cancelar", "Cancel") : L("Editar metadatos", "Edit metadata")}</button>}>
-        {edit ? <form onSubmit={(e) => { e.preventDefault(); save({ ...f, periodicity_days: f.periodicity_days ? +f.periodicity_days : null }); }}>
-          <DomainPicker label={L("Dominio", "Domain")} value={f.domain} onChange={(d) => setF({ ...f, domain: d })} />
+        {edit ? <form onSubmit={(e) => { e.preventDefault(); save({ ...f, hazards: hz, periodicity_days: f.periodicity_days ? +f.periodicity_days : null }); }}>
+          <DomainPicker label={L("Dominio: dónde se ubica lo que se observa", "Domain: where what you observe belongs")} value={f.domain} onChange={(d) => { setF({ ...f, domain: d }); if (d !== f.domain) setHz([]); }} />
+          <HazardPicker domain={f.domain} value={hz} onChange={setHz} />
           {f.domain !== a.domain && <p className="small muted">{L("Al cambiar el dominio se agregan los indicadores del nuevo; los que ya tenía se conservan para no perder su serie. El cambio queda en el historial.", "Changing the domain adds the new domain's indicators; the existing ones are kept so their series is not lost. The change is recorded in the history.")}</p>}
           {(["name", "observation_type", "country", "admin_location", "responsible"] as const).map((k) =>
             <Field key={k} label={{ name: L("Nombre", "Name"), observation_type: L("Tipo de observación", "Observation type"), country: L("País", "Country"), admin_location: L("Localización administrativa", "Administrative location"), responsible: L("Responsable", "Owner") }[k]}>
@@ -100,6 +111,7 @@ function Ficha({ a, onChange, cat, startEdit = false }: { a: Area; onChange: () 
         </form> : <dl className="dl">
           <dt>{L("Identificador", "Identifier")}</dt><dd><code>{a.id}</code> · {a.code}</dd>
           <dt>{L("Dominio", "Domain")}</dt><dd><DomainIcon domain={a.domain} /> {DOMAIN[a.domain]}</dd>
+          <dt>{L("Amenazas", "Hazards")}</dt><dd>{a.hazards?.length ? <HazardTags codes={a.hazards} /> : <span className="muted">{L("sin elegir", "not chosen")}{canWrite && <> · <button type="button" className="link" onClick={() => setEdit(true)}>{L("elegir", "choose")}</button></>}</span>}</dd>
           <dt>{L("Localización", "Location")}</dt><dd>{[a.country, a.admin_location].filter(Boolean).join(" · ") || "—"}</dd>
           <dt>{L("Responsable", "Owner")}</dt><dd>{a.responsible || "—"}</dd>
           <dt>{L("Finalidad", "Purpose")}</dt><dd>{a.purpose || "—"}</dd>

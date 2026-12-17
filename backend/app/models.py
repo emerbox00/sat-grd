@@ -131,6 +131,7 @@ class Area(Base):
     monitoring_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     indicators: Mapped[list] = mapped_column(JSON, default=list)
     source_codes: Mapped[list] = mapped_column(JSON, default=list)
+    hazards: Mapped[list] = mapped_column(JSON, default=list)  # amenazas que se vigilan (catalog/amenazas.json)
     baseline: Mapped[dict] = mapped_column(JSON, default=dict)  # variable -> observation_id
     is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
     archived: Mapped[bool] = mapped_column(Boolean, default=False)

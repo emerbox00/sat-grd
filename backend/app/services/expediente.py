@@ -98,6 +98,7 @@ def presentation(db: Session, area: Area, timelapse: dict | None = None) -> dict
                            "superficie_ha": round(metrics["area_m2"] / 10000, 2) if metrics["area_m2"] else None,
                            "longitud_m": round(metrics["length_m"]) if metrics["length_m"] else None,
                            "tipo_geometria": area.geometry.get("type"), "categoria": area.domain,
+                           "amenazas": _hazard_names(area),
                            "tipo_observacion": area.observation_type or None, "finalidad": area.purpose or None,
                            "creada": ledger.iso(area.created_at)},
         "exposicion": expo,
@@ -281,3 +282,10 @@ def _events(db: Session, area: Area) -> list[dict]:
              "personas": e.people, "familias": e.families, "fallecidos": e.deaths,
              "viviendas_destruidas": e.houses_destroyed, "viviendas_averiadas": e.houses_damaged,
              "codigo_externo": e.external_code or None} for e in rows]
+
+
+def _hazard_names(area) -> list[str]:
+    from .amenazas import index
+
+    idx = index()
+    return [idx[c]["nombre"] for c in (area.hazards or []) if c in idx]

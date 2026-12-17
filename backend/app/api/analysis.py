@@ -18,6 +18,13 @@ from .common import get_area
 router = APIRouter(tags=["análisis"])
 
 
+@router.get("/catalog/amenazas")
+def hazard_catalog(_: User = Depends(current_user)):
+    from ..services import amenazas
+
+    return {"amenazas": amenazas.catalog()}
+
+
 @router.get("/catalog/indicators")
 def catalog(_: User = Depends(current_user)):
     return load_catalog()

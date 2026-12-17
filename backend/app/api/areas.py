@@ -12,7 +12,7 @@ from ..db import get_db, is_postgres
 from ..models import Alert, Area, AuditLog, Observation, User
 from ..schemas import AreaIn, AreaOut, AreaUpdate
 from ..security import admin_only, current_user, writer
-from ..services import ledger
+from ..services import amenazas, ledger
 from ..services.audit import audit
 from ..services.indicators import catalog_index, default_indicators_for, run_analysis
 from .common import area_out, get_area
@@ -46,8 +46,13 @@ def create_area(db: Session, user: User, body: AreaIn, simulated: bool = False) 
     if data["indicators"] is None:
         data["indicators"] = default_indicators_for(body.domain)
     _check_indicators(data["indicators"])
+    hz = data.pop("hazards", None) or []
     for k, v in data.items():
         setattr(area, k, v)
+    try:
+        amenazas.apply(area, hz)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     db.add(area)
     db.flush()
     ledger.record_area(db, area)
@@ -123,7 +128,10 @@ def post_area(body: AreaIn, user: User = Depends(writer), db: Session = Depends(
     area = create_area(db, user, body)
     db.commit()
     _prepare_data(area)
-    return area_out(db, area, detail=True)
+    act = _activate(db, area, user, list(area.hazards or [])) if area.hazards else None
+    out = area_out(db, area, detail=True)
+    out.activacion = act
+    return out
 
 
 def _prepare_data(area: Area) -> None:
@@ -134,6 +142,45 @@ def _prepare_data(area: Area) -> None:
 
     if settings.scheduler_enabled and hazards.needs(area):
         hazards.prepare_in_background(area.id)
+
+
+def satellite_plan(db: Session, area: Area, new_hazards: list[str]) -> dict:
+    """Qué análisis de satélite piden las amenazas y aún no tiene el área, y qué factores del pasado conviene buscar
+    para las amenazas recién elegidas. Si el área es demasiado grande para las imágenes, lo dice."""
+    from ..models import HistoryJob
+    from ..services import history
+
+    used = set(db.scalars(select(Observation.variable).where(Observation.area_id == area.id,
+                                                              Observation.origin.in_(["sentinel2", "sentinel1"]))).all())
+    want = amenazas.satellite_for(area.hazards or [])
+    missing = [k for k in want if history.VARIABLE.get(k) not in used]
+    factors = amenazas.factors_for(new_hazards)
+    busy = db.scalars(select(HistoryJob).where(HistoryJob.area_id == area.id,
+                                               HistoryJob.status.in_(["en_cola", "en_curso"]))).first()
+    too_big = history.window_km2(area.bbox) > history.MAX_KM2
+    return {"imagenes": [] if too_big else missing, "factores": factors, "ocupada": busy is not None,
+            "area_grande": too_big and bool(missing)}
+
+
+def _activate(db: Session, area: Area, user: User, new_hazards: list[str]) -> dict | None:
+    """Al elegir amenazas se lanza solo, en segundo plano, el análisis del pasado con lo que les falta
+    (no en las pruebas, igual que los datos diarios)."""
+    from datetime import date
+
+    from ..config import settings
+    from ..models import HistoryJob
+    from ..services import history
+
+    plan = satellite_plan(db, area, new_hazards)
+    todo = list(dict.fromkeys([*plan["imagenes"], *plan["factores"]]))
+    if not todo or plan["ocupada"] or not settings.scheduler_enabled:
+        return {**plan, "lanzado": False}
+    job = HistoryJob(area_id=area.id, requested_by=user.id, analyses=sorted(todo), start_year=date.today().year - 5,
+                     message="En cola: lo pidió la elección de amenazas")
+    db.add(job)
+    db.commit()
+    history.start(job.id)
+    return {**plan, "lanzado": True, "trabajo": job.id}
 
 
 class ImportIn(BaseModel):
@@ -215,18 +262,35 @@ def patch_area(area_id: str, body: AreaUpdate, user: User = Depends(writer), db:
         # Al cambiar de dominio se suman los indicadores propios del nuevo; los que ya tenía se conservan,
         # para no perder la serie de lo que se venía midiendo.
         data["indicators"] = list(dict.fromkeys([*(area.indicators or []), *default_indicators_for(data["domain"])]))
+    hz = data.pop("hazards", None)
     for k, v in data.items():
         if getattr(area, k) == v:
             continue
         changes[k] = {"antes": str(getattr(area, k)), "despues": str(v)}
         setattr(area, k, v)
-    if {"geometria_anterior", "name", "domain"} & changes.keys():
+    if hz is not None or "domain" in changes:
+        # Las amenazas pertenecen al dominio: si este cambió sin decir cuáles, se quitan las que eran del anterior.
+        before = list(area.hazards or [])
+        wanted = hz if hz is not None else [c for c in before if amenazas.index().get(c, {}).get("dominio") == area.domain]
+        try:
+            added = amenazas.apply(area, wanted)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if area.hazards != before:
+            changes["hazards"] = {"antes": ", ".join(before), "despues": ", ".join(area.hazards), **added}
+    if {"geometria_anterior", "name", "domain", "hazards"} & changes.keys():
         ledger.record_area(db, area, "area_editada")
     audit(db, user, "area", area.id, "editada", area_id=area.id, cambios=changes)
     run_analysis(db, area, "edicion_area", user.id)
     db.commit()
     _prepare_data(area)
-    return area_out(db, area, detail=True)
+    act = None
+    if "hazards" in changes:
+        added = [c for c in (area.hazards or []) if c not in (changes["hazards"]["antes"] or "").split(", ")]
+        act = _activate(db, area, user, added)
+    out = area_out(db, area, detail=True)
+    out.activacion = act
+    return out
 
 
 @router.post("/{area_id}/restaurar")

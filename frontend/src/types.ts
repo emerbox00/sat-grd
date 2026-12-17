@@ -10,6 +10,8 @@ export interface Area {
   country: string; admin_location: string; responsible: string; purpose: string; petition?: string;
   periodicity_days: number | null; monitoring_start: string | null; monitoring_end: string | null;
   indicators: string[]; source_codes: string[]; baseline: Record<string, string>; is_simulated: boolean; created_by?: string | null;
+  hazards?: string[] | null;
+  activacion?: { imagenes: string[]; factores: string[]; lanzado: boolean; ocupada: boolean; area_grande: boolean } | null;
   created_at: string; updated_at: string;
   metrics?: { area_m2: number; perimeter_m: number; length_m: number; method: string } | null;
   stats?: { observaciones: number; primera_adquisicion: string | null; ultima_adquisicion: string | null; alertas_activas: number } | null;

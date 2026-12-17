@@ -67,8 +67,11 @@ def append(db: Session, area_id: str, entry_type: str, payload: dict, observatio
 
 
 def area_payload(a: Area) -> dict:
-    return {"area_id": a.id, "codigo": a.code, "nombre": a.name, "dominio": a.domain, "geometria": a.geometry,
-            "crs": a.crs, "simulada": a.is_simulated}
+    p = {"area_id": a.id, "codigo": a.code, "nombre": a.name, "dominio": a.domain, "geometria": a.geometry,
+         "crs": a.crs, "simulada": a.is_simulated}
+    if a.hazards:  # solo cuando hay: los registros anteriores a las amenazas no cambian
+        p["amenazas"] = list(a.hazards)
+    return p
 
 
 def observation_payload(o: Observation) -> dict:

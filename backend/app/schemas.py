@@ -113,6 +113,7 @@ class AreaIn(BaseModel):
     monitoring_end: UTCDateTime | None = None
     indicators: list[str] | None = None
     source_codes: list[str] = Field(default_factory=lambda: ["manual"])
+    hazards: list[str] = Field(default_factory=list, max_length=12)
 
     @field_validator("monitoring_end")
     @classmethod
@@ -139,6 +140,7 @@ class AreaUpdate(BaseModel):
     monitoring_end: UTCDateTime | None = None
     indicators: list[str] | None = None
     source_codes: list[str] | None = None
+    hazards: list[str] | None = Field(default=None, max_length=12)
 
 
 class AreaOut(ORM):
@@ -163,6 +165,8 @@ class AreaOut(ORM):
     monitoring_end: UTCDateTime | None
     indicators: list[str]
     source_codes: list[str]
+    hazards: list[str] | None = None
+    activacion: dict | None = None  # qué se puso en marcha al elegir amenazas (solo en la respuesta de guardar)
     baseline: dict
     is_simulated: bool
     created_by: str | None = None

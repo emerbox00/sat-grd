@@ -67,6 +67,11 @@ def analyses_for(db: Session, area: Area) -> list[str]:
     used = set(db.scalars(select(Observation.variable).where(Observation.area_id == area.id,
                                                               Observation.origin.in_(["sentinel2", "sentinel1"]))).all())
     have = sorted(a for a, v in history.VARIABLE.items() if v in used)
+    from .amenazas import satellite_for
+
+    wanted = satellite_for(area.hazards or [])  # lo que piden las amenazas del área se analiza siempre
+    if wanted:
+        return sorted(set(have) | set(wanted))
     return have or sorted(DOMAIN_DEFAULT.get(area.domain, ["verdor", "agua", "suelo"]))
 
 
