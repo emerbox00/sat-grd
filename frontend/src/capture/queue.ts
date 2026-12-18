@@ -5,7 +5,7 @@ import { api, ApiError, token } from "../api";
 export interface Capture {
   client_uuid: string; area_id: string; area_name: string; captured_at: string; lat: string; lon: string;
   accuracy: string; note: string; distance?: string; signals?: string; relation?: string; inspection_id?: string; inspection_code?: string; photo: Blob; photo_name: string; photo_type: string; photo_sha256: string;
-  record_hash: string; device_info: string; status: "pendiente" | "enviada" | "error";
+  record_hash: string; device_info: string; /** «prueba»: hecha en modo revisión, se queda en este dispositivo y nunca se envía. */ status: "pendiente" | "enviada" | "error" | "prueba";
   error?: string; server?: { received_at?: string; hash_coincide?: boolean; marcas?: string[]; duplicado?: boolean; observation_id?: string; inspeccion?: { codigo: string; distancia_m?: number | null; dentro?: boolean | null; error?: string } | null };
 }
 
@@ -54,7 +54,7 @@ export async function syncPending(onProgress?: () => void): Promise<SyncResult> 
   try {
     if (!navigator.onLine) return { sent, failed, stopped: L("Sin conexión", "Offline") };
     if (!token.get()) return { sent, failed, stopped: L("Inicie sesión para enviar", "Sign in to send") };
-    const pending = (await queue.all()).filter((c) => c.status !== "enviada").sort((a, b) => a.captured_at.localeCompare(b.captured_at));
+    const pending = (await queue.all()).filter((c) => c.status === "pendiente" || c.status === "error").sort((a, b) => a.captured_at.localeCompare(b.captured_at));
     for (const c of pending) {
       const f = new FormData();
       f.append("file", new File([c.photo], c.photo_name, { type: c.photo_type }));

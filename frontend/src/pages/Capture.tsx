@@ -25,7 +25,9 @@ const meters = (a: { lat: number; lon: number }, b: { lat: number; lon: number }
   return 2 * r * Math.asin(Math.sqrt(h));
 };
 const far = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
-type Pos = { lat: number; lon: number; acc: number; at: number };
+type Pos = { lat: number; lon: number; acc: number; at: number; example?: boolean };
+/** Punto de ejemplo para probar sin GPS en modo revisión: playa de Puerto Colombia. */
+const EXAMPLE_POS = { lat: 10.9936, lon: -74.9605, acc: 8 };
 const MARCA: Record<string, string> = {
   hash_archivo_no_coincide: L("la foto que llegó no es la que se resumió en el teléfono", "the photo received is not the one hashed on the phone"),
   hash_registro_no_coincide: L("los datos cambiaron entre el teléfono y el servidor", "the data changed between the phone and the server"),
@@ -37,7 +39,10 @@ const NEW_SITE = "__sitio_nuevo__";
 const DIST: [string, string, string][] = [["cerca", "Menos de 10 m", "Under 10 m"], ["media", "Entre 10 y 30 m", "10 to 30 m"], ["lejos", "Más de 30 m", "Over 30 m"]];
 
 export default function CapturePage() {
-  const { user, canCapture, logout } = useAuth();
+  const { user, canCapture, isGuest, logout } = useAuth();
+  const guestRef = useRef(isGuest);
+  guestRef.current = isGuest;
+  const [rechecked, setRechecked] = useState<Record<string, boolean>>({});
   const [online, setOnline] = useState(navigator.onLine);
   const [areas, setAreas] = useState<AreaLite[]>([]);
   const [areaId, setAreaId] = useState("");
@@ -67,7 +72,7 @@ export default function CapturePage() {
   }, [auto, det?.area.id, !!pos, areas.length]);
   // Nombre del lugar (barrio, municipio): se pide con conexión y de nuevo solo si se mueve más de 100 m.
   useEffect(() => {
-    if (!pos || !online || !user) return;
+    if (!pos || !online || !user || isGuest) return;
     const last = placeAt.current;
     if (last && meters(last, pos) < 100) return;
     placeAt.current = { lat: pos.lat, lon: pos.lon };
@@ -77,6 +82,7 @@ export default function CapturePage() {
   const reload = useCallback(async () => setItems((await queue.all()).sort((a, b) => b.captured_at.localeCompare(a.captured_at))), []);
 
   const sync = useCallback(async () => {
+    if (guestRef.current) return;  // en modo revisión nada sale de este dispositivo
     const r = await syncPending(reload);
     await reload();
     if (r.sent || r.failed) setMsg({ t: r.failed ? "err" : "ok", m: L(`${r.sent} captura(s) enviada(s)${r.failed ? `, ${r.failed} con error` : ""}.`, `${r.sent} capture(s) sent${r.failed ? `, ${r.failed} with errors` : ""}.`) });
@@ -112,6 +118,7 @@ export default function CapturePage() {
           setAreaId((cur) => (cur === NEW_SITE || fresh.some((a) => a.id === cur) ? cur : fresh[0]?.id ?? NEW_SITE));
         } catch { /* se usan las áreas guardadas */ }
       }
+      if (isGuest) { await reload(); return; }
       // Inspecciones pedidas a esta persona (o sin asignar): se guardan para verlas sin señal.
       setInsps((await queue.getKV<InspLite[]>("inspections")) ?? []);
       if (navigator.onLine) {
@@ -162,10 +169,15 @@ export default function CapturePage() {
       const c: Cap = { ...base, distance, signals: groups.flatMap((g) => g.items.map(([c]) => c)).filter((c) => sigs.includes(c)).join(","), area_name: area.name, inspection_id: insp?.id, inspection_code: insp?.code, record_hash: await recordHash(base), photo: photo.file,
         photo_name: photo.file.name || "captura.jpg", photo_type: photo.file.type || "image/jpeg",
         device_info: `${navigator.userAgent.slice(0, 200)} · ${L("foto modificada", "photo modified")} ${new Date(photo.file.lastModified).toISOString()} · gps ${new Date(pos.at).toISOString()}`,
-        status: "pendiente" };
+        status: isGuest ? "prueba" : "pendiente" };
       await queue.put(c);
       await queue.setKV("lastArea", areaId);
       setPhoto(null); setNote(""); setDistance(""); setSigs([]);
+      if (isGuest) {
+        setMsg({ t: "ok", m: L("Captura de prueba guardada en este dispositivo. No se envió a ningún servidor.", "Trial capture saved on this device. It was not sent to any server.") });
+        await reload();
+        return;
+      }
       setMsg({ t: "ok", m: L(`Guardada en el teléfono. Hash ${c.photo_sha256.slice(0, 12)}…${navigator.onLine ? " Enviando…" : " Se enviará cuando haya señal."}`, `Saved on the phone. Hash ${c.photo_sha256.slice(0, 12)}…${navigator.onLine ? " Sending…" : " It will be sent when there is signal."}`) });
       await reload();
       if (navigator.onLine) sync();
@@ -174,10 +186,15 @@ export default function CapturePage() {
   };
 
   if (!user) return <Login module="capturar" />;
-  if (!canCapture) return <div className="cap" data-module="capturar"><h1>{L("Captura en campo", "Field capture")}</h1>
+  if (!canCapture && !isGuest) return <div className="cap" data-module="capturar"><h1>{L("Captura en campo", "Field capture")}</h1>
     <p>{(user.pending_roles ?? []).length || !(user.roles ?? []).length ? L("Su cuenta todavía no tiene el rol de capturador. Pídale a un administrador que lo active.", "Your account does not have the capturer role yet. Ask an administrator to enable it.") : L("Su rol no incluye tomar fotos. Pídale a un administrador el rol de capturador.", "Your role does not include taking photos. Ask an administrator for the capturer role.")}</p>
     <button className="btn" onClick={logout}>{L("Salir", "Sign out")}</button></div>;
-  const pending = items.filter((i) => i.status !== "enviada").length;
+  const shown = isGuest ? items.filter((i) => i.status === "prueba") : items;
+  const pending = items.filter((i) => i.status === "pendiente" || i.status === "error").length;
+  const recheck = async (c: Cap) => {
+    const sha = await sha256Hex(new Uint8Array(await c.photo.arrayBuffer()));
+    setRechecked((r) => ({ ...r, [c.client_uuid]: sha === c.photo_sha256 }));
+  };
 
   return <div className="cap" data-module="capturar">
     <header className="cap-h">
@@ -189,6 +206,7 @@ export default function CapturePage() {
       <h1>{L("Captura en campo", "Field capture")}</h1>
       <span className={`net ${online ? "on" : "off"}`} role="status">{online ? L("● Con conexión", "● Online") : L("○ Sin conexión: se guarda en el teléfono", "○ Offline: saved on the phone")}</span>
     </div>
+    {isGuest && <p className="guest-bar" role="note">{L("Modo de prueba: tome una foto o elija una imagen y vea cómo queda registrada. Todo se queda en este dispositivo; nada se envía ni se publica.", "Trial mode: take a photo or choose an image and see how it is recorded. Everything stays on this device; nothing is sent or published.")}</p>}
     {msg && <div className={`notice ${msg.t}`} role="status">{msg.m}<button onClick={() => setMsg(null)} aria-label={L("Cerrar", "Close")}>×</button></div>}
 
     {insps.length > 0 && <section className="cap-insp" aria-label={L("Inspecciones pedidas", "Requested inspections")}>
@@ -232,6 +250,8 @@ export default function CapturePage() {
 
     <div className={`gps ${pos ? "ok" : ""}`}>
       {pos ? <>📍 {pos.lat.toFixed(6)}, {pos.lon.toFixed(6)} · {L("precisión", "accuracy")} ±{Math.round(pos.acc)} m<InfoTip term="gps" /></> : <>📍 {gpsErr ?? L("Buscando señal GPS…", "Looking for GPS signal…")}</>}
+      {isGuest && !pos && <> <button type="button" className="btn sm" onClick={() => setPos((p) => p ?? { ...EXAMPLE_POS, at: Date.now(), example: true })}>{L("Usar una ubicación de ejemplo", "Use an example location")}</button></>}
+      {pos?.example && <> · <b>{L("ubicación de ejemplo", "example location")}</b></>}
     </div>
 
     <fieldset className="cap-dist cap-rel"><legend>{L("Usted es:", "You are:")}</legend>
@@ -244,7 +264,7 @@ export default function CapturePage() {
     {groups.map((g) => <fieldset key={g.ind} className="cap-dist cap-sig"><legend>{g.title}</legend>
       {g.items.map(([v, t]) => <label key={v} className={sigs.includes(v) ? "on" : ""}><input type="checkbox" checked={sigs.includes(v)} onChange={(e) => setSigs(e.target.checked ? [...sigs, v] : sigs.filter((x) => x !== v))} />{t}</label>)}
     </fieldset>)}
-    {areaId === NEW_SITE && <p className="small muted">{L("La foto llegará a OBSERVAR como sitio nuevo. Allí se crea el área a partir de su ubicación, o se agrega a un área cercana.", "The photo will reach OBSERVE as a new site. There the area is created from its location, or it is added to a nearby area.")}</p>}
+    {areaId === NEW_SITE && !isGuest && <p className="small muted">{L("La foto llegará a OBSERVAR como sitio nuevo. Allí se crea el área a partir de su ubicación, o se agrega a un área cercana.", "The photo will reach OBSERVE as a new site. There the area is created from its location, or it is added to a nearby area.")}</p>}
     <label className="field"><span>{L("Nota corta", "Short note")} ({note.length}/500)</span>
       <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("Qué se ve, dónde exactamente, desde cuándo", "What you see, where exactly, since when")} />
     </label>
@@ -258,15 +278,16 @@ export default function CapturePage() {
     </div>
 
     <div className="row between">
-      <h2>{L("En este teléfono", "On this phone")} ({items.length}) · {L("pendientes", "pending")} {pending}</h2>
-      <button className="btn sm" disabled={!online || !pending} onClick={sync}>{L("Enviar ahora", "Send now")}</button>
+      <h2>{L("En este teléfono", "On this phone")} ({shown.length}){!isGuest && <> · {L("pendientes", "pending")} {pending}</>}</h2>
+      {!isGuest && <button className="btn sm" disabled={!online || !pending} onClick={sync}>{L("Enviar ahora", "Send now")}</button>}
     </div>
     <ul className="cap-list">
-      {items.map((c) => <li key={c.client_uuid} className={c.status}>
+      {shown.map((c) => <li key={c.client_uuid} className={c.status}>
         <div><b>{new Date(c.captured_at).toLocaleString(LOC)}</b> · {c.area_name}{c.inspection_code && <> · {L("inspección", "inspection")} {c.inspection_code}</>}</div>
         <div className="small mono">{c.photo_sha256.slice(0, 16)}… · {c.lat}, {c.lon} ±{Math.round(+c.accuracy)} m</div>
         {c.note && <div className="small">{c.note}</div>}
         <div className="small">
+          {c.status === "prueba" && <>{L("Captura de prueba, solo en este dispositivo.", "Trial capture, on this device only.")}{c.client_uuid in rechecked && <b>{" "}{rechecked[c.client_uuid] ? L("✔ La foto no ha cambiado: su huella es la misma.", "✔ The photo has not changed: its fingerprint is the same.") : L("✘ La huella no coincide.", "✘ The fingerprint does not match.")}</b>}</>}
           {c.status === "pendiente" && L("⏳ Pendiente de envío", "⏳ Waiting to be sent")}
           {c.status === "error" && <span className="danger-text">✘ {L("Error", "Error")}: {c.error}</span>}
           {c.status === "enviada" && <>✔ {L("Recibida por el servidor", "Received by the server")} {c.server?.received_at ? new Date(c.server.received_at + (c.server.received_at.endsWith("Z") ? "" : "Z")).toLocaleString(LOC) : ""}
@@ -275,9 +296,10 @@ export default function CapturePage() {
             {c.server?.inspeccion && (c.server.inspeccion.error ? <span className="danger-text"> · {c.server.inspeccion.error}</span>
               : <> · {L(`asociada a ${c.server.inspeccion.codigo}`, `linked to ${c.server.inspeccion.codigo}`)}{c.server.inspeccion.dentro === false && <span className="danger-text"> {L("(fuera del radio pedido)", "(outside the requested radius)")}</span>}</>)}</>}
         </div>
-        {c.status === "enviada" && <button className="btn xs" onClick={async () => { await queue.remove(c.client_uuid); reload(); }}>{L("Quitar del teléfono", "Remove from phone")}</button>}
+        {c.status === "prueba" && <button className="btn xs" onClick={() => recheck(c)}>{L("Comprobar la huella", "Check the fingerprint")}</button>}{" "}
+        {(c.status === "enviada" || c.status === "prueba") && <button className="btn xs" onClick={async () => { await queue.remove(c.client_uuid); reload(); }}>{L("Quitar del teléfono", "Remove from phone")}</button>}
       </li>)}
     </ul>
-    <p className="small muted">{L("Sesión", "Session")}: {user.name}. <button className="link" onClick={logout}>{L("Salir", "Sign out")}</button> · {L("Las capturas pendientes se conservan aunque cierre la aplicación.", "Pending captures are kept even if you close the app.")} · <a href="/guia#capturar">{L("Cómo se usa", "How to use it")}</a> · <a href="/acerca">{L("¿Qué es SAT-GRD?", "What is SAT-GRD?")}</a></p>
+    <p className="small muted">{isGuest ? L("Modo revisión, sin cuenta.", "Reviewer mode, no account.") : <>{L("Sesión", "Session")}: {user.name}.</>} <button className="link" onClick={logout}>{L("Salir", "Sign out")}</button>{!isGuest && <> · {L("Las capturas pendientes se conservan aunque cierre la aplicación.", "Pending captures are kept even if you close the app.")}</>} · <a href="/guia#capturar">{L("Cómo se usa", "How to use it")}</a> · <a href="/acerca">{L("¿Qué es SAT-GRD?", "What is SAT-GRD?")}</a></p>
   </div>;
 }

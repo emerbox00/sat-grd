@@ -61,7 +61,8 @@ function Visit() {
   const started = React.useRef(false);
   const go = React.useCallback(() => { setErr(null); visit().catch((e: Error) => setErr(e.message)); }, [visit]);
   React.useEffect(() => { if (!user && !started.current) { started.current = true; go(); } }, [user, go]);
-  if (user) return <Navigate to="/" replace />;
+  const toCapture = new URLSearchParams(location.search).get("modulo") === "capturar";
+  if (user) return <Navigate to={toCapture ? "/captura" : "/"} replace />;
   if (!err) return <Loading label={L("Abriendo el acceso de revisión…", "Opening reviewer access…")} />;
   return <ModuleEntry id="observar"><div className="me-card">
     <h2>{L("No se pudo abrir el acceso de revisión", "Reviewer access could not be opened")}</h2>

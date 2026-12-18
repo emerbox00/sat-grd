@@ -42,7 +42,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
 ];
 
 /** Páginas que no le sirven a quien solo mira. */
-const GUEST_HIDDEN = ["/captura", "/sitios-nuevos", "/cuenta"];
+const GUEST_HIDDEN = ["/sitios-nuevos", "/cuenta"];
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, org, logout, isAdmin, isGuest } = useAuth();
@@ -151,7 +151,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <div className="side-foot">{L("Fase 1c", "Phase 1c")} · v0.3.0</div>
     </nav>
     <main className="content">
-      {isGuest && <p className="guest-bar" role="note">{L("Está mirando SAT-GRD sin cuenta: puede recorrer todo, pero no cambiar nada. Las fotos de campo aparecen cuando alguien las revisó y publicó.", "You are viewing SAT-GRD without an account: you can look around but not change anything. Field photos appear once someone has reviewed and published them.")} <a href="/verificador.html">{L("Comprobar un expediente", "Check a case file")}</a></p>}
+      {isGuest && <p className="guest-bar" role="note">{L("Está en SAT-GRD sin cuenta. Los tres módulos están abiertos:", "You are in SAT-GRD without an account. All three modules are open:")} <b>{L("OBSERVAR", "OBSERVE")}</b> {L("(esta página, solo lectura)", "(this page, read only)")} · <a href="/captura">{L("CAPTURAR", "CAPTURE")}</a> {L("(modo de prueba)", "(trial mode)")} · <a href="/verificador.html">{L("VERIFICAR", "VERIFY")}</a>. {L("Las fotos de campo aparecen cuando alguien las revisó y publicó.", "Field photos appear once someone has reviewed and published them.")}</p>}
       {children}</main>
   </div>;
 }
