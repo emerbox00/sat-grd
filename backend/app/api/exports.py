@@ -3,11 +3,15 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
+import tempfile
+from pathlib import Path
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from ..db import get_db
 from ..models import Area, User
@@ -91,11 +95,23 @@ def expediente_pdf(area_id: str, user: User = Depends(current_user), db: Session
 @router.get("/areas/{area_id}/expediente.zip")
 def expediente_zip(area_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     area = get_area(db, user, area_id)
-    tl = exp.timelapse_for(db, area)
-    doc = exp.build(db, area, user.role, tl)
-    ots, info = dossier.timestamp(exp.json_bytes(doc))
-    data = exp.build_zip(db, area, user.role, xpdf.render(db, area, doc, info), doc, ots, tl)
+    fd, name = tempfile.mkstemp(suffix=".zip")
+    os.close(fd)
+    path = Path(name)
+    try:
+        with exp.ONE:
+            tl = exp.timelapse_for(db, area)
+            doc = exp.build(db, area, user.role, tl)
+            ots, info = dossier.timestamp(exp.json_bytes(doc))
+            pdf = xpdf.render(db, area, doc, info)
+            exp.free_memory()
+            exp.write_zip(path, db, area, user.role, pdf, doc, ots, tl)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    finally:
+        exp.free_memory()
     audit(db, user, "exportacion", area.id, "expediente_zip", area_id=area.id, sello=info["estado"])
     db.commit()
-    return Response(data, media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{area.code}_expediente.zip"'})
+    return FileResponse(path, media_type="application/zip", filename=f"{area.code}_expediente.zip",
+                        background=BackgroundTask(path.unlink, missing_ok=True))

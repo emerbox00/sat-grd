@@ -103,8 +103,10 @@ def _label(t: datetime) -> str:
     return f"{t.day} {MONTHS[t.month - 1]} {t.year}"
 
 
-def render_frames(db: Session, area: Area, frames: list[Frame], source: str = "optico") -> tuple[list[Image.Image], list[Frame]]:
-    """Devuelve los cuadros y las imágenes que de verdad entraron (las que faltan o no coinciden se omiten)."""
+def render_frames(db: Session, area: Area, frames: list[Frame], source: str = "optico",
+                  palette: bool = False) -> tuple[list[Image.Image], list[Frame]]:
+    """Devuelve los cuadros y las imágenes que de verdad entraron (las que faltan o no coinciden se omiten).
+    Con `palette` cada cuadro se reduce de una vez a la paleta del GIF, que ocupa la tercera parte de memoria."""
     if len(frames) < 2:
         raise TimelapseError("Hacen falta al menos dos imágenes de satélite guardadas para armar un timelapse")
     x0, y0, x1, y1 = _extent(frames, area)
@@ -146,15 +148,19 @@ def render_frames(db: Session, area: Area, frames: list[Frame], source: str = "o
         title = f"{area.code} · {area.name}"[:70] + ("  [datos de ejemplo]" if area.is_simulated else "")
         d.rectangle([0, 0, W, small.size + 10], fill=(0, 0, 0))
         d.text((8, 4), title, font=small, fill=(230, 230, 230))
-        out.append(canvas)
+        out.append(_palette(canvas) if palette else canvas)
         used.append(f)
     if len(out) < 2:
         raise TimelapseError("Menos de dos imágenes disponibles con su huella intacta")
     return out, used
 
 
+def _palette(im: Image.Image) -> Image.Image:
+    return im if im.mode == "P" else im.convert("P", palette=Image.ADAPTIVE, colors=255, dither=Image.Dither.NONE)
+
+
 def to_gif(images: list[Image.Image], ms: int = 700) -> bytes:
-    pal = [im.convert("P", palette=Image.ADAPTIVE, colors=255, dither=Image.Dither.NONE) for im in images]
+    pal = [_palette(im) for im in images]
     buf = io.BytesIO()
     durations = [ms] * (len(pal) - 1) + [ms * 3]
     pal[0].save(buf, "GIF", save_all=True, append_images=pal[1:], duration=durations, loop=0, optimize=False,
@@ -197,7 +203,7 @@ def build(db: Session, area: Area, fmt: str = "gif", source: str = "optico", ms:
         raise TimelapseError("Formato no válido: use gif o mp4")
     ms = max(150, min(int(ms), 3000))
     frames = frames_for(db, area, source, max_cloud)
-    images, used = render_frames(db, area, frames, source)
+    images, used = render_frames(db, area, frames, source, palette=fmt == "gif")
     data = to_gif(images, ms) if fmt == "gif" else to_mp4(images, ms)
     return Result(data, fmt, used)
 

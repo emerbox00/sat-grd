@@ -86,6 +86,73 @@ def read(rel: str) -> bytes | None:
         return b.content
 
 
+CHUNK = 4 * 1024 * 1024
+
+
+def _part(rel: str, i: int) -> str:
+    return f"{rel}#{i:04d}"
+
+
+def file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while block := fh.read(CHUNK):
+            h.update(block)
+    return h.hexdigest()
+
+
+def save_file(org_id: str, area_id: str, src: Path, ext: str, db) -> tuple[str, str]:
+    """Como `save`, para archivos grandes: nunca los tiene completos en memoria. En la base van por partes."""
+    import shutil
+
+    rel = Path(org_id) / area_id / f"{uuid.uuid4().hex}{ext}"
+    dest = settings.storage_dir / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(src), dest)
+    if settings.files_in_db:
+        from ..models import Blob
+
+        with open(dest, "rb") as fh:
+            i = 0
+            while block := fh.read(CHUNK):
+                b = Blob(key=_part(str(rel), i), content=block, size_bytes=len(block))
+                db.add(b)
+                db.flush()
+                db.expunge(b)
+                i += 1
+    return str(rel), file_sha256(dest)
+
+
+def local_file(rel: str) -> Path | None:
+    """Ruta en disco de un archivo guardado; si no está, lo trae de la base (entero o por partes)."""
+    p = path_for(rel)
+    if p.exists():
+        return p
+    from sqlalchemy import select
+
+    from ..db import SessionLocal
+    from ..models import Blob
+
+    tmp = p.with_name(f"{p.name}.{uuid.uuid4().hex}.tmp")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with SessionLocal() as s:
+        i = 0
+        try:
+            with open(tmp, "wb") as fh:
+                while (block := s.scalar(select(Blob.content).where(Blob.key == _part(rel, i)))) is not None:
+                    fh.write(block)
+                    i += 1
+                if i == 0:  # guardado entero, antes de que existieran las partes
+                    block = s.scalar(select(Blob.content).where(Blob.key == rel))
+                    if block is None:
+                        return None
+                    fh.write(block)
+            tmp.replace(p)  # solo aparece con su nombre cuando está completo
+        finally:
+            tmp.unlink(missing_ok=True)
+    return p
+
+
 def path_for(rel: str) -> Path:
     p = (settings.storage_dir / rel).resolve()
     if settings.storage_dir.resolve() not in p.parents:

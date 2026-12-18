@@ -6,14 +6,15 @@ Retirar un expediente lo saca del listado y del enlace público; el registro de 
 """
 from __future__ import annotations
 
-import hashlib
 import io
 import json
+import tempfile
 import zipfile
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -61,6 +62,14 @@ def publish(area_id: str, body: PublishIn, user: User = Depends(writer), db: Ses
     if not body.confirmo_revision:
         raise HTTPException(422, "Confirme que revisó las fotos y los datos antes de publicarlos")
     area = get_area(db, user, area_id)
+    with exp.ONE:
+        try:
+            return _publish(db, area, body, user)
+        finally:
+            exp.free_memory()
+
+
+def _publish(db: Session, area, body: PublishIn, user: User) -> dict:
     day = datetime.utcnow().strftime("%Y%m%d")
     base = f"{area.code}-{day}"
     n = db.query(PublishedCase).filter(PublishedCase.slug.like(f"{base}%")).count()
@@ -68,15 +77,20 @@ def publish(area_id: str, body: PublishIn, user: User = Depends(writer), db: Ses
     tl = exp.timelapse_for(db, area)
     doc = exp.build(db, area, user.role, tl)
     ots, info = dossier.timestamp(exp.json_bytes(doc))
-    data = exp.build_zip(db, area, user.role, xpdf.render(db, area, doc, info, slug=slug), doc, ots, tl)
+    pdf = xpdf.render(db, area, doc, info, slug=slug)
+    exp.free_memory()
     if ots:
         _save_ots(db, slug, ots)
     n_ev = sum(1 for e in doc["cadena"]["entradas"] if e["tipo"] == "evidencia")
-    rel, digest = storage.save(area.org_id, "publicados", data, ".zip", db=db)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "expediente.zip"
+        exp.write_zip(path, db, area, user.role, pdf, doc, ots, tl)
+        size = path.stat().st_size
+        rel, digest = storage.save_file(area.org_id, "publicados", path, ".zip", db)
     p = PublishedCase(slug=slug, org_id=area.org_id, area_id=area.id, area_code=area.code, area_name=area.name,
                       area_domain=area.domain, simulated=area.is_simulated, generated_at=doc["generado_en"],
                       entries=len(doc["cadena"]["entradas"]), evidences=n_ev, chain_head=doc["cadena"]["cabeza"],
-                      zip_sha256=digest, zip_bytes=len(data), storage_path=rel, note=body.nota.strip(),
+                      zip_sha256=digest, zip_bytes=size, storage_path=rel, note=body.nota.strip(),
                       published_by=user.id, published_by_name=user.name)
     db.add(p)
     db.flush()
@@ -140,14 +154,13 @@ def public_meta(slug: str, db: Session = Depends(get_db)):
 @router.get("/public/expedientes/{slug}/expediente.zip")
 def public_zip(slug: str, db: Session = Depends(get_db)):
     p = _public(db, slug)
-    data = storage.read(p.storage_path)
-    if data is None:
+    path = storage.local_file(p.storage_path)
+    if path is None:
         raise HTTPException(404, "El archivo del expediente no está disponible")
-    if hashlib.sha256(data).hexdigest() != p.zip_sha256:
+    if storage.file_sha256(path) != p.zip_sha256:
         raise HTTPException(500, "El archivo guardado no coincide con el que se publicó")
-    return Response(data, media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{p.slug}_expediente.zip"',
-                             "Cache-Control": "public, max-age=3600"})
+    return FileResponse(path, media_type="application/zip", filename=f"{p.slug}_expediente.zip",
+                        headers={"Cache-Control": "public, max-age=3600"})
 
 
 @router.get("/public/expedientes/{slug}/expediente.json.ots")

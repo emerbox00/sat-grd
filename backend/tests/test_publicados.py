@@ -43,3 +43,32 @@ def test_publicar_listar_descargar_y_retirar(client, analyst, viewer, make_area)
     assert gone.status_code == 410 and "Aparece una persona" in gone.json()["detail"]
     mine = client.get(f"/api/areas/{a['id']}/publicaciones", headers=analyst).json()
     assert len(mine) == 2 and any(x["retirado_en"] for x in mine)
+
+
+def test_publicado_grande_se_guarda_por_partes_y_vuelve_de_la_base(client, analyst, make_area, monkeypatch):
+    """El ZIP no pasa entero por la memoria; tras un reinicio (disco vacío) se recompone desde la base."""
+    import hashlib
+
+    from app.config import settings
+    from app.db import SessionLocal
+    from app.models import Blob, PublishedCase
+    from app.services import storage
+
+    monkeypatch.setattr(storage, "CHUNK", 1000)
+    object.__setattr__(settings, "files_in_db", True)
+    try:
+        a = make_area(domain="riesgos", name="Ciénaga con muchas fotos")
+        capture(client, analyst, a["id"])
+        r = client.post(f"/api/areas/{a['id']}/publicaciones", json={"confirmo_revision": True}, headers=analyst)
+        assert r.status_code == 201, r.text
+        pub = r.json()
+        with SessionLocal() as db:
+            rel = db.query(PublishedCase).filter(PublishedCase.slug == pub["slug"]).one().storage_path
+            assert db.query(Blob).filter(Blob.key.startswith(rel)).count() > 1
+        storage.path_for(rel).unlink()
+        z = client.get(f"/api/public/expedientes/{pub['slug']}/expediente.zip")
+        assert z.status_code == 200 and len(z.content) == pub["bytes"]
+        assert hashlib.sha256(z.content).hexdigest() == pub["zip_sha256"]
+        assert exp.verify_dict(zip_json(z.content))["firma_ok"]
+    finally:
+        object.__setattr__(settings, "files_in_db", False)

@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
+import threading
 import zipfile
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -226,17 +227,32 @@ def json_bytes(doc: dict) -> bytes:
     return json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8")
 
 
-def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None = None,
-              ots: bytes | None = None, tl=None) -> bytes:
+# Un expediente a la vez: armarlo ocupa buena parte de la memoria del servidor gratuito (512 MB).
+ONE = threading.Lock()
+
+
+def free_memory() -> None:
+    """Devuelve al sistema la memoria liberada (glibc la retiene); en otros sistemas no hace nada."""
+    import ctypes
+    import gc
+
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
+def write_zip(dest: Path, db: Session, area: Area, role: str, pdf: bytes, doc: dict | None = None,
+              ots: bytes | None = None, tl=None) -> None:
     """ZIP con expediente.json, su sello de tiempo, el PDF, los datos en CSV y GeoJSON, las evidencias, los sellos
-    de la cadena y el timelapse (si `tl` se pasó también a `build`)."""
+    de la cadena y el timelapse (si `tl` se pasó también a `build`). Se escribe en disco, no en memoria."""
     import base64
 
     from . import datasets as ds
 
     doc = doc or build(db, area, role, tl)
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("expediente.json", json_bytes(doc))
         if ots:
             z.writestr("expediente.json.ots", ots)
@@ -269,7 +285,6 @@ def build_zip(db: Session, area: Area, role: str, pdf: bytes, doc: dict | None =
             "firmada; el verificador los comprueba si carga el ZIP completo.\n\n"
             "Datos para volver a calcular: carpeta datos/ (CSV y GeoJSON).\n\n"
             "Límites:\n- " + "\n- ".join(LIMITS) + "\n"))
-    return buf.getvalue()
 
 
 def _events(db: Session, area: Area) -> list[dict]:

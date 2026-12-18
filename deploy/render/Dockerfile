@@ -11,7 +11,7 @@ ENV VITE_BASEMAP_TILES="https://tile.openstreetmap.org/{z}/{x}/{y}.png" \
 RUN npm run build
 
 FROM python:3.13-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 STATIC_DIR=/app/static PORT=10000
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 STATIC_DIR=/app/static PORT=10000 MALLOC_ARENA_MAX=2
 WORKDIR /app
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
