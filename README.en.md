@@ -6,9 +6,11 @@ SAT-GRD is an open-source tool that lets communities on Colombia's Caribbean coa
 
 ## Public demo
 
-https://sat-grd.onrender.com, with simulated data. Sign in as `analista@satgrd.local`, password `satgrd-demo`. Field capture: https://sat-grd.onrender.com/captura. Verifier: https://sat-grd.onrender.com/verificador.html.
+https://sat-grd.onrender.com. The verifier needs no account: https://sat-grd.onrender.com/verificador.html ("Try an example case file"). To use OBSERVE and CAPTURE, each person creates a free account with their email at https://sat-grd.onrender.com/registro. Demo accounts with a known password are disabled on the public server; they are enabled locally with `DEMO_ACCOUNTS=1`. Field capture: https://sat-grd.onrender.com/captura.
 
-It runs on Render's free plan: it sleeps after 15 minutes without visits, takes about a minute to wake up, and reloads the demo from scratch when it does.
+The series for Palomino, Puerto Colombia, and the Ciénaga de los Manatíes were measured on real Sentinel-2 images. The verifier's example case file combines real satellite images with three simulated field photos, marked as simulated.
+
+It runs on Render's free plan: it sleeps after 15 minutes without visits, and takes about a minute to wake up. Data are stored in a separate PostgreSQL database and are kept.
 
 Fingerprint of the key this demo signs dossiers with: `F6A9 5961 A5B3 2A2E 50AA F6C0 2710 603F`. Compare it with the one the verifier shows.
 
@@ -20,7 +22,7 @@ User guide, in Spanish and English with screenshots: https://sat-grd.onrender.co
 - **Offline field capture from a phone.** Photo, GPS position, date and time, and a short note, linked to a monitored area. The phone computes the SHA-256 of the photo at the moment of capture. Everything is stored on the phone and synced when a connection is available. It is an installable web app (PWA), with no app store involved.
 - **Verifiable history.** Each area has a hash-chained log: every record includes the hash of the previous one. Corrections create a new version and the original is kept. On PostgreSQL, the database rejects updates and deletes on that log.
 - **Case file per area.** A ZIP containing a signed `expediente.json` (Ed25519), the photos, and a readable PDF. For every observation it lists the hash, origin, capture time, reception time, and version history. The format is documented in [docs/FORMATO_EXPEDIENTE.md](docs/FORMATO_EXPEDIENTE.md) (in Spanish).
-- **Public verifier.** A page with no login where anyone loads the case file and the photos. It checks hashes, the chain, and the signature inside the browser without sending anything to a server, and explains in plain Spanish what was and was not verified.
+- **Public verifier.** A page with no login where anyone loads the case file and the photos. It checks hashes, the chain, and the signature inside the browser without sending anything to a server, and explains in plain language what was and was not verified.
 - **From satellite to field.** An alert can request a field inspection: someone from the community sees it in the capture app, goes to the site, and their photos confirm or dismiss the alert. All of it stays in the chain.
 - **Is this normal for the season?** Each month is compared with the same months of other years at the same site. Anomalies can trigger alerts.
 - **Automatic monthly analysis with an email notice**, which each observer turns on or off per area.
@@ -31,11 +33,16 @@ User guide, in Spanish and English with screenshots: https://sat-grd.onrender.co
 
 A photo whose hash matches proves that the file was not altered after that hash was computed. It does not prove that the phone's GPS location or clock were right, or that the photo shows what the note says. Each area's chain is sealed on Bitcoin once a day with OpenTimestamps: records before the last confirmed seal cannot be rebuilt without it showing. Later records are only protected by the signature and the case file timestamp, and whoever controls the server could drop the seals from a new case file (not from copies already in circulation). A seasonal anomaly says a value is unusual for the time of year, not why it changed. The verifier and the case file state all of this explicitly.
 
-## What is simulated
+## What is real and what is simulated
 
-With `DEMO_SEED=true`, the installation creates three test users and four areas whose names start with **[SIMULADO]**. Their measurements, photos, and alerts are made up, and the interface, CSV exports, PDFs, and case files mark them as simulated. The verifier's sample case file is also simulated and is signed with a demo key. No simulated data describes a real place or event.
+With `DEMO_SEED=true`, the installation creates three test users and six areas in real places.
 
-Satellite imagery is not downloaded or processed yet: the Copernicus catalog is queried live, but values such as NDVI are entered by hand or by CSV.
+- **With real Sentinel-2 measurements:** Ciénaga de los Manatíes, the Palomino coast, the Puerto Colombia coast, and a banana block in Zona Bananera.
+- **With simulated observations:** Pumarejo Bridge and Arroyo de la 84. The interface, CSV exports, PDFs, and case files mark them as simulated. On the public server they are archived.
+
+The verifier's example case file is marked as simulated and signed with a demo key: its Sentinel-2 images are real and its three field photos are simulated.
+
+The system downloads and processes open Sentinel-2 and Sentinel-1 images when someone requests an analysis of an area's past. Shoreline measurements are not corrected for tide or waves: differences under about 10 to 15 m may be due to that.
 
 ## Install with Docker
 

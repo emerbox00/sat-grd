@@ -6,9 +6,11 @@ SAT-GRD es una herramienta de código abierto para que las comunidades del Carib
 
 ## Demostración pública
 
-https://sat-grd.onrender.com, con datos simulados. Cada persona crea su cuenta con su correo en https://sat-grd.onrender.com/registro. Las cuentas de demostración con contraseña conocida están desactivadas en el servidor público; se activan en local con `DEMO_ACCOUNTS=1`. La aplicación de captura está en https://sat-grd.onrender.com/captura y el verificador en https://sat-grd.onrender.com/verificador.html.
+https://sat-grd.onrender.com. El verificador no pide cuenta: https://sat-grd.onrender.com/verificador.html («Probar con un expediente de ejemplo»). Para entrar a OBSERVAR y CAPTURAR, cada persona crea una cuenta gratuita con su correo en https://sat-grd.onrender.com/registro. Las cuentas de demostración con contraseña conocida están desactivadas en el servidor público; se activan en local con `DEMO_ACCOUNTS=1`. La aplicación de captura está en https://sat-grd.onrender.com/captura.
 
-Corre en el plan gratuito de Render: se duerme tras 15 minutos sin visitas, tarda cerca de un minuto en despertar y al despertar vuelve a cargar la demostración desde cero.
+Las series de Palomino, Puerto Colombia y la Ciénaga de los Manatíes se midieron con imágenes reales de Sentinel-2. El expediente de ejemplo del verificador combina imágenes satelitales reales con tres fotos de campo simuladas, marcadas como tales.
+
+Corre en el plan gratuito de Render: se duerme tras 15 minutos sin visitas, y tarda cerca de un minuto en despertar. Los datos se guardan en una base PostgreSQL aparte y se conservan.
 
 Huella de la clave con la que esta demo firma los expedientes: `F6A9 5961 A5B3 2A2E 50AA F6C0 2710 603F`. Compárela con la que muestra el verificador.
 
@@ -30,11 +32,16 @@ Guía de uso, en español e inglés y con capturas de pantalla: https://sat-grd.
 
 Una foto cuyo hash coincide demuestra que el archivo no se alteró después de que se calculó ese hash. No demuestra que la ubicación GPS ni la hora del teléfono sean verdaderas, ni que la foto muestre lo que dice la nota. La cadena de cada área se sella una vez al día en Bitcoin con OpenTimestamps: los registros anteriores al último sello confirmado no se pueden rehacer sin que se note. Los registros posteriores solo los protegen la firma y el sello del expediente, y quien controla el servidor podría quitar los sellos de un expediente nuevo (no de las copias que ya circulan). Una anomalía estacional dice que un valor es raro para la época, no por qué cambió. El verificador y el expediente dicen todo esto de forma explícita.
 
-## Qué está simulado
+## Qué es real y qué está simulado
 
-Con `DEMO_SEED=true` la instalación crea tres usuarios de prueba y cuatro áreas cuyos nombres empiezan por **[SIMULADO]**. Sus mediciones, fotos y alertas son inventadas: la interfaz, los CSV, los PDF y los expedientes las marcan como simuladas. El expediente de ejemplo del verificador también es simulado y está firmado con una clave de demostración. Ningún dato simulado describe un lugar o un hecho real.
+Con `DEMO_SEED=true` la instalación crea tres usuarios de prueba y seis áreas en lugares reales.
 
-Tampoco descarga ni procesa todavía imágenes satelitales: el catálogo de Copernicus se consulta en vivo, pero valores como el NDVI se cargan a mano o por CSV.
+- **Con mediciones reales de Sentinel-2:** Ciénaga de los Manatíes, Litoral de Palomino, Litoral de Puerto Colombia y un bloque de banano en la Zona Bananera.
+- **Con observaciones simuladas:** Puente Pumarejo y Arroyo de la 84. La interfaz, los CSV, los PDF y los expedientes las marcan como simuladas. En el servidor público están archivadas.
+
+El expediente de ejemplo del verificador está marcado como simulado y firmado con una clave de demostración: sus imágenes de Sentinel-2 son reales y sus tres fotos de campo son simuladas.
+
+El sistema descarga y procesa imágenes abiertas de Sentinel-2 y Sentinel-1 cuando se pide un análisis del pasado de un área. Las mediciones de orilla no corrigen marea ni oleaje: diferencias menores de unos 10 a 15 m pueden deberse a eso.
 
 ## Instalación con Docker
 
