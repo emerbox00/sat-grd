@@ -17,7 +17,7 @@ from ..security import current_user, writer
 from ..services.alerts import OPEN
 from ..services.audit import audit
 from ..services.indicators import latest_results
-from .common import alert_out, get_area
+from .common import alert_out, can_see, get_area, visible_to
 
 router = APIRouter(tags=["general"])
 
@@ -143,7 +143,8 @@ def geocode_suggest(q: str, lat: float | None = None, lon: float | None = None, 
 
 @router.get("/dashboard/summary")
 def summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    areas = db.scalars(select(Area).where(Area.org_id == user.org_id, Area.archived.is_(False))).all()
+    areas = visible_to(db, user, db.scalars(select(Area).where(Area.org_id == user.org_id,
+                                                               Area.archived.is_(False))).all())
     ids = [a.id for a in areas]
     n_obs = db.scalar(select(func.count()).select_from(Observation).where(
         Observation.area_id.in_(ids), Observation.superseded.is_(False))) if ids else 0
@@ -193,7 +194,7 @@ def area_place(area_id: str, lang: str = "es", user: User = Depends(current_user
     from ..services import dossier
 
     area = db.get(Area, area_id)
-    if area is None or area.org_id != user.org_id:
+    if not can_see(db, user, area):
         raise HTTPException(404, "Área no encontrada")
     name = dossier.place_name(db, area, lang)
     db.commit()

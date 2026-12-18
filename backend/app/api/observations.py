@@ -18,7 +18,7 @@ from ..services import ledger, preview, storage
 from ..services.alerts import evaluate_rules
 from ..services.audit import audit
 from ..services.indicators import run_analysis
-from .common import get_area, obs_out
+from .common import get_area, hidden_photo, obs_out
 
 router = APIRouter(tags=["observaciones"])
 
@@ -85,7 +85,8 @@ def list_obs(area_id: str, include_superseded: bool = False, variable: str | Non
         stmt = stmt.where(Observation.superseded.is_(False))
     if variable:
         stmt = stmt.where(Observation.variable == variable)
-    return [obs_out(o) for o in db.scalars(stmt.order_by(Observation.acquisition_date)).all()]
+    return [obs_out(o) for o in db.scalars(stmt.order_by(Observation.acquisition_date)).all()
+            if not hidden_photo(db, user, area, o)]
 
 
 @router.post("/areas/{area_id}/observations", status_code=201)
@@ -149,7 +150,9 @@ def download_evidence(ev_id: str, vista: bool = False, mini: bool = False, user:
     ev = db.get(Evidence, ev_id)
     if ev is None:
         raise HTTPException(404, "Evidencia no encontrada")
-    get_area(db, user, ev.area_id)  # control de acceso por organización
+    area = get_area(db, user, ev.area_id)  # control de acceso por organización
+    if hidden_photo(db, user, area, ev.observation):
+        raise HTTPException(404, "Evidencia no encontrada")
     data = storage.read(ev.storage_path)
     if data is None:
         raise HTTPException(410, "El archivo ya no está en el almacenamiento")

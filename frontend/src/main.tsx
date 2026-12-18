@@ -54,6 +54,23 @@ function OnlyCapture() {
   </div></ModuleEntry>;
 }
 
+/** Enlace directo para quien revisa el sistema: entra sin cuenta, en modo de solo lectura. */
+function Visit() {
+  const { user, visit } = useAuth();
+  const [err, setErr] = React.useState<string | null>(null);
+  const started = React.useRef(false);
+  const go = React.useCallback(() => { setErr(null); visit().catch((e: Error) => setErr(e.message)); }, [visit]);
+  React.useEffect(() => { if (!user && !started.current) { started.current = true; go(); } }, [user, go]);
+  if (user) return <Navigate to="/" replace />;
+  if (!err) return <Loading label={L("Abriendo el acceso de revisión…", "Opening reviewer access…")} />;
+  return <ModuleEntry id="observar"><div className="me-card">
+    <h2>{L("No se pudo abrir el acceso de revisión", "Reviewer access could not be opened")}</h2>
+    <div className="error-box" role="alert">{err}</div>
+    <button className="btn primary" onClick={go}>{L("Intentar de nuevo", "Try again")}</button>
+    <a className="small" href="/verificador.html">{L("Ir a VERIFICAR, que no necesita cuenta", "Go to VERIFY, which needs no account")}</a>
+  </div></ModuleEntry>;
+}
+
 function Gate() {
   const { user, ready } = useAuth();
   const { pathname } = useLocation();
@@ -65,6 +82,7 @@ function Gate() {
     if (user) return <Navigate to={new URLSearchParams(location.search).get("modulo") === "capturar" ? "/captura" : "/"} />;
     return <Register module={new URLSearchParams(location.search).get("modulo") === "capturar" ? "capturar" : "observar"} />;
   }
+  if (pathname.startsWith("/revisar")) return <Visit />;
   if (pathname.startsWith("/captura")) return <CapturePage />;
   // Sin sesión, la dirección principal presenta el sistema y deja elegir el módulo.
   if (!user && pathname === "/") return <Home />;

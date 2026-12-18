@@ -10,7 +10,7 @@ from ..schemas import AlertOut, AlertStatusIn, AssignIn, CommentIn
 from ..security import current_user, writer
 from ..services.alerts import OPEN, TransitionError, change_status
 from ..services.audit import audit
-from .common import alert_out, get_alert
+from .common import alert_out, get_alert, visible_to
 
 router = APIRouter(prefix="/alerts", tags=["alertas"])
 
@@ -32,14 +32,18 @@ def list_alerts(area_id: str | None = None, status: str | None = None, level: st
         stmt = stmt.where(Alert.level == level)
     if only_open:
         stmt = stmt.where(Alert.status.in_(OPEN))
-    out = [alert_out(a) for a in db.scalars(stmt).all()]
+    out = [alert_out(a) for a in visible_to(db, user, db.scalars(stmt).all(), lambda a: a.area)]
     out = sorted(out, key=lambda a: (-a.priority["puntuacion"], -a.created_at.timestamp()))
     return out[: max(1, min(limit, 200))] if limit else out
 
 
 @router.get("/{alert_id}", response_model=AlertOut)
 def get_one(alert_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return alert_out(get_alert(db, user, alert_id), with_events=True)
+    out = alert_out(get_alert(db, user, alert_id), with_events=True)
+    if user.guest:
+        for e in out.events:
+            e.user_name = ""
+    return out
 
 
 @router.post("/{alert_id}/status", response_model=AlertOut)

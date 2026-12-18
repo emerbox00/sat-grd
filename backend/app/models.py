@@ -54,6 +54,9 @@ class Organization(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+GUEST_EMAIL = "visita@satgrd.invalid"
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -77,6 +80,11 @@ class User(Base):
     @property
     def roles(self) -> set[str]:
         return {r for r in (self.role or "").split(",") if r}
+
+    @property
+    def guest(self) -> bool:
+        """Cuenta compartida de solo lectura con la que entra cualquiera desde /revisar."""
+        return self.email == GUEST_EMAIL
 
     @property
     def pending_roles(self) -> set[str]:

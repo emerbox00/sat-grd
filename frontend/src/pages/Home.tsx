@@ -43,6 +43,7 @@ export default function Home() {
       <h1>{TAGLINE}</h1>
       <p className="home-open"><span className="home-badge">{L("Acceso público y gratuito", "Public and free access")}</span></p>
       <p className="home-lead">{SUMMARY}</p>
+      <p><a className="btn primary" href="/revisar">{L("Ver el sistema sin crear cuenta", "Explore the system without an account")} →</a></p>
       <p className="home-links">
         <a href="#como-funciona">{L("Cómo funciona", "How it works")} ↓</a>
         <a href="/guia">{L("Guía de uso", "User guide")} →</a>

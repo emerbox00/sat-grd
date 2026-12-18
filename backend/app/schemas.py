@@ -44,6 +44,7 @@ class UserOut(ORM):
     phone: str = ""
     default_relation: str = ""
     contact_consent: bool = False
+    guest: bool = False
 
 
 class UserAdminOut(UserOut):

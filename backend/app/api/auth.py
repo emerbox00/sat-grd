@@ -4,19 +4,22 @@ El registro no confirma el correo (no hay servicio de envío configurado). Los r
 capturador quedan activos de inmediato; administrador y revisor solo los asigna un administrador.
 """
 import re
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import Area, Observation, Organization, User, utcnow
+from ..models import GUEST_EMAIL, Area, Observation, Organization, User, utcnow
 from ..schemas import (LoginIn, MeUpdate, PasswordIn, RegisterIn, TokenOut, UserAdminOut, UserAdminUpdate,
                        UserCreateIn, UserOut)
 from ..security import (AUTO_APPROVED, ROLES, SELF_ROLES, admin_only, client_key, create_token, current_user,
                         hash_password, login_limiter, sees_contact, sees_people, verify_password)
 from ..services.audit import audit
+from .common import can_see
 
 router = APIRouter(prefix="/auth", tags=["autenticación"])
 people = APIRouter(tags=["personas"])
@@ -70,6 +73,30 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     if user is None or not user.active or not verify_password(body.password, user.password_hash):
         raise HTTPException(401, "Credenciales incorrectas")
     return TokenOut(token=create_token(user.id), user=_out(user), organization=user.organization.name)
+
+
+@router.post("/visita", response_model=TokenOut)
+def visit(request: Request, db: Session = Depends(get_db)):
+    """Acceso de revisión: entra sin cuenta ni contraseña, solo para mirar. Todas las visitas comparten una cuenta
+    con rol de revisor. Administración puede cerrarlo desactivando esa cuenta en «Personas»."""
+    login_limiter.check(client_key(request))
+    u = db.scalars(select(User).where(User.email == GUEST_EMAIL)).first()
+    if u is None:
+        org = db.scalars(select(Organization).order_by(Organization.created_at)).first()
+        if org is None:
+            raise HTTPException(503, "El sistema todavía no tiene organización configurada")
+        # La contraseña es aleatoria y no se guarda en ninguna parte: por /login no se puede entrar con esta cuenta.
+        u = User(org_id=org.id, email=GUEST_EMAIL, name="Visita de revisión", role="revisor",
+                 password_hash=hash_password(secrets.token_urlsafe(32)))
+        db.add(u)
+        try:
+            db.commit()
+        except IntegrityError:  # otra visita la creó al mismo tiempo
+            db.rollback()
+            u = db.scalars(select(User).where(User.email == GUEST_EMAIL)).one()
+    if not u.active:
+        raise HTTPException(403, "El acceso de revisión está cerrado")
+    return TokenOut(token=create_token(u.id), user=_out(u), organization=u.organization.name)
 
 
 @router.get("/me", response_model=TokenOut)
@@ -167,6 +194,8 @@ def create_user(body: UserCreateIn, user: User = Depends(admin_only), db: Sessio
 @people.patch("/users/{uid}", response_model=UserAdminOut)
 def update_user(uid: str, body: UserAdminUpdate, user: User = Depends(admin_only), db: Session = Depends(get_db)):
     u = _get(db, user, uid)
+    if body.roles is not None and u.guest:
+        raise HTTPException(409, "La cuenta de visita siempre es de solo lectura; puede desactivarla")
     if body.roles is not None:
         roles = _roles(body.roles, ROLES) if body.roles else ""
         if u.id == user.id and "administrador" not in roles.split(","):
@@ -212,7 +241,7 @@ def participants(area_id: str, user: User = Depends(current_user), db: Session =
     """Personas que aportaron fotos de campo. Nombre y contacto solo para observador y administración; el
     resto ve únicamente si cada foto la tomó un habitante o un visitante."""
     area = db.get(Area, area_id)
-    if area is None or area.org_id != user.org_id:
+    if not can_see(db, user, area):
         raise HTTPException(404, "Área no encontrada")
     rows = db.execute(
         select(Observation.created_by, Observation.author_relation, func.count(Observation.id))

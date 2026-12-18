@@ -2,7 +2,7 @@ export type Geometry = { type: string; coordinates: unknown };
 
 export type Role = "administrador" | "observador" | "capturador" | "revisor";
 export type Relation = "" | "habitante" | "visitante";
-export interface User { id: string; email: string; name: string; role: string; roles: Role[]; pending_roles: Role[]; org_id: string; phone: string; default_relation: Relation; contact_consent: boolean }
+export interface User { id: string; email: string; name: string; role: string; roles: Role[]; pending_roles: Role[]; org_id: string; phone: string; default_relation: Relation; contact_consent: boolean; guest?: boolean }
 
 export interface Area {
   id: string; code: string; name: string; description: string; domain: string; observation_type: string;

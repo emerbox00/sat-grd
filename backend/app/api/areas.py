@@ -15,7 +15,7 @@ from ..security import admin_only, current_user, writer
 from ..services import amenazas, ledger
 from ..services.audit import audit
 from ..services.indicators import catalog_index, default_indicators_for, run_analysis
-from .common import area_out, get_area
+from .common import area_out, get_area, visible_to
 
 router = APIRouter(prefix="/areas", tags=["áreas"])
 
@@ -75,7 +75,7 @@ def list_areas(
     if q:
         like = f"%{q.lower()}%"
         stmt = stmt.where(or_(Area.name.ilike(like), Area.code.ilike(like), Area.admin_location.ilike(like)))
-    areas = db.scalars(stmt.order_by(Area.created_at.desc())).all()
+    areas = visible_to(db, user, db.scalars(stmt.order_by(Area.created_at.desc())).all())
     if bbox:
         try:
             w, s, e, n = (float(x) for x in bbox.split(","))
@@ -404,6 +404,8 @@ def history(area_id: str, user: User = Depends(current_user), db: Session = Depe
          "detalle": e.comment or f"{e.from_status or ''} → {e.to_status or ''}"}
         for a in alerts for e in a.events
     ]
+    if user.guest:  # sin nombres de personas ni el registro interno, que guarda correos
+        return sorted(({**e, "usuario": ""} for e in events), key=lambda x: x["at"], reverse=True)
     events += [{"at": l.at, "tipo": l.entity, "usuario": l.user_name, "accion": l.action, "entidad": l.entity_id,
                 "detalle": l.details} for l in logs]
     return sorted(events, key=lambda x: x["at"], reverse=True)

@@ -589,9 +589,14 @@ function Petition({ a }: { a: Area }) {
 }
 
 export function Exports({ a }: { a: Area }) {
+  const { isGuest } = useAuth();
   const notice = useNotice();
   const [busy, setBusy] = useState(false);
   const dl = (p: string, n: string) => { setBusy(true); return api.download(p, n).catch((e) => notice.err(e.message)).finally(() => setBusy(false)); };
+  if (isGuest) return <Card title={L("Expediente del área", "Area case file")}>
+    <p>{L("Los expedientes publicados se abren, se comprueban y se descargan en VERIFICAR, sin cuenta.", "Published case files are opened, checked and downloaded in VERIFY, with no account.")}</p>
+    <a className="btn primary" href="/verificador.html">{L("Abrir VERIFICAR", "Open VERIFY")}</a>
+  </Card>;
   return <div className="stack">
     <Card title={L("Expediente del área", "Area case file")}>
       {notice.node}

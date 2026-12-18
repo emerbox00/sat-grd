@@ -70,6 +70,12 @@ def decode_token(token: str) -> str | None:
         return None
 
 
+# Lo que el acceso de revisión no abre aunque sea de lectura: descargas pesadas (el expediente publicado se baja
+# en VERIFICAR), fotos que nadie ha revisado, correos y áreas archivadas.
+GUEST_BLOCKED = ("/expediente.", "/export/", "/field-captures/", "/notificaciones", "/areas/archivadas",
+                 "/avisos", "/contactos", "/geo/lugar")
+
+
 def current_user(
     request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)
 ) -> User:
@@ -79,6 +85,9 @@ def current_user(
     user = db.get(User, uid) if uid else None
     if user is None or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token inválido o expirado")
+    if user.guest and (request.method not in ("GET", "HEAD") or any(x in request.url.path for x in GUEST_BLOCKED)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "El acceso de revisión es solo de lectura. "
+                            "Para descargar o crear datos, cree una cuenta gratuita.")
     # Quien pidió solo el rol de observador y espera aprobación puede ver y editar su perfil, nada más.
     if not user.roles and not request.url.path.startswith("/api/auth/"):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Su cuenta espera la aprobación de un administrador")

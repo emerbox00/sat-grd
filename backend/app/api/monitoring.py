@@ -83,6 +83,8 @@ def timelapse_file(area_id: str, formato: str = "gif", fuente: str = "optico", m
                    max_nubes: float = Query(40, ge=0, le=100), user: User = Depends(current_user),
                    db: Session = Depends(get_db)):
     area = get_area(db, user, area_id)
+    if user.guest and formato != "gif":
+        raise HTTPException(403, "El acceso de revisión puede ver el timelapse, pero no preparar videos")
     try:
         r = timelapse.build(db, area, formato, fuente, ms, max_nubes)
     except timelapse.TimelapseError as exc:

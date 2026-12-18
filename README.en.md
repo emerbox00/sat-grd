@@ -6,7 +6,7 @@ SAT-GRD is an open-source tool that lets communities on Colombia's Caribbean coa
 
 ## Public demo
 
-https://sat-grd.onrender.com. The verifier needs no account: https://sat-grd.onrender.com/verificador.html ("Try an example case file"). To use OBSERVE and CAPTURE, each person creates a free account with their email at https://sat-grd.onrender.com/registro. Demo accounts with a known password are disabled on the public server; they are enabled locally with `DEMO_ACCOUNTS=1`. Field capture: https://sat-grd.onrender.com/captura.
+https://sat-grd.onrender.com. The verifier needs no account: https://sat-grd.onrender.com/verificador.html ("Try an example case file"). To explore OBSERVE without an account, read only: https://sat-grd.onrender.com/revisar?lang=en. Field photos appear there once someone has reviewed them and published the area's case file. To create areas or take photos, each person creates a free account with their email at https://sat-grd.onrender.com/registro. Demo accounts with a known password are disabled on the public server; they are enabled locally with `DEMO_ACCOUNTS=1`. Field capture: https://sat-grd.onrender.com/captura.
 
 The series for Palomino, Puerto Colombia, and the Ciénaga de los Manatíes were measured on real Sentinel-2 images. The verifier's example case file combines real satellite images with three simulated field photos, marked as simulated.
 

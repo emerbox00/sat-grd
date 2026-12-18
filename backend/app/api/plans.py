@@ -12,7 +12,7 @@ from ..schemas import PlanIn, PlanOut, PlanStatusIn, PlanUpdate, TaskIn
 from ..security import current_user, writer
 from ..services.alerts import change_status
 from ..services.audit import audit
-from .common import get_alert, get_area, get_plan, plan_out
+from .common import get_alert, get_area, get_plan, plan_out, visible_to
 
 router = APIRouter(prefix="/plans", tags=["planes de acción"])
 
@@ -76,7 +76,8 @@ def list_plans(area_id: str | None = None, status: str | None = None, user: User
         stmt = stmt.where(ActionPlan.area_id == area_id)
     if status:
         stmt = stmt.where(ActionPlan.status == status)
-    return [plan_out(db, p) for p in db.scalars(stmt.order_by(ActionPlan.created_at.desc())).all()]
+    return [plan_out(db, p) for p in visible_to(db, user, db.scalars(stmt.order_by(ActionPlan.created_at.desc())).all(),
+                                                 lambda p: db.get(Area, p.area_id))]
 
 
 @router.get("/{plan_id}", response_model=PlanOut)

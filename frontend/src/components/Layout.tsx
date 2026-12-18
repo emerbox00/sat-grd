@@ -41,8 +41,11 @@ const NAV: { group?: string; items: NavItem[] }[] = [
   ] },
 ];
 
+/** Páginas que no le sirven a quien solo mira. */
+const GUEST_HIDDEN = ["/captura", "/sitios-nuevos", "/cuenta"];
+
 export default function Layout({ children }: { children: ReactNode }) {
-  const { user, org, logout, isAdmin } = useAuth();
+  const { user, org, logout, isAdmin, isGuest } = useAuth();
   const [pendingPeople, setPendingPeople] = useState(0);
   // El lugar que se muestra es el del área abierta; fuera de un área no se nombra ninguna región.
   const { pathname } = useLocation();
@@ -77,9 +80,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     api.get<Alert[]>("/alerts?status=nueva").then(setNotif).catch(() => setNotif([]));
     api.get<Summary>("/dashboard/summary").then(setSummary).catch(() => setSummary(null));
-    api.get<{ total: number }>("/field-captures/loose").then((r) => setLoose(r.total)).catch(() => setLoose(0));
+    if (!isGuest) api.get<{ total: number }>("/field-captures/loose").then((r) => setLoose(r.total)).catch(() => setLoose(0));
     if (isAdmin) api.get<{ active: boolean; pending_roles: string[] }[]>("/users").then((u) => setPendingPeople(u.filter((x) => x.active && x.pending_roles.length).length)).catch(() => setPendingPeople(0));
-  }, [tick, isAdmin]);
+  }, [tick, isAdmin, isGuest]);
 
 
   return <div className={`shell ${menu ? "menu-open" : ""}`}>
@@ -123,14 +126,15 @@ export default function Layout({ children }: { children: ReactNode }) {
         {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
       </button>
       <div className="profile">
-        <Link to="/cuenta" className="who" title={user?.email}><b>{user?.name}</b><small>{(user?.roles ?? []).map(roleName).join(" · ")}</small></Link>
+        {isGuest ? <span className="who"><b>{L("Modo revisión", "Reviewer mode")}</b><small>{L("solo lectura", "read only")}</small></span>
+          : <Link to="/cuenta" className="who" title={user?.email}><b>{user?.name}</b><small>{(user?.roles ?? []).map(roleName).join(" · ")}</small></Link>}
         <button className="btn ghost icon" onClick={logout} aria-label={L("Salir", "Sign out")} title={L("Salir", "Sign out")}><LogOut size={17} /></button>
       </div>
     </header>
     <nav className="sidebar" onClick={() => setMenu(false)}>
-      {NAV.map((g, i) => <div key={i} className="nav-group">
+      {NAV.filter((g) => !isGuest || g.items.some((n) => !n.admin && !GUEST_HIDDEN.includes(n.to))).map((g, i) => <div key={i} className="nav-group">
         {g.group && <div className="nav-h">{g.group}</div>}
-        {g.items.filter((n) => !n.admin || isAdmin).map((n) => { const link = <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
+        {g.items.filter((n) => (!n.admin || isAdmin) && !(isGuest && GUEST_HIDDEN.includes(n.to))).map((n) => { const link = <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive && !n.to.includes("?") ? "on" : "")}>
           {n.tone ? <span className={`dom-badge bg-${n.tone}`} aria-hidden><n.icon size={15} className="ico" /></span>
             : <n.icon size={16} className="ico" aria-hidden />}{n.label}
           {n.count === "loose" && loose > 0 && <span className="nav-count" aria-label={L(`${loose} pendientes`, `${loose} pending`)}>{loose}</span>}
@@ -146,6 +150,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       <a href="/acerca"><Info size={16} className="ico" aria-hidden />{L("Qué es SAT-GRD", "What is SAT-GRD")}</a>
       <div className="side-foot">{L("Fase 1c", "Phase 1c")} · v0.3.0</div>
     </nav>
-    <main className="content">{children}</main>
+    <main className="content">
+      {isGuest && <p className="guest-bar" role="note">{L("Está mirando SAT-GRD sin cuenta: puede recorrer todo, pero no cambiar nada. Las fotos de campo aparecen cuando alguien las revisó y publicó.", "You are viewing SAT-GRD without an account: you can look around but not change anything. Field photos appear once someone has reviewed and published them.")} <a href="/verificador.html">{L("Comprobar un expediente", "Check a case file")}</a></p>}
+      {children}</main>
   </div>;
 }

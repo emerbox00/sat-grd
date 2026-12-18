@@ -5,6 +5,7 @@ import type { User } from "./types";
 export interface RegisterBody { name: string; email: string; password: string; phone: string; roles: string[]; default_relation: string; accepts_privacy: boolean; privacy_version: string; contact_consent: boolean }
 interface AuthState {
   user: User | null; org: string; ready: boolean; login: (e: string, p: string) => Promise<void>; logout: () => void;
+  /** Entra sin cuenta, solo para mirar (/revisar). */ visit: () => Promise<void>; isGuest: boolean;
   register: (b: RegisterBody) => Promise<void>; setUser: (u: User) => void;
   /** Crea áreas, analiza y publica: observador o administrador. */ canWrite: boolean;
   /** Toma fotos en CAPTURAR: capturador o administrador. */ canCapture: boolean;
@@ -39,9 +40,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const login = async (email: string, password: string) => accept(await api.post("/auth/login", { email, password }));
   const register = async (b: RegisterBody) => accept(await api.post("/auth/register", b));
+  const visit = useCallback(async () => accept(await api.post("/auth/visita")), []);
   const update = (u: User) => { setUser(u); cache.set({ user: u, org }); };
   const has = (...r: string[]) => !!user && (user.roles ?? []).some((x) => r.includes(x));
-  return <AuthCtx.Provider value={{ user, org, ready, login, logout, register, setUser: update,
+  return <AuthCtx.Provider value={{ user, org, ready, login, logout, visit, isGuest: !!user?.guest, register, setUser: update,
     canWrite: has("administrador", "observador"), canCapture: has("administrador", "capturador"), isAdmin: has("administrador") }}>{children}</AuthCtx.Provider>;
 }
 export const useAuth = () => useContext(AuthCtx);

@@ -1086,3 +1086,4 @@ g[transform] > .v-label { fill: var(--ink2); }
 .hz-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 5px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); font-size: .78rem; white-space: nowrap; }
 .hz-row { margin-top: 4px; }
 .hz-head { margin: 2px 0 4px; }
+.guest-bar { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); font-size: .85rem; }

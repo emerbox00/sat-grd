@@ -87,6 +87,7 @@ function Monthly({ a }: { a: Area }) {
 /** Timelapse de las imágenes de satélite ya registradas, en GIF o video. También va dentro del expediente. */
 function Timelapse({ a }: { a: Area }) {
   const notice = useNotice();
+  const { isGuest } = useAuth();
   const [src, setSrc] = useState<"optico" | "radar">("optico");
   const [ms, setMs] = useState(700);
   const info = useAsync(() => api.get<TlInfo>(`/areas/${a.id}/timelapse/info?fuente=${src}`), [a.id, src]);
@@ -101,7 +102,7 @@ function Timelapse({ a }: { a: Area }) {
     actions={ready ? <>
       <button className="btn sm primary" disabled={!!busy} onClick={() => run("ver", async () => setPreview(URL.createObjectURL(await api.blob(q("gif")))))}>{busy === "ver" ? L("Preparando…", "Preparing…") : L("Ver timelapse", "View timelapse")}</button>
       <button className="btn sm" disabled={!!busy} onClick={() => run("gif", () => api.download(q("gif"), `${a.code}_timelapse.gif`))}>{L("Descargar GIF", "Download GIF")}</button>
-      {info.data?.mp4 && <button className="btn sm" disabled={!!busy} onClick={() => run("mp4", () => api.download(q("mp4"), `${a.code}_timelapse.mp4`))}>{busy === "mp4" ? L("Preparando…", "Preparing…") : L("Descargar video", "Download video")}</button>}
+      {info.data?.mp4 && !isGuest && <button className="btn sm" disabled={!!busy} onClick={() => run("mp4", () => api.download(q("mp4"), `${a.code}_timelapse.mp4`))}>{busy === "mp4" ? L("Preparando…", "Preparing…") : L("Descargar video", "Download video")}</button>}
     </> : undefined}>
     {notice.node}
     <p>{ready ? L(`Animación con las imágenes con el área despejada, del ${fmtDate(info.data!.desde!)} al ${fmtDate(info.data!.hasta!)}. El GIF también va en el expediente con su huella.`, `Animation of the images with the area clear, from ${fmtDate(info.data!.desde!)} to ${fmtDate(info.data!.hasta!)}. The GIF also goes into the case file with its fingerprint.`)

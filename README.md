@@ -6,7 +6,7 @@ SAT-GRD es una herramienta de código abierto para que las comunidades del Carib
 
 ## Demostración pública
 
-https://sat-grd.onrender.com. El verificador no pide cuenta: https://sat-grd.onrender.com/verificador.html («Probar con un expediente de ejemplo»). Para entrar a OBSERVAR y CAPTURAR, cada persona crea una cuenta gratuita con su correo en https://sat-grd.onrender.com/registro. Las cuentas de demostración con contraseña conocida están desactivadas en el servidor público; se activan en local con `DEMO_ACCOUNTS=1`. La aplicación de captura está en https://sat-grd.onrender.com/captura.
+https://sat-grd.onrender.com. El verificador no pide cuenta: https://sat-grd.onrender.com/verificador.html («Probar con un expediente de ejemplo»). Para recorrer OBSERVAR sin cuenta, en modo de solo lectura: https://sat-grd.onrender.com/revisar. Las fotos de campo aparecen ahí cuando alguien las revisó y publicó el expediente del área. Para crear áreas o tomar fotos, cada persona crea una cuenta gratuita con su correo en https://sat-grd.onrender.com/registro. Las cuentas de demostración con contraseña conocida están desactivadas en el servidor público; se activan en local con `DEMO_ACCOUNTS=1`. La aplicación de captura está en https://sat-grd.onrender.com/captura.
 
 Las series de Palomino, Puerto Colombia y la Ciénaga de los Manatíes se midieron con imágenes reales de Sentinel-2. El expediente de ejemplo del verificador combina imágenes satelitales reales con tres fotos de campo simuladas, marcadas como tales.
 

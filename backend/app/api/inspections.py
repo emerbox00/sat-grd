@@ -15,7 +15,7 @@ from ..security import current_user, writer
 from ..services import inspections as svc
 from ..services import ledger, mail
 from ..services.audit import audit
-from .common import get_alert
+from .common import can_see, get_alert, hidden_photo, visible_to
 
 router = APIRouter(tags=["inspecciones"])
 
@@ -62,9 +62,16 @@ def out(db: Session, i: Inspection, with_photos: bool = False) -> dict:
     return d
 
 
+def _masked(user: User, d: dict) -> dict:
+    """El acceso de revisión no ve nombres de personas."""
+    if user.guest:
+        d.update(assignee_id=None, assignee_name=None, created_by_name=None, closed_by_name=None)
+    return d
+
+
 def get_inspection(db: Session, user: User, iid: str) -> Inspection:
     i = db.get(Inspection, iid)
-    if i is None or i.area is None or i.area.org_id != user.org_id:
+    if i is None or not can_see(db, user, i.area):
         raise HTTPException(404, "Inspección no encontrada")
     return i
 
@@ -122,12 +129,18 @@ def list_inspections(area_id: str | None = None, alert_id: str | None = None, st
     if mine:
         stmt = stmt.where(or_(Inspection.assignee_id == user.id, Inspection.assignee_id.is_(None)))
     rows = db.scalars(stmt.order_by(Inspection.created_at.desc())).all()
-    return [out(db, i) for i in rows]
+    return [_masked(user, out(db, i)) for i in visible_to(db, user, rows, lambda i: i.area)]
 
 
 @router.get("/inspections/{iid}")
 def get_one(iid: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return out(db, get_inspection(db, user, iid), with_photos=True)
+    i = get_inspection(db, user, iid)
+    d = _masked(user, out(db, i, with_photos=True))
+    if user.guest and d.get("photos"):
+        hide = {o.id for o in db.scalars(select(Observation).where(Observation.id.in_(i.observation_ids))).all()
+                if hidden_photo(db, user, i.area, o)}
+        d["photos"] = [p for p in d["photos"] if p["observation_id"] not in hide]
+    return d
 
 
 @router.post("/inspections/{iid}/resolve")
